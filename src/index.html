@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#071b33">
+  <title>EAP | Gestão de Capacidade Produtiva</title>
+  <meta name="description" content="Plataforma industrial multiempresa de gestão de capacidade produtiva do Grupo EAP.">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div id="boot" class="boot"><div class="boot-brand">EAP</div><div class="boot-line"><span></span></div><p>Carregando estrutura produtiva…</p></div>
+  <div id="app" class="app" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="brand-symbol">EAP</div><div class="brand-copy"><strong>ESTRANHO</strong><span>AUDIO PARTS</span></div><button class="collapse" id="collapse-sidebar" aria-label="Recolher menu">‹</button></div>
+      <div class="group-label">GRUPO EMPRESARIAL</div>
+      <nav id="nav" aria-label="Navegação principal"></nav>
+      <div class="side-footer"><div class="system-health"><span></span><div><strong>Plataforma operacional</strong><small>Dados centralizados no D1</small></div></div><div class="version">EAP Capacity OS · v2.0</div></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="top-left"><button class="mobile-menu" id="mobile-menu">☰</button><div><p class="breadcrumb" id="breadcrumb">GRUPO EAP / VISÃO EXECUTIVA</p><h1 id="page-title">Dashboard executivo</h1></div></div>
+        <div class="top-actions">
+          <label class="search"><span>⌕</span><input id="global-search" placeholder="Pesquisar em toda a plataforma" autocomplete="off"><kbd>⌘ K</kbd></label>
+          <label class="company-select"><span>Empresa</span><select id="company-filter"><option value="all">Visão geral do Grupo EAP</option></select></label>
+          <button class="top-icon" id="notifications" aria-label="Alertas"><span>3</span>◌</button>
+          <button class="user-chip" id="user-chip"><span class="avatar" id="user-avatar">JR</span><span class="user-copy"><strong id="user-name">Usuário EAP</strong><small>Administrador do grupo</small></span><span>⌄</span></button>
+        </div>
+      </header>
+      <div class="context-bar" id="context-bar"><div class="context-company"><span class="company-dot"></span><strong>Visão consolidada</strong><span>VRA + FAM + ES, sem duplicidade de mão de obra</span></div><div class="save-state" id="save-state"><i></i>Sincronizado</div></div>
+      <section id="workspace" class="workspace" aria-live="polite"></section>
+    </main>
+  </div>
+  <aside id="drawer" class="drawer" hidden><button class="drawer-close" data-close-drawer>×</button><div id="drawer-content"></div></aside>
+  <div id="modal" class="modal-backdrop" hidden><div class="modal" role="dialog" aria-modal="true"><button class="modal-close" data-close-modal>×</button><div id="modal-content"></div></div></div>
+  <div id="toast-stack" class="toast-stack"></div>
+  <input type="file" id="backup-file" accept="application/json" hidden>
+  <script src="/app.js"></script>
+</body>
+</html>

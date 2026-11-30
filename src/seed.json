@@ -1,0 +1,95 @@
+{
+  "group": {
+    "id": "eap",
+    "name": "EAP — ESTRANHO AUDIO PARTS",
+    "systemName": "EAP | GESTÃO DE CAPACIDADE PRODUTIVA"
+  },
+  "companies": [
+    { "id": "vra", "code": "VRA", "name": "VRA Componentes", "status": "Ativa", "color": "#1da6a0", "sectors": ["Montagem", "Acabamento", "Qualidade"] },
+    { "id": "fam", "code": "FAM", "name": "FAM Soluções", "status": "Ativa", "color": "#3979d4", "sectors": ["Preparação", "Kits", "Expedição"] },
+    { "id": "es", "code": "ES", "name": "ES Industrial", "status": "Ativa", "color": "#8564d8", "sectors": ["Conjunto magnético", "Magnetização", "Inspeção"] }
+  ],
+  "operators": [
+    { "id": "op-joao", "code": "OP001", "name": "João Paulo", "role": "Montador", "shift": "1º turno", "status": "Alocado", "entryDate": "2024-02-05", "links": [{ "companyId": "vra", "sector": "Montagem", "minutes": 508, "allocation": 100, "status": "Ativo" }] },
+    { "id": "op-jonathan", "code": "OP002", "name": "Francisco Jonathan", "role": "Operador multifuncional", "shift": "1º turno", "status": "Alocado", "entryDate": "2023-06-12", "links": [{ "companyId": "vra", "sector": "Acabamento", "minutes": 308, "allocation": 61, "status": "Ativo" }, { "companyId": "fam", "sector": "Preparação", "minutes": 200, "allocation": 39, "status": "Ativo" }] },
+    { "id": "op-jailton", "code": "OP003", "name": "Francisco Jailton", "role": "Operador de acabamento", "shift": "1º turno", "status": "Alocado", "entryDate": "2022-09-19", "links": [{ "companyId": "vra", "sector": "Acabamento", "minutes": 508, "allocation": 100, "status": "Ativo" }] },
+    { "id": "op-assis", "code": "OP004", "name": "Francisco de Assis", "role": "Embalador", "shift": "1º turno", "status": "Disponível", "entryDate": "2023-11-06", "links": [{ "companyId": "vra", "sector": "Acabamento", "minutes": 508, "allocation": 100, "status": "Ativo" }] },
+    { "id": "op-maria", "code": "OP005", "name": "Maria", "role": "Operadora", "shift": "1º turno", "status": "Alocado", "entryDate": "2024-01-15", "links": [{ "companyId": "fam", "sector": "Preparação", "minutes": 508, "allocation": 100, "status": "Ativo" }] },
+    { "id": "op-leidiane", "code": "OP006", "name": "Leidiane", "role": "Operadora multifuncional", "shift": "1º turno", "status": "Alocado", "entryDate": "2022-04-04", "links": [{ "companyId": "fam", "sector": "Preparação", "minutes": 280, "allocation": 55, "status": "Ativo" }, { "companyId": "es", "sector": "Conjunto magnético", "minutes": 228, "allocation": 45, "status": "Ativo" }] },
+    { "id": "op-roberto", "code": "OP007", "name": "Roberto", "role": "Operador multifuncional", "shift": "1º turno", "status": "Alocado", "entryDate": "2021-08-23", "links": [{ "companyId": "fam", "sector": "Kits", "minutes": 300, "allocation": 59, "status": "Ativo" }, { "companyId": "es", "sector": "Magnetização", "minutes": 208, "allocation": 41, "status": "Ativo" }] },
+    { "id": "op-lucas", "code": "OP008", "name": "Lucas", "role": "Montador", "shift": "1º turno", "status": "Alocado", "entryDate": "2024-03-11", "links": [{ "companyId": "es", "sector": "Conjunto magnético", "minutes": 508, "allocation": 100, "status": "Ativo" }] },
+    { "id": "op-leonardo", "code": "OP009", "name": "Leonardo", "role": "Técnico de testes", "shift": "1º turno", "status": "Em treinamento", "entryDate": "2024-05-20", "links": [{ "companyId": "vra", "sector": "Qualidade", "minutes": 200, "allocation": 39, "status": "Ativo" }, { "companyId": "es", "sector": "Magnetização", "minutes": 308, "allocation": 61, "status": "Ativo" }] },
+    { "id": "op-emerson", "code": "OP010", "name": "Emerson", "role": "Inspetor", "shift": "1º turno", "status": "Disponível", "entryDate": "2020-10-01", "links": [{ "companyId": "vra", "sector": "Qualidade", "minutes": 508, "allocation": 100, "status": "Ativo" }] }
+  ],
+  "resources": [
+    { "id": "res-bancada", "code": "VRA-R01", "name": "Bancada de montagem", "companyId": "vra", "sector": "Montagem", "line": "Drivers", "type": "Bancada", "quantity": 1, "availableMinutes": 508, "status": "Ativo", "efficiency": 92 },
+    { "id": "res-ident", "code": "VRA-R02", "name": "Estação de identificação", "companyId": "vra", "sector": "Acabamento", "line": "Drivers", "type": "Estação", "quantity": 1, "availableMinutes": 508, "status": "Ativo", "efficiency": 95 },
+    { "id": "res-acab", "code": "VRA-R03", "name": "Célula de acabamento", "companyId": "vra", "sector": "Acabamento", "line": "Drivers", "type": "Célula", "quantity": 3, "availableMinutes": 508, "status": "Ativo", "efficiency": 88 },
+    { "id": "res-prep", "code": "FAM-R01", "name": "Bancada de preparação", "companyId": "fam", "sector": "Preparação", "line": "Componentes", "type": "Bancada", "quantity": 2, "availableMinutes": 508, "status": "Ativo", "efficiency": 91 },
+    { "id": "res-kit", "code": "FAM-R02", "name": "Posto de kits", "companyId": "fam", "sector": "Kits", "line": "Acessórios", "type": "Posto", "quantity": 1, "availableMinutes": 508, "status": "Ativo", "efficiency": 89 },
+    { "id": "res-montmag", "code": "ES-R01", "name": "Célula de conjunto magnético", "companyId": "es", "sector": "Conjunto magnético", "line": "Magnéticos", "type": "Célula", "quantity": 2, "availableMinutes": 508, "status": "Ativo", "efficiency": 93 },
+    { "id": "res-magnet", "code": "ES-R02", "name": "Magnetizadora", "companyId": "es", "sector": "Magnetização", "line": "Magnéticos", "type": "Máquina", "quantity": 1, "availableMinutes": 450, "status": "Ativo", "efficiency": 87 },
+    { "id": "res-teste", "code": "VRA-R04", "name": "Estação eletroacústica", "companyId": "vra", "sector": "Qualidade", "line": "Drivers", "type": "Equipamento", "quantity": 1, "availableMinutes": 480, "status": "Manutenção", "efficiency": 75 }
+  ],
+  "products": [
+    { "id": "prod-p400", "code": "P400-8", "name": "Driver P400", "description": "Driver de alta performance", "companyId": "vra", "family": "Drivers", "type": "Acabado", "demandDaily": 400, "demandWeekly": 2000, "demandMonthly": 8800, "unit": "un.", "status": "Ativo", "semiFinishedIds": ["prod-tampa", "prod-mag"] },
+    { "id": "prod-tampa", "code": "0802036", "name": "Tampa Driver P400", "description": "Tampa preparada com adesivo e oring", "companyId": "fam", "family": "Componentes P400", "type": "Semiacabado", "demandDaily": 800, "demandWeekly": 4000, "demandMonthly": 17600, "unit": "un.", "status": "Ativo", "semiFinishedIds": [] },
+    { "id": "prod-kit", "code": "1902017", "name": "Kit parafusos", "description": "Kit de fixação do conjunto", "companyId": "fam", "family": "Acessórios", "type": "Semiacabado", "demandDaily": 1500, "demandWeekly": 7500, "demandMonthly": 33000, "unit": "kit", "status": "Ativo", "semiFinishedIds": [] },
+    { "id": "prod-mag", "code": "1002019", "name": "Conjunto magnético", "description": "Conjunto magnetizado para driver P400", "companyId": "es", "family": "Magnéticos", "type": "Semiacabado", "demandDaily": 384, "demandWeekly": 1920, "demandMonthly": 8448, "unit": "un.", "status": "Ativo", "semiFinishedIds": [] }
+  ],
+  "operations": [
+    { "id": "o1", "code": "OP-P400-01", "name": "Montar o driver", "productId": "prod-p400", "resourceId": "res-bancada", "sequence": 1, "seconds": 25, "requiredOperators": 1, "enabledOperatorIds": ["op-joao"], "allocatedOperatorId": "op-joao", "status": "Ativa" },
+    { "id": "o2", "code": "OP-P400-02", "name": "Configurar curva de resposta", "productId": "prod-p400", "resourceId": "res-teste", "sequence": 2, "seconds": 0, "requiredOperators": 1, "enabledOperatorIds": ["op-leonardo"], "allocatedOperatorId": null, "status": "Tempo a validar" },
+    { "id": "o3", "code": "OP-P400-03", "name": "Realizar teste de exaustão", "productId": "prod-p400", "resourceId": "res-teste", "sequence": 3, "seconds": 0, "requiredOperators": 1, "enabledOperatorIds": ["op-leonardo"], "allocatedOperatorId": null, "status": "Tempo a validar" },
+    { "id": "o4", "code": "OP-P400-04", "name": "Verificar conformidade eletroacústica", "productId": "prod-p400", "resourceId": "res-teste", "sequence": 4, "seconds": 0, "requiredOperators": 1, "enabledOperatorIds": ["op-emerson"], "allocatedOperatorId": null, "status": "Tempo a validar" },
+    { "id": "o5", "code": "OP-P400-05", "name": "Identificar e etiquetar", "productId": "prod-p400", "resourceId": "res-ident", "sequence": 5, "seconds": 19, "requiredOperators": 1, "enabledOperatorIds": ["op-jonathan"], "allocatedOperatorId": "op-jonathan", "status": "Ativa" },
+    { "id": "o6", "code": "OP-P400-06", "name": "Limpar e proteger", "productId": "prod-p400", "resourceId": "res-acab", "sequence": 6, "seconds": 23, "requiredOperators": 1, "enabledOperatorIds": ["op-jailton", "op-jonathan", "op-assis"], "allocatedOperatorId": "op-jailton", "status": "Ativa" },
+    { "id": "o7", "code": "OP-P400-07", "name": "Embalar individualmente", "productId": "prod-p400", "resourceId": "res-acab", "sequence": 7, "seconds": 14, "requiredOperators": 1, "enabledOperatorIds": ["op-jailton", "op-jonathan", "op-assis"], "allocatedOperatorId": "op-jonathan", "status": "Ativa" },
+    { "id": "o8", "code": "OP-P400-08", "name": "Fechar com filme", "productId": "prod-p400", "resourceId": "res-acab", "sequence": 8, "seconds": 26, "requiredOperators": 1, "enabledOperatorIds": ["op-jailton", "op-jonathan", "op-assis"], "allocatedOperatorId": "op-jonathan", "status": "Ativa" },
+    { "id": "o9", "code": "OP-P400-09", "name": "Embalar em caixa master", "productId": "prod-p400", "resourceId": "res-acab", "sequence": 9, "seconds": 78, "requiredOperators": 1, "enabledOperatorIds": ["op-jailton", "op-jonathan", "op-assis"], "allocatedOperatorId": "op-assis", "status": "Ativa" },
+    { "id": "o10", "code": "OP-P400-10", "name": "Arquear caixa master", "productId": "prod-p400", "resourceId": "res-acab", "sequence": 10, "seconds": 54, "requiredOperators": 1, "enabledOperatorIds": ["op-jailton", "op-jonathan", "op-assis"], "allocatedOperatorId": "op-jailton", "status": "Ativa" },
+    { "id": "o11", "code": "OP-TAMPA-01", "name": "Aplicar adesivo", "productId": "prod-tampa", "resourceId": "res-prep", "sequence": 1, "seconds": 19, "requiredOperators": 1, "enabledOperatorIds": ["op-maria", "op-leidiane", "op-jonathan"], "allocatedOperatorId": "op-maria", "status": "Ativa" },
+    { "id": "o12", "code": "OP-TAMPA-02", "name": "Instalar oring", "productId": "prod-tampa", "resourceId": "res-prep", "sequence": 2, "seconds": 23, "requiredOperators": 1, "enabledOperatorIds": ["op-maria", "op-leidiane"], "allocatedOperatorId": "op-leidiane", "status": "Ativa" },
+    { "id": "o13", "code": "OP-KIT-01", "name": "Montar kit de parafuso", "productId": "prod-kit", "resourceId": "res-kit", "sequence": 1, "seconds": 21, "requiredOperators": 1, "enabledOperatorIds": ["op-roberto"], "allocatedOperatorId": "op-roberto", "status": "Ativa" },
+    { "id": "o14", "code": "OP-MAG-01", "name": "Montar plug no t-yoke", "productId": "prod-mag", "resourceId": "res-montmag", "sequence": 1, "seconds": 31, "requiredOperators": 1, "enabledOperatorIds": ["op-leidiane"], "allocatedOperatorId": "op-leidiane", "status": "Ativa" },
+    { "id": "o15", "code": "OP-MAG-02", "name": "Montar ímã e arruela", "productId": "prod-mag", "resourceId": "res-montmag", "sequence": 2, "seconds": 49, "requiredOperators": 1, "enabledOperatorIds": ["op-lucas"], "allocatedOperatorId": "op-lucas", "status": "Ativa" },
+    { "id": "o16", "code": "OP-MAG-03", "name": "Magnetizar conjunto", "productId": "prod-mag", "resourceId": "res-magnet", "sequence": 3, "seconds": 10, "requiredOperators": 1, "enabledOperatorIds": ["op-roberto", "op-leonardo"], "allocatedOperatorId": "op-roberto", "status": "Ativa" },
+    { "id": "o17", "code": "OP-MAG-04", "name": "Fixar tela e EVA", "productId": "prod-mag", "resourceId": "res-montmag", "sequence": 4, "seconds": 15, "requiredOperators": 1, "enabledOperatorIds": ["op-roberto", "op-leonardo"], "allocatedOperatorId": "op-roberto", "status": "Ativa" }
+  ],
+  "skills": [
+    { "operatorId": "op-joao", "operationId": "o1", "level": 3 },
+    { "operatorId": "op-jonathan", "operationId": "o5", "level": 4 }, { "operatorId": "op-jonathan", "operationId": "o6", "level": 3 }, { "operatorId": "op-jonathan", "operationId": "o7", "level": 4 }, { "operatorId": "op-jonathan", "operationId": "o8", "level": 3 }, { "operatorId": "op-jonathan", "operationId": "o9", "level": 2 }, { "operatorId": "op-jonathan", "operationId": "o10", "level": 2 }, { "operatorId": "op-jonathan", "operationId": "o11", "level": 2 },
+    { "operatorId": "op-jailton", "operationId": "o6", "level": 4 }, { "operatorId": "op-jailton", "operationId": "o7", "level": 3 }, { "operatorId": "op-jailton", "operationId": "o8", "level": 3 }, { "operatorId": "op-jailton", "operationId": "o9", "level": 3 }, { "operatorId": "op-jailton", "operationId": "o10", "level": 4 },
+    { "operatorId": "op-assis", "operationId": "o6", "level": 3 }, { "operatorId": "op-assis", "operationId": "o7", "level": 3 }, { "operatorId": "op-assis", "operationId": "o8", "level": 3 }, { "operatorId": "op-assis", "operationId": "o9", "level": 4 }, { "operatorId": "op-assis", "operationId": "o10", "level": 3 },
+    { "operatorId": "op-maria", "operationId": "o11", "level": 4 }, { "operatorId": "op-maria", "operationId": "o12", "level": 3 },
+    { "operatorId": "op-leidiane", "operationId": "o11", "level": 3 }, { "operatorId": "op-leidiane", "operationId": "o12", "level": 4 }, { "operatorId": "op-leidiane", "operationId": "o14", "level": 4 },
+    { "operatorId": "op-roberto", "operationId": "o13", "level": 4 }, { "operatorId": "op-roberto", "operationId": "o16", "level": 3 }, { "operatorId": "op-roberto", "operationId": "o17", "level": 3 },
+    { "operatorId": "op-lucas", "operationId": "o15", "level": 4 },
+    { "operatorId": "op-leonardo", "operationId": "o2", "level": 2 }, { "operatorId": "op-leonardo", "operationId": "o3", "level": 3 }, { "operatorId": "op-leonardo", "operationId": "o16", "level": 3 }, { "operatorId": "op-leonardo", "operationId": "o17", "level": 3 },
+    { "operatorId": "op-emerson", "operationId": "o4", "level": 4 }
+  ],
+  "scenarios": [
+    { "id": "sc-p400-oficial", "name": "P400 — Distribuição oficial", "productId": "prod-p400", "status": "Oficial", "assignments": [{ "operatorId": "op-joao", "operationIds": ["o1"] }, { "operatorId": "op-jonathan", "operationIds": ["o5", "o7", "o8"] }, { "operatorId": "op-jailton", "operationIds": ["o6", "o10"] }, { "operatorId": "op-assis", "operationIds": ["o9"] }] },
+    { "id": "sc-p400-a", "name": "Cenário A — Concentrado", "productId": "prod-p400", "status": "Simulação", "assignments": [{ "operatorId": "op-jailton", "operationIds": ["o6", "o7", "o8", "o9", "o10"] }] },
+    { "id": "sc-p400-b", "name": "Cenário B — Dois postos", "productId": "prod-p400", "status": "Simulação", "assignments": [{ "operatorId": "op-assis", "operationIds": ["o9"] }, { "operatorId": "op-jailton", "operationIds": ["o6", "o7", "o8", "o10"] }] }
+  ],
+  "production": [
+    { "date": "2026-11-24", "companyId": "vra", "productId": "prod-p400", "planned": 400, "realized": 362 },
+    { "date": "2026-11-25", "companyId": "vra", "productId": "prod-p400", "planned": 400, "realized": 374 },
+    { "date": "2026-11-26", "companyId": "fam", "productId": "prod-tampa", "planned": 800, "realized": 812 },
+    { "date": "2026-11-27", "companyId": "fam", "productId": "prod-kit", "planned": 1500, "realized": 1420 },
+    { "date": "2026-11-28", "companyId": "es", "productId": "prod-mag", "planned": 384, "realized": 401 }
+  ],
+  "users": [
+    { "id": "owner", "email": "jessica@estranhoaudioparts.com.br", "name": "Jessica Rodrigues", "role": "Administrador do grupo", "companyIds": ["vra", "fam", "es"], "status": "Ativo" }
+  ],
+  "settings": {
+    "defaultMinutes": 508,
+    "workingDaysWeek": 5,
+    "workingDaysMonth": 22,
+    "criticalUtilization": 95,
+    "warningUtilization": 85,
+    "rounding": "floor",
+    "theme": "eap-navy"
+  }
+}

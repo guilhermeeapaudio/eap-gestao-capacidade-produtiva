@@ -1,0 +1,23 @@
+import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const dist = path.join(root, "dist");
+rmSync(dist, { recursive: true, force: true });
+mkdirSync(path.join(dist, "server"), { recursive: true });
+mkdirSync(path.join(dist, ".openai"), { recursive: true });
+
+const html = readFileSync(path.join(root, "src/index.html"), "utf8");
+const css = readFileSync(path.join(root, "src/app.css"), "utf8");
+const js = readFileSync(path.join(root, "src/app.js"), "utf8");
+const seed = JSON.parse(readFileSync(path.join(root, "src/seed.json"), "utf8"));
+const template = readFileSync(path.join(root, "worker/index.js"), "utf8");
+const worker = template
+  .replace("__EAP_HTML__", JSON.stringify(html))
+  .replace("__EAP_CSS__", JSON.stringify(css))
+  .replace("__EAP_JS__", JSON.stringify(js))
+  .replace("__EAP_SEED__", JSON.stringify(seed));
+
+writeFileSync(path.join(dist, "server/index.js"), worker);
+writeFileSync(path.join(dist, ".openai/hosting.json"), readFileSync(path.join(root, ".openai/hosting.json")));
+console.log("EAP Worker criado em dist/server/index.js");
