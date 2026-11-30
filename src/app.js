@@ -161,34 +161,119 @@
 
   function renderDashboard() {
     const d = dashboardData(), alerts = allAlerts();
+    const capacityUse = d.cap ? d.demand/d.cap*100 : 0;
+    const critical = alerts.filter(a=>a.level==="Crítico").length, activeProducts = d.products.filter(p=>p.status==="Ativo").length;
+    const sharedWorkers = d.operators.filter(o=>(o.links||[]).filter(l=>l.status!=="Inativo").length>1);
+    const multiOperationWorkers = d.operators.filter(o=>state.operations.filter(op=>op.allocatedOperatorId===o.id && d.products.some(p=>p.id===op.productId)).length>1);
+    const maintenance = d.resources.filter(r=>r.status==="Manutenção").length, missingTimes = d.operations.filter(o=>!Number(o.seconds)).length;
+    const scopeName = companyOf(ui.company)?.code || "Grupo EAP";
     const kpis = [
-      ["Capacidade teórica",fmt(d.cap),"unidades/dia","blue"],["Capacidade real",fmt(d.real),"estimada pela eficiência",""] ,["Demanda diária",fmt(d.demand),"unidades planejadas","warning"],
-      ["Atendimento",pct(d.attendance),d.attendance>=100?"demanda coberta":"atenção necessária",d.attendance>=100?"":"danger"],["Operadores",d.operators.length,"cadastros únicos",""] ,["Recursos",d.resources.length,d.resources.filter(r=>r.status==="Manutenção").length+" em manutenção","warning"],
-      ["Produtos ativos",d.products.filter(p=>p.status==="Ativo").length,"acabados e semiacabados",""] ,["Operações",d.operations.length,d.operations.filter(o=>!Number(o.seconds)).length+" tempos a validar","warning"],
-      ["Gargalos",alerts.filter(a=>a.level==="Crítico").length,"alertas críticos","danger"],["Recursos ociosos",d.resources.filter(r=>r.efficiency<80).length,"utilização inferior a 80%","blue"]
+      ["Capacidade teórica",fmt(d.cap),"unidades por dia","capacity","∑"],["Demanda planejada",fmt(d.demand),"unidades por dia","demand","▤"],
+      ["Utilização da capacidade",pct(capacityUse),capacityUse<=100?"carga dentro da capacidade":"demanda superior à capacidade",capacityUse<=100?"success":"risk","◔"],
+      ["Força produtiva",d.operators.length,"funcionários únicos no escopo","people","◎"],["Recursos produtivos",d.resources.length,maintenance+" em manutenção","resource","▣"],
+      ["Portfólio ativo",activeProducts,activeProducts===1?"produto monitorado":"produtos monitorados","product","◈"]
     ];
-    const chart = d.results.map(x => '<div class="bar-group"><div class="bar" style="height:' + Math.min(x.r.theoretical/Math.max(x.r.theoretical,x.r.demand,1)*100,100) + '%"><span class="bar-value">' + fmt(x.r.theoretical) + '</span></div><div class="bar demand" style="height:' + Math.min(x.r.demand/Math.max(x.r.theoretical,x.r.demand,1)*100,100) + '%"><span class="bar-value">' + fmt(x.r.demand) + '</span></div><span class="bar-label">' + esc(x.p.code) + '</span></div>').join("");
-    const companyLoads = state.companies.map(c => { const mins = state.operators.reduce((s,o)=>s+(o.links||[]).filter(l=>l.companyId===c.id).reduce((a,l)=>a+Number(l.minutes||0),0),0); return {c,mins}; });
+    const chartMax = Math.max(1,...d.results.flatMap(x=>[x.r.theoretical,x.r.demand]));
+    const chart = d.results.map(x => '<div class="exec-bar-group"><div class="exec-bar-values"><span>'+fmt(x.r.theoretical)+'</span><span>'+fmt(x.r.demand)+'</span></div><div class="exec-bars"><i class="cap" style="height:'+Math.max(4,x.r.theoretical/chartMax*100)+'%"></i><i class="dem" style="height:'+Math.max(4,x.r.demand/chartMax*100)+'%"></i></div><strong>'+esc(x.p.code)+'</strong><small>'+esc(companyOf(x.p.companyId)?.code||"")+'</small></div>').join("");
+    const companyLoads = state.companies.filter(c=>ui.company==="all"||c.id===ui.company).map(c => { const mins = state.operators.reduce((s,o)=>s+(o.links||[]).filter(l=>l.companyId===c.id).reduce((a,l)=>a+Number(l.minutes||0),0),0); return {c,mins}; });
     const totalMins = companyLoads.reduce((s,x)=>s+x.mins,0) || 1;
-    return intro("Visão executiva da capacidade", "Indicadores consolidados do Grupo EAP com controle integrado de pessoas, recursos e demanda.", '<button class="btn secondary" data-action="export-dashboard">↓ Exportar painel</button><button class="btn teal" data-view="simulator">⌁ Nova simulação</button>') + companyFilters() +
-      '<div class="kpi-grid">' + kpis.map(k => '<div class="kpi ' + k[3] + '"><span class="label">' + k[0] + '</span><strong>' + k[1] + '</strong><small>' + k[2] + '</small></div>').join("") + '</div>' +
-      '<div class="grid two"><div class="card"><div class="card-head"><div><h3>Capacidade versus demanda</h3><p>Capacidade teórica por produto, com arredondamento para baixo</p></div><div class="legend"><span>Capacidade</span><span>Demanda</span></div></div><div class="card-body"><div class="bar-chart">' + chart + '</div></div></div>' +
-      '<div class="card"><div class="card-head"><div><h3>Distribuição da mão de obra</h3><p>Minutos únicos alocados por empresa</p></div></div><div class="card-body"><div class="donut-wrap"><div class="donut"><div class="donut-center"><strong>' + fmt(totalMins/60,0) + 'h</strong><span>disponíveis</span></div></div><div class="donut-legend">' + companyLoads.map((x,i)=>'<div><i></i><span>'+x.c.code+'</span><strong>'+pct(x.mins/totalMins*100)+'</strong></div>').join("") + '</div></div></div></div></div>' +
-      '<div class="grid two" style="margin-top:16px"><div class="card"><div class="card-head"><div><h3>Produtos monitorados</h3><p>Capacidade, demanda e operação limitante</p></div><button class="btn ghost small" data-view="capacity">Ver análise completa</button></div><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Empresa</th><th>Capacidade</th><th>Demanda</th><th>Atendimento</th><th>Gargalo</th></tr></thead><tbody>' + d.results.map(x => '<tr><td><div class="entity"><span class="entity-icon">◈</span><span><strong>'+esc(x.p.code)+'</strong><small>'+esc(x.p.name)+'</small></span></div></td><td>'+esc(companyOf(x.p.companyId)?.code)+'</td><td><strong>'+fmt(x.r.theoretical)+'</strong></td><td>'+fmt(x.r.demand)+'</td><td>'+utilization(x.r.attendance)+'</td><td>'+esc(x.r.bottleneck?.name||"Dados incompletos")+'</td></tr>').join("") + '</tbody></table></div></div>' +
-      '<div class="card"><div class="card-head"><div><h3>Alertas inteligentes</h3><p>Causas críticas e ações recomendadas</p></div><button class="btn ghost small" data-view="bottlenecks">Ver todos</button></div><div class="alert-list">' + alerts.slice(0,5).map(alertHtml).join("") + '</div></div></div>';
+    const utilizationFill = Math.max(0,Math.min(d.attendance,100))*3.6;
+    return '<div class="exec-dashboard"><section class="exec-hero"><div class="exec-hero-copy"><span class="exec-eyebrow"><i></i> CENTRAL DE CAPACIDADE · '+esc(scopeName)+'</span><h2>Inteligência produtiva<br><em>em uma única visão.</em></h2><p>Capacidade, demanda, pessoas e recursos conectados à base oficial do Grupo EAP.</p><div class="exec-hero-actions"><button class="btn exec-primary" data-view="simulator">⌁ Simular cenário</button><button class="btn exec-secondary" data-action="export-dashboard">↓ Exportar painel</button></div></div><div class="exec-hero-visual"><div class="exec-orbit orbit-one"></div><div class="exec-orbit orbit-two"></div><div class="exec-capacity-ring" style="--fill:'+utilizationFill+'deg"><div><span>ATENDIMENTO</span><strong>'+pct(d.attendance)+'</strong><small>'+fmt(d.cap)+' / '+fmt(d.demand)+' un.</small></div></div><span class="exec-float float-a">'+critical+' gargalos</span><span class="exec-float float-b">'+activeProducts+' produtos ativos</span><span class="exec-float float-c">'+d.operations.length+' operações</span></div></section>'+
+      '<div class="exec-scope"><div><span class="scope-pulse"></span><strong>Base operacional sincronizada</strong><small>Indicadores calculados no contexto selecionado: '+esc(scopeName)+'</small></div><div class="exec-scope-links"><button data-view="capacity">Análise de capacidade ↗</button><button data-view="structure">Mapa de interligações ↗</button></div></div>'+
+      '<div class="exec-kpi-grid">'+kpis.map(k=>'<article class="exec-kpi '+k[3]+'"><span class="exec-kpi-icon">'+k[4]+'</span><div><small>'+k[0]+'</small><strong>'+k[1]+'</strong><p>'+k[2]+'</p></div></article>').join("")+'</div>'+
+      '<div class="exec-grid exec-grid-main"><section class="exec-panel exec-chart-panel"><div class="exec-panel-head"><div><span class="exec-section-tag">FLUXO PRODUTIVO</span><h3>Capacidade versus demanda</h3><p>Comparação diária por produto com cálculo auditável.</p></div><div class="exec-legend"><span><i class="cap"></i>Capacidade</span><span><i class="dem"></i>Demanda</span></div></div><div class="exec-chart">'+(chart||'<div class="empty">Nenhum produto no escopo selecionado.</div>')+'</div></section>'+
+      '<section class="exec-panel exec-workforce"><div class="exec-panel-head"><div><span class="exec-section-tag">REDE DE PESSOAS</span><h3>Distribuição da força produtiva</h3><p>Disponibilidade registrada por empresa.</p></div></div><div class="exec-workforce-body"><div class="exec-donut" style="--vra:'+companyLoads[0]?.mins/totalMins*360+'deg;--fam:'+(companyLoads[0]?.mins+(companyLoads[1]?.mins||0))/totalMins*360+'deg"><div><strong>'+fmt(totalMins/60,0)+'h</strong><span>disponíveis</span></div></div><div class="exec-company-loads">'+companyLoads.map(x=>'<div><span><i style="background:'+esc(x.c.color)+'"></i>'+esc(x.c.code)+'</span><strong>'+pct(x.mins/totalMins*100)+'</strong><small>'+fmt(x.mins)+' min</small></div>').join("")+'</div></div><div class="exec-insight-row"><div><span>Funcionários compartilhados</span><strong>'+sharedWorkers.length+'</strong></div><div><span>Atuam em múltiplas operações</span><strong>'+multiOperationWorkers.length+'</strong></div></div></section></div>'+
+      '<div class="exec-grid exec-grid-bottom"><section class="exec-panel"><div class="exec-panel-head"><div><span class="exec-section-tag">PORTFÓLIO</span><h3>Produtos monitorados</h3><p>Capacidade, demanda e restrição principal.</p></div><button class="btn ghost small" data-view="capacity">Abrir análise</button></div><div class="exec-product-list">'+d.results.map(x=>'<button data-detail="capacity" data-id="'+x.p.id+'"><span class="exec-product-code">'+esc(x.p.code)+'</span><span class="exec-product-name"><strong>'+esc(x.p.name)+'</strong><small>'+esc(companyOf(x.p.companyId)?.code||"")+' · Gargalo: '+esc(x.r.bottleneck?.name||"dados incompletos")+'</small></span><span class="exec-product-numbers"><strong>'+fmt(x.r.theoretical)+'</strong><small>de '+fmt(x.r.demand)+' un.</small></span><span class="exec-product-status '+(x.r.attendance>=100?'ok':'risk')+'">'+pct(x.r.attendance)+'</span></button>').join("")+'</div></section>'+
+      '<section class="exec-panel"><div class="exec-panel-head"><div><span class="exec-section-tag">CONTROLE OPERACIONAL</span><h3>Sinais que exigem atenção</h3><p>Riscos extraídos da estrutura produtiva real.</p></div><button class="btn ghost small" data-view="bottlenecks">Ver todos</button></div><div class="exec-signal-strip"><div class="risk"><span>!</span><strong>'+critical+'</strong><small>críticos</small></div><div class="warn"><span>△</span><strong>'+missingTimes+'</strong><small>tempos pendentes</small></div><div><span>▣</span><strong>'+maintenance+'</strong><small>em manutenção</small></div></div><div class="exec-alerts">'+(alerts.slice(0,4).map(alertHtml).join("")||'<div class="empty">Nenhum alerta no escopo atual.</div>')+'</div></section></div></div>';
   }
 
   function utilization(value) { const cls = value < 80 ? "bad" : value < 100 ? "warn" : ""; return '<strong>'+pct(value)+'</strong><div class="progress '+cls+'"><span style="width:'+Math.min(value,100)+'%"></span></div>'; }
   function alertHtml(a) { return '<div class="alert '+(a.level==="Crítico"?"":a.level==="Atenção"?"warn":"good")+'"><span class="alert-icon">'+(a.level==="Crítico"?"!":"△")+'</span><div><strong>'+esc(a.title)+'</strong><p>'+esc(a.cause)+'</p></div>'+statusBadge(a.level)+'</div>'; }
 
   function renderStructure() {
-    const product = state.products.find(p=>p.id===ui.productId) || visibleProducts()[0] || state.products[0]; ui.productId = product.id;
+    const product = visibleProducts().find(p=>p.id===ui.productId) || visibleProducts()[0] || state.products[0]; ui.productId = product.id;
     const ops = state.operations.filter(o=>o.productId===product.id).sort((a,b)=>a.sequence-b.sequence);
-    const nodes = [{id:product.companyId,type:"company",label:companyOf(product.companyId)?.name,meta:"Empresa proprietária",x:40,y:255},{id:product.id,type:"product",label:product.name,meta:product.code,x:240,y:255}];
-    ops.slice(0,5).forEach((op,i)=>{ const y=55+i*105; nodes.push({id:op.id,type:"operation",label:op.name,meta:fmt(op.seconds,1)+" s/un.",x:450,y}); const r=state.resources.find(x=>x.id===op.resourceId); nodes.push({id:r.id+"-"+i,type:"resource",realId:r.id,label:r.name,meta:r.code,x:670,y}); const person=state.operators.find(x=>x.id===op.allocatedOperatorId); nodes.push({id:(person?.id||"none")+"-"+i,type:"operator",realId:person?.id,label:person?.name||"Sem alocação",meta:person?.status||"Vínculo incompleto",x:890,y}); });
-    const paths = ops.slice(0,5).map((op,i)=>{const y=92+i*105; return '<path d="M400 292 C425 292 425 '+y+' 450 '+y+'"/><path d="M610 '+y+' L670 '+y+'"/><path d="M830 '+y+' L890 '+y+'"/>';}).join("") + '<path d="M200 292 L240 292"/>';
-    return intro("Mapa de interligações produtivas", "Relacionamentos confirmados entre empresa, produto, operação, recurso e operador. Arraste os elementos para organizar o mapa.", '<select class="btn secondary" id="map-product">'+visibleProducts().map(p=>'<option value="'+p.id+'" '+(p.id===product.id?'selected':'')+'>'+esc(p.code+' — '+p.name)+'</option>').join("")+'</select><button class="btn teal" data-action="new-connection">＋ Criar conexão</button>') +
-      '<div class="callout"><span>⌘</span><div><strong>Mapa funcional de relacionamentos</strong><p>As conexões abaixo são geradas exclusivamente pelos vínculos cadastrados. Clique em qualquer elemento para abrir seus detalhes.</p></div></div><div class="card"><div class="map-shell"><div class="map-toolbar"><button data-map-zoom="in">＋</button><button data-map-zoom="out">−</button><button data-map-zoom="reset">⌂</button></div><div class="map-canvas" id="map-canvas"><svg class="map-lines" viewBox="0 0 1100 620" preserveAspectRatio="none">'+paths+'</svg>'+nodes.map(n=>'<button class="map-node '+n.type+'" data-node data-detail="'+n.type+'" data-id="'+(n.realId||n.id)+'" style="left:'+n.x+'px;top:'+n.y+'px"><span class="node-kind">'+n.type+'</span><strong>'+esc(n.label)+'</strong><small>'+esc(n.meta)+'</small></button>').join("")+'</div></div></div>';
+    const dependencies = (product.semiFinishedIds||[]).map(id=>state.products.find(p=>p.id===id)).filter(Boolean);
+    const assignedIds = [...new Set(ops.map(o=>o.allocatedOperatorId).filter(Boolean))], assigned = assignedIds.map(id=>state.operators.find(o=>o.id===id)).filter(Boolean);
+    const shared = assigned.filter(o=>(o.links||[]).filter(l=>l.status!=="Inativo").length>1);
+    const multi = assigned.filter(o=>state.operations.filter(op=>op.allocatedOperatorId===o.id).length>1);
+    const relations = mapRelations(product);
+    const canvasHeight = Math.max(700,210+Math.max(ops.length,dependencies.length)*116);
+    const nodes = [{key:"company:"+product.companyId,id:product.companyId,type:"company",label:companyOf(product.companyId)?.name||"Empresa",meta:companyOf(product.companyId)?.code||"",x:40,y:40},{key:"product:"+product.id,id:product.id,type:"product",label:product.name,meta:product.code+" · "+product.type,x:285,y:40}];
+    dependencies.forEach((semi,i)=>nodes.push({key:"semi:"+semi.id,id:semi.id,type:"product",visualType:"semi",label:semi.name,meta:semi.code+" · Semiacabado",x:550,y:35+i*96}));
+    ops.forEach((op,i)=>{const y=190+i*116,r=state.resources.find(x=>x.id===op.resourceId),person=state.operators.find(x=>x.id===op.allocatedOperatorId);nodes.push({key:"operation:"+op.id,id:op.id,type:"operation",label:op.name,meta:op.code+" · "+fmt(op.seconds,1)+" s/un.",x:550,y});nodes.push({key:"resource:"+op.id,id:r?.id,type:"resource",label:r?.name||"Sem recurso",meta:r?.code||"Vínculo pendente",x:805,y});nodes.push({key:"operator:"+op.id,id:person?.id,type:"operator",label:person?.name||"Sem responsável",meta:person?((person.links||[]).map(l=>companyOf(l.companyId)?.code).filter(Boolean).join(" + ")||person.status):"Vínculo pendente",x:1060,y});});
+    const pos = Object.fromEntries(nodes.map(n=>[n.key,n]));
+    const path = (from,to,id,kind="")=>{const a=pos[from],b=pos[to];if(!a||!b)return"";const x1=a.x+184,y1=a.y+39,x2=b.x,y2=b.y+39,m=(x1+x2)/2;return '<path class="'+kind+'" '+(id?'data-relation-id="'+esc(id)+'"':'')+' d="M'+x1+' '+y1+' C '+m+' '+y1+', '+m+' '+y2+', '+x2+' '+y2+'"/>';};
+    let paths=path("company:"+product.companyId,"product:"+product.id,"","ownership");
+    dependencies.forEach(semi=>paths+=path("product:"+product.id,"semi:"+semi.id,connectionId("product-semi",product.id,semi.id),"dependency"));
+    ops.forEach(op=>{paths+=path("product:"+product.id,"operation:"+op.id,"","route");if(op.resourceId)paths+=path("operation:"+op.id,"resource:"+op.id,connectionId("operation-resource",op.id,op.resourceId),"resource");if(op.allocatedOperatorId)paths+=path("operation:"+op.id,"operator:"+op.id,connectionId("operation-operator",op.id,op.allocatedOperatorId),"operator");});
+    const relationRows = relations.filter(r=>r.editable).map(r=>'<div class="relation-row"><button class="relation-main" data-edit-connection="'+esc(r.id)+'"><span class="relation-type '+r.type+'">'+r.icon+'</span><span><strong>'+esc(r.label)+'</strong><small>'+esc(r.sourceLabel)+' → '+esc(r.targetLabel)+'</small></span></button><div><button class="relation-edit" data-edit-connection="'+esc(r.id)+'" aria-label="Editar conexão">✎</button><button class="relation-remove" data-remove-connection="'+esc(r.id)+'" aria-label="Remover conexão">×</button></div></div>').join("");
+    return '<div class="network-page">'+intro("Mapa de interligações produtivas", "Visualize e gerencie relações reais entre empresas, produtos, operações, recursos e pessoas.", '<select class="btn secondary" id="map-product">'+visibleProducts().map(p=>'<option value="'+p.id+'" '+(p.id===product.id?'selected':'')+'>'+esc(p.code+' — '+p.name)+'</option>').join("")+'</select><button class="btn teal" data-action="new-connection">＋ Criar conexão</button>')+
+      '<div class="network-stats"><article><span>⌘</span><div><strong>'+relations.length+'</strong><small>conexões reais</small></div></article><article><span>◇</span><div><strong>'+dependencies.length+'</strong><small>dependências de semiacabados</small></div></article><article><span>◎</span><div><strong>'+shared.length+'</strong><small>funcionários compartilhados</small></div></article><article><span>↬</span><div><strong>'+multi.length+'</strong><small>pessoas multioperação</small></div></article></div>'+
+      '<div class="network-layout"><section class="network-map-card"><div class="network-map-head"><div><span class="exec-section-tag">ESTRUTURA CONECTADA</span><h3>'+esc(product.code+' · '+product.name)+'</h3><p>Selecione um nó para ver detalhes; selecione uma linha para editar o vínculo.</p></div><div class="network-legend"><span><i class="company"></i>Empresa</span><span><i class="product"></i>Produto</span><span><i class="operation"></i>Operação</span><span><i class="resource"></i>Recurso</span><span><i class="operator"></i>Pessoa</span></div></div><div class="map-shell premium-map"><div class="map-toolbar"><button data-map-zoom="in" title="Aproximar">＋</button><button data-map-zoom="out" title="Afastar">−</button><button data-map-zoom="reset" title="Restaurar">⌂</button></div><div class="map-stage"><div class="map-canvas" id="map-canvas" style="height:'+canvasHeight+'px;width:1280px"><svg class="map-lines" viewBox="0 0 1280 '+canvasHeight+'" preserveAspectRatio="none">'+paths+'</svg>'+nodes.map(n=>'<button class="map-node '+(n.visualType||n.type)+' '+(!n.id?'pending':'')+'" data-node '+(n.id?'data-detail="'+n.type+'" data-id="'+n.id+'"':'')+' style="left:'+n.x+'px;top:'+n.y+'px"><span class="node-kind">'+(n.visualType==="semi"?"SEMIACABADO":n.type.toUpperCase())+'</span><strong>'+esc(n.label)+'</strong><small>'+esc(n.meta)+'</small></button>').join("")+'</div></div></div></section>'+
+      '<aside class="network-relations"><div class="network-relations-head"><span class="exec-section-tag">GERENCIAMENTO</span><h3>Conexões do produto</h3><p>Alterações são salvas no D1 e registradas no histórico.</p></div><div class="relation-list">'+(relationRows||'<div class="empty">Nenhuma conexão editável.</div>')+'</div><button class="btn teal relation-add" data-action="new-connection">＋ Nova conexão</button><div class="network-note"><span>i</span><p>As linhas pontilhadas representam o roteiro do produto. Vínculos coloridos influenciam a estrutura e, quando aplicável, o cálculo de capacidade.</p></div></aside></div></div>';
+  }
+
+  function connectionId(type,source,target){return [type,source,target].join("|");}
+  function parseConnectionId(id){const [type,source,target]=String(id||"").split("|");return {type,source,target};}
+  function mapRelations(product){
+    const rows=[],seen=new Set(),add=r=>{if(!seen.has(r.id)){seen.add(r.id);rows.push(r);}};
+    const company=companyOf(product.companyId);
+    add({id:connectionId("company-product",product.companyId,product.id),type:"company-product",icon:"◆",label:"Empresa proprietária",sourceLabel:company?.code||"Empresa",targetLabel:product.code,editable:false});
+    (product.semiFinishedIds||[]).forEach(id=>{const semi=state.products.find(p=>p.id===id);if(semi)add({id:connectionId("product-semi",product.id,semi.id),type:"product-semi",icon:"◇",label:"Dependência de semiacabado",sourceLabel:product.code,targetLabel:semi.code,editable:true});});
+    state.operations.filter(o=>o.productId===product.id).sort((a,b)=>a.sequence-b.sequence).forEach(op=>{
+      const resource=state.resources.find(r=>r.id===op.resourceId),operator=state.operators.find(o=>o.id===op.allocatedOperatorId);
+      if(resource)add({id:connectionId("operation-resource",op.id,resource.id),type:"operation-resource",icon:"▣",label:"Recurso produtivo",sourceLabel:op.code,targetLabel:resource.code,editable:true});
+      if(operator)add({id:connectionId("operation-operator",op.id,operator.id),type:"operation-operator",icon:"◎",label:"Responsável pela operação",sourceLabel:op.code,targetLabel:operator.name,editable:true});
+      (operator?.links||[]).filter(l=>l.status!=="Inativo").forEach(link=>{const c=companyOf(link.companyId);if(c)add({id:connectionId("operator-company",operator.id,c.id),type:"operator-company",icon:"◆",label:"Vínculo empresarial",sourceLabel:operator.name,targetLabel:c.code,editable:true});});
+    });
+    return rows;
+  }
+
+  function connectionModal(relationId="",forcedType="operation-resource"){
+    const current=relationId?parseConnectionId(relationId):{type:forcedType,source:"",target:""},type=current.type||forcedType;
+    const product=visibleProducts().find(p=>p.id===ui.productId)||visibleProducts()[0],ops=state.operations.filter(o=>o.productId===product.id).sort((a,b)=>a.sequence-b.sequence);
+    const typeOptions=[["operation-resource","Operação → recurso produtivo"],["operation-operator","Operação → responsável"],["product-semi","Produto → semiacabado"],["operator-company","Funcionário → empresa"]];
+    let sourceLabel="Origem",targetLabel="Destino",sources=[],targets=[],extra="";
+    if(type==="operation-resource"){sourceLabel="Operação";targetLabel="Recurso produtivo";sources=ops.map(o=>[o.id,o.code+" — "+o.name]);targets=state.resources.filter(r=>ui.company==="all"||r.companyId===ui.company).map(r=>[r.id,r.code+" — "+r.name]);}
+    if(type==="operation-operator"){sourceLabel="Operação";targetLabel="Responsável";sources=ops.map(o=>[o.id,o.code+" — "+o.name]);targets=visibleOperators().map(o=>[o.id,o.name+" — "+o.role]);}
+    if(type==="product-semi"){sourceLabel="Produto principal";targetLabel="Semiacabado dependente";sources=[[product.id,product.code+" — "+product.name]];targets=state.products.filter(p=>p.id!==product.id&&p.type==="Semiacabado"&&(ui.company==="all"||p.companyId===ui.company)).map(p=>[p.id,p.code+" — "+p.name]);}
+    if(type==="operator-company"){
+      sourceLabel="Funcionário";targetLabel="Empresa vinculada";sources=visibleOperators().map(o=>[o.id,o.name+" — "+o.role]);targets=state.companies.map(c=>[c.id,c.code+" — "+c.name]);
+      const operator=state.operators.find(o=>o.id===(current.source||sources[0]?.[0])),link=(operator?.links||[]).find(l=>l.companyId===(current.target||targets[0]?.[0]));
+      extra='<div class="field-grid"><div class="field"><label>Setor do vínculo</label><input name="sector" value="'+esc(link?.sector||"A definir")+'" required></div><div class="field"><label>Minutos disponíveis</label><input name="minutes" type="number" min="0" value="'+Number(link?.minutes||state.settings.defaultMinutes)+'" required></div></div>';
+    }
+    const sourceValue=current.source||sources[0]?.[0]||"",targetValue=current.target||targets[0]?.[0]||"";
+    openModal('<div class="connection-modal-head"><span class="exec-section-tag">MAPA DE INTERLIGAÇÕES</span><h2>'+(relationId?'Editar conexão':'Criar nova conexão')+'</h2><p>O vínculo será aplicado diretamente à estrutura produtiva oficial e registrado no histórico.</p></div><form data-connection-form><input type="hidden" name="oldId" value="'+esc(relationId)+'"><div class="field"><label>Tipo de relacionamento</label><select id="connection-type" name="type" '+(relationId?'disabled':'')+'>'+typeOptions.map(o=>'<option value="'+o[0]+'" '+(o[0]===type?'selected':'')+'>'+o[1]+'</option>').join("")+'</select>'+(relationId?'<input type="hidden" name="type" value="'+type+'">':'')+'</div><div class="connection-flow"><div class="field"><label>'+sourceLabel+'</label><select name="source" required>'+sources.map(o=>'<option value="'+o[0]+'" '+(o[0]===sourceValue?'selected':'')+'>'+esc(o[1])+'</option>').join("")+'</select></div><span>→</span><div class="field"><label>'+targetLabel+'</label><select name="target" required>'+targets.map(o=>'<option value="'+o[0]+'" '+(o[0]===targetValue?'selected':'')+'>'+esc(o[1])+'</option>').join("")+'</select></div></div>'+extra+'<div class="field"><label>Motivo da alteração</label><textarea name="reason" rows="2" placeholder="Descreva o motivo para manter a rastreabilidade"></textarea></div><div class="modal-actions"><button type="button" class="btn ghost" data-close-modal>Cancelar</button><button class="btn teal" type="submit">'+(relationId?'Salvar conexão':'Criar conexão')+'</button></div></form>');
+  }
+
+  function detachConnection(id){
+    const rel=parseConnectionId(id);let before=null,summary="";
+    if(rel.type==="product-semi"){const p=state.products.find(x=>x.id===rel.source);if(!p)return null;before=clone(p);p.semiFinishedIds=(p.semiFinishedIds||[]).filter(x=>x!==rel.target);summary="Dependência de semiacabado removida";}
+    else if(rel.type==="operation-resource"){const op=state.operations.find(x=>x.id===rel.source);if(!op)return null;before=clone(op);if(op.resourceId===rel.target)op.resourceId="";summary="Vínculo entre operação e recurso removido";}
+    else if(rel.type==="operation-operator"){const op=state.operations.find(x=>x.id===rel.source);if(!op)return null;before=clone(op);if(op.allocatedOperatorId===rel.target)op.allocatedOperatorId="";summary="Responsável da operação removido";}
+    else if(rel.type==="operator-company"){const op=state.operators.find(x=>x.id===rel.source);if(!op)return null;before=clone(op);op.links=(op.links||[]).filter(l=>l.companyId!==rel.target);summary="Vínculo empresarial removido";}
+    else return null;
+    return {rel,before,summary};
+  }
+
+  function saveConnectionForm(form){
+    const data=new FormData(form),type=data.get("type"),source=data.get("source"),target=data.get("target"),oldId=data.get("oldId"),before=[];
+    if(!source||!target){toast("Selecione a origem e o destino da conexão.","error");return;}
+    if(oldId){const detached=detachConnection(oldId);if(detached)before.push(detached.before);}
+    let entity,summary="Conexão produtiva atualizada";
+    if(type==="product-semi"){entity=state.products.find(p=>p.id===source);entity.semiFinishedIds=[...new Set([...(entity.semiFinishedIds||[]),target])];summary="Dependência de semiacabado atualizada";}
+    if(type==="operation-resource"){entity=state.operations.find(o=>o.id===source);entity.resourceId=target;summary="Recurso produtivo vinculado à operação";}
+    if(type==="operation-operator"){entity=state.operations.find(o=>o.id===source);entity.allocatedOperatorId=target;entity.enabledOperatorIds=[...new Set([...(entity.enabledOperatorIds||[]),target])];summary="Responsável vinculado à operação";}
+    if(type==="operator-company"){entity=state.operators.find(o=>o.id===source);entity.links=entity.links||[];let link=entity.links.find(l=>l.companyId===target);if(!link){link={companyId:target};entity.links.push(link);}link.sector=data.get("sector")||"A definir";link.minutes=Number(data.get("minutes")||0);link.allocation=Math.round(link.minutes/Math.max(state.settings.defaultMinutes,1)*100);link.status="Ativo";summary="Vínculo empresarial do funcionário atualizado";}
+    if(!entity){toast("A conexão não pôde ser aplicada.","error");return;}
+    closeModal();persist(summary,{entityType:"connection",entityId:connectionId(type,source,target),action:oldId?"update":"create",before,after:clone(entity),reason:data.get("reason")});render();
+  }
+
+  function removeConnection(id){
+    const rel=parseConnectionId(id),labels={"product-semi":"a dependência do semiacabado","operation-resource":"o vínculo com o recurso","operation-operator":"o responsável alocado","operator-company":"o vínculo empresarial"};
+    if(!labels[rel.type]||!confirm("Remover "+labels[rel.type]+"? Esta alteração será registrada no histórico."))return;
+    const detached=detachConnection(id);if(!detached)return;persist(detached.summary,{entityType:"connection",entityId:id,action:"delete",before:detached.before});render();
   }
 
   function renderCompanies() {
@@ -271,9 +356,12 @@
 
   function bindGlobalEvents() {
     document.addEventListener("click", async e => {
-      const t=e.target.closest("[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report]"); if(!t)return;
+      const t=e.target.closest("[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection]"); if(!t)return;
       if(t.dataset.view){ui.view=t.dataset.view;render();return;}
       if(t.hasAttribute("data-close-modal")){closeModal();return;} if(t.hasAttribute("data-close-drawer")){closeDrawer();return;}
+      if(t.dataset.removeConnection){removeConnection(t.dataset.removeConnection);return;}
+      if(t.dataset.editConnection){connectionModal(t.dataset.editConnection);return;}
+      if(t.dataset.relationId){connectionModal(t.dataset.relationId);return;}
       if(t.dataset.detail){openDetail(t.dataset.detail,t.dataset.id);return;}
       if(t.dataset.add){openEntityForm(t.dataset.add);return;} if(t.dataset.edit){openEntityForm(t.dataset.edit,t.dataset.id);return;}
       if(t.dataset.delete){deleteEntity(t.dataset.delete,t.dataset.id);return;}
@@ -287,12 +375,13 @@
     document.addEventListener("change", e=>{
       const t=e.target;
       if(t.id==="map-product"||t.id==="balance-product"||t.id==="sim-product"){ui.productId=t.value;if(t.id==="sim-product")ui.scenarioId=(state.scenarios.find(s=>s.productId===t.value)||{}).id;render();return;}
+      if(t.id==="connection-type"){connectionModal("",t.value);return;}
       if(t.matches(".demand-input")){const p=state.products.find(x=>x.id===t.dataset.id),before=clone(p);const key=t.dataset.demand==="daily"?"demandDaily":t.dataset.demand==="weekly"?"demandWeekly":"demandMonthly";p[key]=Number(t.value);persist("Demanda de "+p.code+" atualizada.",{entityType:"product",entityId:p.id,before,after:p});render();return;}
       if(t.matches(".scenario-assign")){assignScenarioOperation(t.dataset.operation,t.value);return;}
     });
     $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal();});
     $("#backup-file").addEventListener("change",restoreBackupFile);
-    document.addEventListener("submit",e=>{if(e.target.matches("[data-entity-form]")){e.preventDefault();saveEntityForm(e.target);}});
+    document.addEventListener("submit",e=>{if(e.target.matches("[data-entity-form]")){e.preventDefault();saveEntityForm(e.target);return;}if(e.target.matches("[data-connection-form]")){e.preventDefault();saveConnectionForm(e.target);}});
   }
 
   function handleAction(action) {
@@ -302,7 +391,7 @@
     if(action==="save-scenario"){persist("Cenário de capacidade salvo como nova versão.",{entityType:"scenario",entityId:ui.scenarioId,action:"version"});return;}
     if(action==="simulate-hire"){simulateHire();return;} if(action==="training-simulator"||action==="suggest-balance"||action==="improvement-assistant"){showSuggestion(action);return;}
     if(action==="save-settings"){saveSettings();return;} if(action==="restore-backup"){$("#backup-file").click();return;}
-    if(action==="new-connection"){toast("Selecione um elemento no mapa e abra seus detalhes para confirmar um novo vínculo.");return;}
+    if(action==="new-connection"){connectionModal();return;}
     if(action==="add-production"){productionModal();return;} if(action==="add-user"){userModal();return;}
   }
 
