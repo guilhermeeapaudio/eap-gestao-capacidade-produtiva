@@ -83,7 +83,8 @@
   "users": [
     { "id": "owner", "email": "jessica@estranhoaudioparts.com.br", "name": "Jessica Rodrigues", "role": "Administrador do grupo", "companyIds": ["vra", "fam", "es"], "status": "Ativo" },
     { "id": "user-guilherme", "email": "guilhermeeap.audio@gmail.com", "name": "Guilherme", "role": "Assistente administrativo", "companyIds": ["vra", "fam", "es"], "status": "Ativo" },
-    { "id": "user-carla", "email": "carla@estranhoaudioparts.com.br", "name": "Carla Santana", "role": "Gerente Geral", "companyIds": ["vra", "fam", "es"], "status": "Ativo" }
+    { "id": "user-carla", "email": "carla@estranhoaudioparts.com.br", "name": "Carla Santana", "role": "Gerente Geral", "companyIds": ["vra", "fam", "es"], "status": "Ativo" },
+    { "id": "user-luciano", "email": "lucianoeapalmoxarifado@gmail.com", "name": "Luciano", "role": "Assistente administrativo", "companyIds": ["vra", "fam", "es"], "status": "Ativo" }
   ],
   "settings": {
     "defaultMinutes": 508,
