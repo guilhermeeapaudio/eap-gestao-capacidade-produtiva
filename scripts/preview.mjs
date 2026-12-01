@@ -3,10 +3,29 @@ import { readFileSync } from "node:fs";
 
 const files = {
   "/": ["text/html; charset=utf-8", readFileSync("src/index.html")],
-  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css")])],
+  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css")])],
   "/app.js": ["text/javascript; charset=utf-8", readFileSync("src/app.js")],
 };
 let state = JSON.parse(readFileSync("src/seed.json", "utf8"));
+const previewImport = JSON.parse(readFileSync("src/nomus-import-v2.json", "utf8"));
+const previewData = previewImport.data;
+const routeIdsWithOperations = new Set(previewData.operations.map(operation => operation.routeId));
+const activeRouteProductIds = new Set(previewData.routes.filter(route => routeIdsWithOperations.has(route.id)).map(route => route.productId));
+state = {
+  ...state,
+  products: previewData.products.map(product => ({...product,isManufactured:activeRouteProductIds.has(product.id),manufacturingEligibility:activeRouteProductIds.has(product.id)?"Elegível":(product.routeIds||[]).length?"Revisão":"Não elegível",manufacturingEligibilityReason:activeRouteProductIds.has(product.id)?"Produto fabricado com roteiro e operações ativas":(product.routeIds||[]).length?"Roteiro ativo sem operações ativas":"Sem roteiro de fabricação ativo"})),
+  routes: previewData.routes,
+  operations: previewData.operations,
+  resources: previewData.resources,
+  workCenters: previewData.workCenters,
+  activities: previewData.activities,
+  operators: previewData.operators.map(operator => ({...operator,role:"OPERADOR",isOperational:true,operationalStatus:"Ativo",links:(operator.links||[]).map(link=>({...link,operational:["es","vra","fam"].includes(link.companyId)}))})),
+  integrations: {
+    nomus:{importId:previewImport.importId,generatedAt:previewImport.generatedAt},
+    operatorPolicy:{policyId:"operadores-es-vra-fam-operador-v1",activeOperators:previewData.operators.length},
+    productPolicy:{policyId:"produtos-fabricados-roteiro-operacoes-v1",eligibleProducts:previewData.products.filter(product=>activeRouteProductIds.has(product.id)).length,reviewProducts:previewData.products.filter(product=>!activeRouteProductIds.has(product.id)&&(product.routeIds||[]).length).length}
+  }
+};
 let version = 1;
 let previewPassword = null;
 const sessions = new Set();

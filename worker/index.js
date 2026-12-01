@@ -10,6 +10,10 @@ const SESSION_SECONDS = 60 * 60 * 8;
 // iterations. Keep the stored work factor explicit so every credential is
 // verified with the same compatible value used during creation.
 const PASSWORD_ITERATIONS = 100000;
+const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
+const PRODUCT_POLICY_ID = "produtos-fabricados-roteiro-operacoes-v1";
+const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
+const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","op-assis","op-maria","op-leidiane","op-roberto","op-lucas","op-leonardo","op-emerson"]);
 const MANAGED_PROFILES = [
   { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Direção", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme Muniz", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
@@ -219,6 +223,144 @@ function mergeNomusImport(state) {
   return { changed: true, counts };
 }
 
+function sameJson(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function applyOperatorPolicy(state) {
+  state.integrations ||= {};
+  const operators = Array.isArray(state.operators) ? state.operators : (state.operators = []);
+  const beforePolicy = state.integrations.operatorPolicy;
+  let changed = false, standardized = 0, deactivated = 0, outsideLinks = 0, duplicateCodes = 0;
+  const seenCodes = new Map();
+
+  for (const operator of operators) {
+    if (operator.role !== "OPERADOR") { operator.role = "OPERADOR"; changed = true; standardized += 1; }
+    const code = normalizedKey(operator.code);
+    const duplicateCanonical = code ? seenCodes.get(code) : null;
+    const links = Array.isArray(operator.links) ? operator.links : (operator.links = []);
+    let hasOperationalLink = false;
+    for (const link of links) {
+      const companyId = normalizedKey(link.companyId);
+      const allowed = EAP_OPERATIONAL_COMPANIES.has(companyId);
+      if (link.operational !== allowed) { link.operational = allowed; changed = true; }
+      if (allowed && link.status !== "Inativo") hasOperationalLink = true;
+      if (!allowed) outsideLinks += 1;
+    }
+    const legacySeed = LEGACY_SEED_OPERATOR_IDS.has(operator.id) && operator.source !== "Nomus";
+    const nextOperational = hasOperationalLink && operator.status !== "Inativo" && !duplicateCanonical && !legacySeed;
+    if (operator.isOperational !== nextOperational) { operator.isOperational = nextOperational; changed = true; }
+    const nextOperationalStatus = nextOperational ? "Ativo" : "Inativo";
+    if (operator.operationalStatus !== nextOperationalStatus) { operator.operationalStatus = nextOperationalStatus; changed = true; }
+    if (!nextOperational) {
+      deactivated += 1;
+      const reason = legacySeed ? "Cadastro legado preservado somente para histórico" : "Sem vínculo ativo em ES, VRA ou FAM";
+      if (operator.operationalReason !== reason) { operator.operationalReason = reason; changed = true; }
+    } else if (operator.operationalReason) {
+      delete operator.operationalReason; changed = true;
+    }
+    if (duplicateCanonical) {
+      duplicateCodes += 1;
+      const canonical = duplicateCanonical;
+      if (operator.isOperational) { operator.isOperational = false; operator.operationalStatus = "Inativo"; changed = true; }
+      if (operator.mergedInto !== canonical.id) { operator.mergedInto = canonical.id; changed = true; }
+      if (operator.operationalReason !== "Cadastro duplicado preservado para rastreabilidade") { operator.operationalReason = "Cadastro duplicado preservado para rastreabilidade"; changed = true; }
+      for (const operation of state.operations || []) {
+        if (operation.allocatedOperatorId === operator.id) { operation.allocatedOperatorId = canonical.id; changed = true; }
+        if (Array.isArray(operation.enabledOperatorIds) && operation.enabledOperatorIds.includes(operator.id)) {
+          operation.enabledOperatorIds = [...new Set(operation.enabledOperatorIds.map(id => id === operator.id ? canonical.id : id))]; changed = true;
+        }
+      }
+      for (const skill of state.skills || []) if (skill.operatorId === operator.id) { skill.operatorId = canonical.id; changed = true; }
+      for (const scenario of state.scenarios || []) for (const assignment of scenario.assignments || []) if (assignment.operatorId === operator.id) { assignment.operatorId = canonical.id; changed = true; }
+    } else if (code) {
+      seenCodes.set(code, operator);
+    }
+  }
+
+  if (Array.isArray(state.skills)) {
+    const uniqueSkills = new Map();
+    for (const skill of state.skills) {
+      const key = skill.operatorId + ":" + skill.operationId;
+      const current = uniqueSkills.get(key);
+      if (!current || Number(skill.level || 0) > Number(current.level || 0)) uniqueSkills.set(key, skill);
+    }
+    if (uniqueSkills.size !== state.skills.length) { state.skills = [...uniqueSkills.values()]; changed = true; }
+  }
+  for (const scenario of state.scenarios || []) {
+    const assignments = new Map();
+    for (const assignment of scenario.assignments || []) {
+      const current = assignments.get(assignment.operatorId) || { operatorId: assignment.operatorId, operationIds: [] };
+      current.operationIds = [...new Set([...current.operationIds, ...(assignment.operationIds || [])])];
+      assignments.set(assignment.operatorId, current);
+    }
+    const next = [...assignments.values()];
+    if (!sameJson(next, scenario.assignments || [])) { scenario.assignments = next; changed = true; }
+  }
+
+  const summary = {
+    policyId: OPERATOR_POLICY_ID,
+    activeOperators: operators.filter(operator => operator.isOperational).length,
+    preservedInactiveOperators: operators.filter(operator => !operator.isOperational).length,
+    standardizedRoles: operators.filter(operator => operator.role === "OPERADOR").length,
+    outsideCompanyLinks: outsideLinks,
+    duplicateCodes,
+  };
+  if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
+    state.integrations.operatorPolicy = { ...summary, appliedAt: new Date().toISOString() }; changed = true;
+  }
+  return { changed, summary, initial: beforePolicy?.policyId !== OPERATOR_POLICY_ID, standardized, deactivated };
+}
+
+function applyProductPolicy(state) {
+  state.integrations ||= {};
+  const beforePolicy = state.integrations.productPolicy;
+  const routes = Array.isArray(state.routes) ? state.routes : [];
+  const operations = Array.isArray(state.operations) ? state.operations : [];
+  const activeRoutesByProduct = new Map(), activeOperationsByRoute = new Map();
+  for (const route of routes) {
+    if (["inativo", "inativa"].includes(normalizedKey(route.status))) continue;
+    if (!activeRoutesByProduct.has(route.productId)) activeRoutesByProduct.set(route.productId, []);
+    activeRoutesByProduct.get(route.productId).push(route);
+  }
+  for (const operation of operations) {
+    if (["inativo", "inativa"].includes(normalizedKey(operation.status))) continue;
+    if (!activeOperationsByRoute.has(operation.routeId)) activeOperationsByRoute.set(operation.routeId, []);
+    activeOperationsByRoute.get(operation.routeId).push(operation);
+  }
+
+  let changed = false, eligible = 0, review = 0, excluded = 0;
+  for (const product of state.products || []) {
+    const productRoutes = activeRoutesByProduct.get(product.id) || [];
+    const operationCount = productRoutes.reduce((sum, route) => sum + (activeOperationsByRoute.get(route.id) || []).length, 0);
+    const classified = ["acabado", "semiacabado"].includes(normalizedKey(product.type));
+    const active = !["inativo", "inativa"].includes(normalizedKey(product.status));
+    const isManufactured = active && classified && productRoutes.length > 0 && operationCount > 0;
+    const eligibility = isManufactured ? "Elegível" : active && classified && productRoutes.length > 0 ? "Revisão" : "Não elegível";
+    const reason = isManufactured ? "Produto fabricado com roteiro e operações ativas" :
+      !active ? "Produto inativo" :
+      !classified ? "Classificação diferente de acabado ou semiacabado" :
+      !productRoutes.length ? "Sem roteiro de fabricação ativo" : "Roteiro ativo sem operações ativas";
+    if (product.isManufactured !== isManufactured) { product.isManufactured = isManufactured; changed = true; }
+    if (product.manufacturingEligibility !== eligibility) { product.manufacturingEligibility = eligibility; changed = true; }
+    if (product.manufacturingEligibilityReason !== reason) { product.manufacturingEligibilityReason = reason; changed = true; }
+    if (product.manufacturingRouteCount !== productRoutes.length) { product.manufacturingRouteCount = productRoutes.length; changed = true; }
+    if (product.manufacturingOperationCount !== operationCount) { product.manufacturingOperationCount = operationCount; changed = true; }
+    if (isManufactured) eligible += 1; else if (eligibility === "Revisão") review += 1; else excluded += 1;
+  }
+  const summary = {
+    policyId: PRODUCT_POLICY_ID,
+    eligibleProducts: eligible,
+    reviewProducts: review,
+    excludedProducts: excluded,
+    criterion: "Acabado ou semiacabado ativo com roteiro e operação ativos",
+  };
+  if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
+    state.integrations.productPolicy = { ...summary, appliedAt: new Date().toISOString() }; changed = true;
+  }
+  return { changed, summary, initial: beforePolicy?.policyId !== PRODUCT_POLICY_ID };
+}
+
 async function loadState(env) {
   if (!env.DB) throw new Error("Banco D1 indisponível");
   const row = await env.DB.prepare("SELECT data, version, updated_at, updated_by FROM app_state WHERE id = ?").bind("main").first();
@@ -234,6 +376,10 @@ async function loadState(env) {
     }
     const importResult = mergeNomusImport(state);
     if (importResult.changed) changed = true;
+    const operatorPolicyResult = applyOperatorPolicy(state);
+    if (operatorPolicyResult.changed) changed = true;
+    const productPolicyResult = applyProductPolicy(state);
+    if (productPolicyResult.changed) changed = true;
     if (changed) {
       const nextVersion = Number(row.version) + 1, now = new Date().toISOString();
       const updated = await env.DB.prepare("UPDATE app_state SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?")
@@ -244,8 +390,12 @@ async function loadState(env) {
           .bind("system", "system@eap", "access_profile", "user", "managed-profiles", "Perfis de acesso gerenciados sincronizados para VRA, FAM e ES.", now));
         if (importResult.changed) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Estrutura ativa do Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.routesSelected} roteiros, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.workCentersSelected} centros de trabalho.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
+        if (operatorPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "system@eap", "operator_policy", "operator", OPERATOR_POLICY_ID, "Cadastro operacional padronizado: " + operatorPolicyResult.summary.activeOperators + " operadores ativos de ES, VRA e FAM, todos classificados como OPERADOR. Registros inativos foram preservados.", JSON.stringify(operatorPolicyResult.summary), now));
+        if (productPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "system@eap", "product_policy", "product", PRODUCT_POLICY_ID, "Base produtiva filtrada: " + productPolicyResult.summary.eligibleProducts + " produtos fabricados elegíveis, " + productPolicyResult.summary.reviewProducts + " em revisão e " + productPolicyResult.summary.excludedProducts + " preservados fora das análises.", JSON.stringify(productPolicyResult.summary), now));
         if (audits.length) await env.DB.batch(audits);
-        return { state, version: nextVersion, updatedAt: now, updatedBy: importResult.changed ? "datahub@eap" : "system-access" };
+        return { state, version: nextVersion, updatedAt: now, updatedBy: importResult.changed ? "datahub@eap" : "system-policy" };
       }
       return loadState(env);
     }

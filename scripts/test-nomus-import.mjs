@@ -55,7 +55,25 @@ assert.equal(imported.integrations.nomus.appliedStats.operationsCreated + import
 assert.equal(imported.integrations.nomus.appliedStats.workCentersCreated + imported.integrations.nomus.appliedStats.workCentersUpdated, 52);
 assert.equal(imported.routes.filter(route => route.source === "Nomus").length, 1403);
 assert.equal(imported.workCenters.filter(center => center.source === "Nomus").length, 52);
+assert.equal(imported.integrations.operatorPolicy.policyId, "operadores-es-vra-fam-operador-v1");
+assert.equal(imported.integrations.operatorPolicy.activeOperators, 92);
+assert.equal(imported.integrations.operatorPolicy.preservedInactiveOperators, 10);
+assert.ok(imported.operators.every(operator => operator.role === "OPERADOR"));
+assert.ok(imported.operators.filter(operator => operator.isOperational).every(operator =>
+  operator.links.some(link => ["es", "vra", "fam"].includes(String(link.companyId).toLowerCase()) && link.status !== "Inativo")
+));
+assert.equal(imported.integrations.operatorPolicy.duplicateCodes, 0);
+assert.equal(imported.integrations.productPolicy.policyId, "produtos-fabricados-roteiro-operacoes-v1");
+assert.equal(imported.integrations.productPolicy.eligibleProducts, 601);
+assert.equal(imported.integrations.productPolicy.reviewProducts, 2);
+assert.ok(imported.products.filter(product => product.isManufactured).every(product =>
+  ["Acabado", "Semiacabado"].includes(product.type) &&
+  product.manufacturingRouteCount > 0 &&
+  product.manufacturingOperationCount > 0
+));
 assert.ok(audits.some(entry => entry.includes("nomus_import")));
+assert.ok(audits.some(entry => entry.includes("operator_policy")));
+assert.ok(audits.some(entry => entry.includes("product_policy")));
 
 const versionAfterImport = row.version;
 await context.__worker.fetch(new Request("https://eap.example/api/auth/status"), { DB });
