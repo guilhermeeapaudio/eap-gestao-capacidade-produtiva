@@ -15,12 +15,14 @@ const MANAGED_PROFILES = [
   { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-carla", email: "carla@estranhoaudioparts.com.br", name: "Carla Santana", role: "Gerente Geral", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-luciano", email: "lucianoeapalmoxarifado@gmail.com", name: "Luciano Jefferson", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
+  { id: "user-igor", email: "igor@chamactive.com", name: "Igor Pierre", role: "T.I", companyIds: ["vra", "fam", "es"], status: "Ativo" },
 ];
 const INVITE_HASHES = {
   "jessica@estranhoaudioparts.com.br": "087ce9f907d3842ee6e35a301af206e539e5c2136d30fdadc967a475614d3821",
   "guilhermeeap.audio@gmail.com": "4b8095443ec3a2cdf0859bed6e33373a5923b0ab9c18e08b42bfac66cad705cf",
   "carla@estranhoaudioparts.com.br": "b7dbbaf541e026695498cc4d651cef63eccf132b32f1b2c5dec03aa337f63c31",
   "lucianoeapalmoxarifado@gmail.com": "6727b5d89cb0be36b078a92de4115552532a14ab2541c177e7137d3fe7a23620",
+  "igor@chamactive.com": "d6284f0ce9f7e19ead3eae5a759d678153477a67df8a21157be3455e2b8313bf",
 };
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
