@@ -5,7 +5,10 @@ const INITIAL_STATE = __EAP_SEED__;
 
 const SESSION_COOKIE = "eap_session";
 const SESSION_SECONDS = 60 * 60 * 8;
-const PASSWORD_ITERATIONS = 210000;
+// Cloudflare Workers currently rejects PBKDF2 requests above 100,000
+// iterations. Keep the stored work factor explicit so every credential is
+// verified with the same compatible value used during creation.
+const PASSWORD_ITERATIONS = 100000;
 const MANAGED_PROFILES = [
   { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Administrador do grupo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
