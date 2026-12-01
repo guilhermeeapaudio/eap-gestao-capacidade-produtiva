@@ -3,13 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#071b33">
+  <meta name="theme-color" content="#111214">
   <title>EAP | Gestão de Capacidade Produtiva</title>
   <meta name="description" content="Plataforma industrial multiempresa de gestão de capacidade produtiva do Grupo EAP.">
-  <link rel="stylesheet" href="/app.css?v=5-0">
+  <link rel="stylesheet" href="/app.css?v=6-0">
 </head>
 <body>
   <div id="boot" class="boot"><div class="boot-brand">EAP</div><div class="boot-line"><span></span></div><p>Carregando estrutura produtiva…</p></div>
+  <section id="entry" class="entry" hidden aria-label="Entrada segura EAP">
+    <canvas id="entry-particles" class="entry-particles" aria-hidden="true"></canvas>
+    <div class="entry-noise" aria-hidden="true"></div>
+    <div class="entry-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="entry-layout">
+      <div class="entry-identity">
+        <div class="entry-mark"><span>EAP</span></div>
+        <p class="entry-kicker">SISTEMA INDUSTRIAL INTEGRADO</p>
+        <h1>EAP <span>–</span> CAPACIDADE<br>PRODUTIVA</h1>
+        <div class="entry-rule"><span></span></div>
+        <p class="entry-company">ESTRANHO AUDIO PARTS</p>
+        <p class="entry-statement">Precisão operacional, capacidade mensurável e decisões conectadas em uma única plataforma.</p>
+      </div>
+      <div class="entry-auth-wrap">
+        <form id="login-form" class="entry-auth" autocomplete="on">
+          <div class="entry-auth-head">
+            <span id="login-mode" class="entry-auth-tag">ACESSO RESTRITO</span>
+            <h2>Identificação</h2>
+            <p id="login-description">Entre com sua credencial EAP para acessar o ambiente produtivo.</p>
+          </div>
+          <label class="entry-field">
+            <span>Usuário ou e-mail</span>
+            <input id="login-email" name="email" type="email" autocomplete="username" required>
+          </label>
+          <label class="entry-field">
+            <span id="password-label">Senha</span>
+            <span class="entry-password"><input id="login-password" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required><button type="button" id="toggle-password" aria-label="Mostrar senha">VISUALIZAR</button></span>
+          </label>
+          <p id="login-hint" class="entry-hint">Sessão protegida e vinculada à sua identidade autorizada.</p>
+          <p id="login-error" class="entry-error" role="alert" hidden></p>
+          <button id="login-submit" class="entry-submit" type="submit"><span>ENTRAR</span><i></i></button>
+          <div class="entry-security"><span class="entry-security-dot"></span><span>GPT.sites + sessão EAP protegida</span><b>8H</b></div>
+        </form>
+      </div>
+    </div>
+    <div id="entry-welcome" class="entry-welcome" hidden>
+      <div class="entry-welcome-mark">EAP</div>
+      <p>ACESSO AUTORIZADO</p>
+      <h2>Bem-vindo ao EAP<br><span>Capacidade Produtiva</span></h2>
+      <strong id="welcome-name"></strong>
+      <div class="entry-welcome-line"><i></i></div>
+    </div>
+    <footer class="entry-footer"><span>EAP CAPACITY OS</span><span>AMBIENTE PRIVADO · D1 SINCRONIZADO</span></footer>
+  </section>
   <div id="app" class="app" hidden>
     <aside class="sidebar" id="sidebar">
       <div class="brand"><div class="brand-symbol">EAP</div><div class="brand-copy"><strong>ESTRANHO</strong><span>AUDIO PARTS</span></div><button class="collapse" id="collapse-sidebar" aria-label="Recolher menu">‹</button></div>
@@ -24,7 +68,8 @@
           <label class="search"><span>⌕</span><input id="global-search" placeholder="Pesquisar em toda a plataforma" autocomplete="off"><kbd>⌘ K</kbd></label>
           <label class="company-select"><span>Empresa</span><select id="company-filter"><option value="all">Visão geral do Grupo EAP</option></select></label>
           <button class="top-icon" id="notifications" aria-label="Alertas"><span>3</span>◌</button>
-          <button class="user-chip" id="user-chip"><span class="avatar" id="user-avatar">JR</span><span class="user-copy"><strong id="user-name">Usuário EAP</strong><small>Administrador do grupo</small></span><span>⌄</span></button>
+          <button class="user-chip" id="user-chip" type="button"><span class="avatar" id="user-avatar">JR</span><span class="user-copy"><strong id="user-name">Usuário EAP</strong><small>Administrador do grupo</small></span></button>
+          <button class="session-exit" id="logout-button" type="button" title="Encerrar sessão">SAIR</button>
         </div>
       </header>
       <div class="context-bar" id="context-bar"><div class="context-company"><span class="company-dot"></span><strong>Visão consolidada</strong><span>VRA + FAM + ES, sem duplicidade de mão de obra</span></div><div class="save-state" id="save-state"><i></i>Sincronizado</div></div>
@@ -35,6 +80,6 @@
   <div id="modal" class="modal-backdrop" hidden><div class="modal" role="dialog" aria-modal="true"><button class="modal-close" data-close-modal>×</button><div id="modal-content"></div></div></div>
   <div id="toast-stack" class="toast-stack"></div>
   <input type="file" id="backup-file" accept="application/json" hidden>
-  <script src="/app.js?v=5-0"></script>
+  <script src="/app.js?v=6-0"></script>
 </body>
 </html>

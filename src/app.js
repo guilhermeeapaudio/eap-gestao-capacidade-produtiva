@@ -34,20 +34,120 @@
     return String(h).padStart(2,"0") + ":" + String(m).padStart(2,"0") + ":" + String(s % 60).padStart(2,"0");
   };
 
-  let state, version = 0, audit = [], currentUser = {}, saveTimer;
+  let state, version = 0, audit = [], currentUser = {}, saveTimer, particleStop;
   const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light" };
 
-  async function bootstrap() {
+  async function startEntry() {
     try {
-      const response = await fetch("/api/bootstrap", {cache:"no-store"});
-      if (!response.ok) throw new Error("A base corporativa não pôde ser carregada.");
+      const response = await fetch("/api/auth/status", {cache:"no-store"});
       const data = await response.json();
-      state = data.state; version = data.version; audit = data.audit || []; currentUser = data.user || {};
-      $("#boot").remove(); $("#app").hidden = false;
-      setupShell(); render();
+      if (!response.ok) throw new Error(data.error || "Não foi possível validar sua identidade.");
+      $("#boot")?.remove();
+      showEntry(data);
+      if (data.authenticated) await welcomeAndEnter(data.user);
     } catch (error) {
       $("#boot").classList.add("error"); $("#boot p").textContent = error.message + " Recarregue a página.";
     }
+  }
+
+  function showEntry(auth) {
+    const entry = $("#entry");
+    entry.hidden = false;
+    $("#login-email").value = auth.user?.email || "";
+    $("#login-form").dataset.mode = auth.needsSetup ? "setup" : "login";
+    $("#login-mode").textContent = auth.needsSetup ? "PRIMEIRO ACESSO" : "ACESSO RESTRITO";
+    $("#password-label").textContent = auth.needsSetup ? "Crie sua senha EAP" : "Senha";
+    $("#login-description").textContent = auth.needsSetup ? "Ative sua credencial exclusiva para proteger o ambiente produtivo." : "Entre com sua credencial EAP para acessar o ambiente produtivo.";
+    $("#login-hint").textContent = auth.needsSetup ? "Use de 10 a 128 caracteres. A senha é armazenada somente como hash seguro." : "Sessão protegida por oito horas e vinculada à sua identidade autorizada.";
+    $("#login-submit span").textContent = auth.needsSetup ? "ATIVAR E ENTRAR" : "ENTRAR";
+    $("#login-password").autocomplete = auth.needsSetup ? "new-password" : "current-password";
+    bindEntry(auth);
+    particleStop?.();
+    particleStop = startEntryParticles();
+    setTimeout(() => $("#login-password")?.focus(), 1100);
+  }
+
+  function bindEntry(auth) {
+    const form = $("#login-form");
+    if (form.dataset.bound) return;
+    form.dataset.bound = "true";
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const submit = $("#login-submit"), error = $("#login-error"), mode = form.dataset.mode;
+      submit.disabled = true; submit.classList.add("is-loading"); error.hidden = true;
+      try {
+        const response = await fetch(mode === "setup" ? "/api/auth/setup" : "/api/auth/login", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({email:$("#login-email").value.trim(), password:$("#login-password").value})});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Não foi possível entrar.");
+        await welcomeAndEnter(data.user || auth.user);
+      } catch (failure) {
+        error.textContent = failure.message; error.hidden = false; $("#login-password").select();
+      } finally { submit.disabled = false; submit.classList.remove("is-loading"); }
+    });
+    $("#toggle-password").addEventListener("click", () => {
+      const input = $("#login-password"), visible = input.type === "text";
+      input.type = visible ? "password" : "text";
+      $("#toggle-password").textContent = visible ? "VISUALIZAR" : "OCULTAR";
+      $("#toggle-password").setAttribute("aria-label", visible ? "Mostrar senha" : "Ocultar senha");
+    });
+  }
+
+  async function welcomeAndEnter(user) {
+    $("#welcome-name").textContent = user?.name || user?.email || "Usuário EAP";
+    $("#entry-welcome").hidden = false;
+    await new Promise(resolve => setTimeout(resolve, 1450));
+    await bootstrapApplication();
+  }
+
+  async function bootstrapApplication() {
+    try {
+      const response = await fetch("/api/bootstrap", {cache:"no-store"});
+      if (response.status === 401) throw new Error("Sua sessão expirou. Entre novamente.");
+      if (!response.ok) throw new Error("A base corporativa não pôde ser carregada.");
+      const data = await response.json();
+      state = data.state; version = data.version; audit = data.audit || []; currentUser = data.user || {};
+      particleStop?.(); $("#entry").hidden = true; $("#app").hidden = false;
+      setupShell(); render();
+    } catch (error) {
+      $("#entry-welcome").hidden = true; $("#login-error").textContent = error.message; $("#login-error").hidden = false;
+    }
+  }
+
+  function startEntryParticles() {
+    const canvas = $("#entry-particles");
+    if (!canvas || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+    const context = canvas.getContext("2d"), particles = [];
+    let frame, start = performance.now(), width = 0, height = 0;
+    function resize() {
+      const ratio = Math.min(devicePixelRatio || 1, 2); width = innerWidth; height = innerHeight;
+      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); canvas.style.width = width + "px"; canvas.style.height = height + "px"; context.setTransform(ratio,0,0,ratio,0,0);
+      createParticles();
+    }
+    function createParticles() {
+      particles.length = 0;
+      const sample = document.createElement("canvas"), sampleContext = sample.getContext("2d"), sw = Math.min(width * .52, 640), sh = 190;
+      sample.width = Math.max(300, Math.round(sw)); sample.height = sh; sampleContext.fillStyle = "#fff"; sampleContext.textAlign = "center"; sampleContext.textBaseline = "middle"; sampleContext.font = "800 " + Math.max(58, Math.min(112, sw / 5)) + "px Inter, Arial"; sampleContext.fillText("EAP", sample.width / 2, 78); sampleContext.font = "700 16px Inter, Arial"; sampleContext.letterSpacing = "5px"; sampleContext.fillText("CAPACIDADE PRODUTIVA", sample.width / 2, 145);
+      const pixels = sampleContext.getImageData(0,0,sample.width,sample.height).data, step = width < 640 ? 7 : 5, targets = [];
+      const targetCenter = width < 900 ? .5 : .27;
+      for (let y=0;y<sample.height;y+=step) for (let x=0;x<sample.width;x+=step) if (pixels[(y*sample.width+x)*4+3] > 90) targets.push({x:width*targetCenter-sample.width/2+x,y:height*.45-sample.height/2+y});
+      const maximum = width < 640 ? 420 : 920, selected = targets.sort(() => Math.random()-.5).slice(0,maximum);
+      selected.forEach((target,index) => particles.push({x:Math.random()*width,y:Math.random()*height,tx:target.x,ty:target.y,size:Math.random()*1.45+.35,alpha:Math.random()*.6+.22,phase:Math.random()*Math.PI*2,delay:(index%50)*4}));
+      for (let index=0;index<Math.min(110,Math.round(width/9));index++) particles.push({x:Math.random()*width,y:Math.random()*height,tx:null,ty:null,size:Math.random()*1.25+.25,alpha:Math.random()*.35+.1,phase:Math.random()*Math.PI*2,speed:Math.random()*.18+.04});
+    }
+    function draw(now) {
+      const elapsed = now-start; context.clearRect(0,0,width,height);
+      particles.forEach((particle,index) => {
+        if (particle.tx != null) {
+          const progress = Math.max(0,Math.min(1,(elapsed-180-particle.delay)/1900)), ease = 1-Math.pow(1-progress,3);
+          particle.x += (particle.tx-particle.x)*(.018+ease*.075); particle.y += (particle.ty-particle.y)*(.018+ease*.075);
+          if (elapsed>3300) { particle.x += Math.sin(now*.00035+particle.phase)*.08; particle.y += Math.cos(now*.0003+particle.phase)*.055; }
+        } else { particle.y -= particle.speed; particle.x += Math.sin(now*.00025+particle.phase)*.16; if(particle.y<-4){particle.y=height+4;particle.x=Math.random()*width;} }
+        context.beginPath(); context.fillStyle = `rgba(${index%9===0?244:161},${index%9===0?244:161},${index%9===0?245:170},${particle.alpha*(.72+.28*Math.sin(now*.0015+particle.phase))})`; context.arc(particle.x,particle.y,particle.size,0,Math.PI*2); context.fill();
+      });
+      frame=requestAnimationFrame(draw);
+    }
+    addEventListener("resize",resize,{passive:true}); resize(); frame=requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(frame); removeEventListener("resize",resize); context.clearRect(0,0,width,height); };
   }
 
   function setupShell() {
@@ -59,6 +159,7 @@
     if (configured) $(".user-copy small").textContent = configured.role;
     $("#collapse-sidebar").addEventListener("click", () => $("#sidebar").classList.toggle("collapsed"));
     $("#mobile-menu").addEventListener("click", () => $("#sidebar").classList.toggle("mobile-open"));
+    $("#logout-button").addEventListener("click", logout);
     $("#company-filter").addEventListener("change", e => { ui.company = e.target.value; render(); });
     $("#global-search").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim()) searchAll(e.target.value.trim()); });
     document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#global-search").focus(); } });
@@ -74,11 +175,23 @@
     try {
       const response = await fetch("/api/state", {method:"PUT", headers:{"content-type":"application/json"}, body:JSON.stringify({state, version, summary, ...meta})});
       const data = await response.json();
+      if (response.status === 401) return sessionExpired();
       if (response.status === 409) { state = data.current.state; version = data.current.version; toast("Os dados foram atualizados por outra sessão. A versão mais recente foi carregada.", "error"); render(); return; }
       if (!response.ok) throw new Error(data.error || "Falha ao salvar");
       version = data.version; setSaveState("", "Sincronizado · versão " + version); toast(summary, "success");
       saveTimer = setTimeout(() => setSaveState("", "Sincronizado"), 3500);
     } catch (error) { setSaveState("error", "Falha na sincronização"); toast(error.message, "error"); }
+  }
+
+  async function logout() {
+    const button = $("#logout-button"); button.disabled = true;
+    try { await fetch("/api/auth/logout", {method:"POST", headers:{"content-type":"application/json"}}); }
+    finally { location.reload(); }
+  }
+
+  function sessionExpired() {
+    toast("Sua sessão expirou. Faça login novamente.", "error");
+    setTimeout(() => location.reload(), 900);
   }
 
   function operatorMinutes(operatorId, companyId) {
@@ -345,7 +458,7 @@
   }
 
   function renderSettings() {
-    return intro("Configurações", "Parâmetros globais, controle de acesso, backup e recuperação da plataforma.", '<button class="btn teal" data-action="save-settings">Salvar configurações</button>')+'<div class="grid two"><div class="card"><div class="card-head"><div><h3>Parâmetros produtivos</h3><p>Valores padrão herdados por empresa, turno e operador</p></div></div><div class="card-body"><div class="field-grid"><div class="field"><label>Minutos produtivos por dia</label><input id="setting-minutes" type="number" value="'+state.settings.defaultMinutes+'"></div><div class="field"><label>Dias úteis por semana</label><input id="setting-week" type="number" value="'+state.settings.workingDaysWeek+'"></div><div class="field"><label>Dias úteis por mês</label><input id="setting-month" type="number" value="'+state.settings.workingDaysMonth+'"></div><div class="field"><label>Alerta de utilização (%)</label><input id="setting-warning" type="number" value="'+state.settings.warningUtilization+'"></div><div class="field"><label>Utilização crítica (%)</label><input id="setting-critical" type="number" value="'+state.settings.criticalUtilization+'"></div><div class="field"><label>Arredondamento</label><select disabled><option>Para baixo (floor)</option></select></div></div><div class="formula">Tempo padrão = '+state.settings.defaultMinutes+' min × 60 = '+fmt(state.settings.defaultMinutes*60)+' segundos/dia</div></div></div><div class="card"><div class="card-head"><div><h3>Segurança e continuidade</h3><p>Sites Auth + D1 gerenciado</p></div></div><div class="card-body"><div class="mini-stat"><span>Autenticação</span><strong>ChatGPT / Sites</strong></div><div class="mini-stat"><span>Acesso do Site</span><strong>Privado</strong></div><div class="mini-stat"><span>Banco de dados</span><strong>Cloudflare D1</strong></div><div class="mini-stat"><span>Versão atual</span><strong>'+version+'</strong></div><div class="actions" style="margin-top:16px"><a href="/api/backup" class="btn secondary">↓ Fazer backup</a><button class="btn ghost" data-action="restore-backup">↑ Restaurar backup</button></div></div></div></div><div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Usuários e perfis</h3><p>Permissões por função e empresas autorizadas</p></div><button class="btn secondary small" data-action="add-user">＋ Novo usuário</button></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Empresas autorizadas</th><th>Status</th></tr></thead><tbody>'+state.users.map(u=>'<tr><td><strong>'+esc(u.name)+'</strong><br><small>'+esc(u.email)+'</small></td><td>'+esc(u.role)+'</td><td>'+u.companyIds.map(id=>'<span class="badge info">'+esc(companyOf(id)?.code)+'</span>').join(' ')+'</td><td>'+statusBadge(u.status)+'</td></tr>').join('')+'</tbody></table></div></div>';
+    return intro("Configurações", "Parâmetros globais, controle de acesso, backup e recuperação da plataforma.", '<button class="btn teal" data-action="save-settings">Salvar configurações</button>')+'<div class="grid two"><div class="card"><div class="card-head"><div><h3>Parâmetros produtivos</h3><p>Valores padrão herdados por empresa, turno e operador</p></div></div><div class="card-body"><div class="field-grid"><div class="field"><label>Minutos produtivos por dia</label><input id="setting-minutes" type="number" value="'+state.settings.defaultMinutes+'"></div><div class="field"><label>Dias úteis por semana</label><input id="setting-week" type="number" value="'+state.settings.workingDaysWeek+'"></div><div class="field"><label>Dias úteis por mês</label><input id="setting-month" type="number" value="'+state.settings.workingDaysMonth+'"></div><div class="field"><label>Alerta de utilização (%)</label><input id="setting-warning" type="number" value="'+state.settings.warningUtilization+'"></div><div class="field"><label>Utilização crítica (%)</label><input id="setting-critical" type="number" value="'+state.settings.criticalUtilization+'"></div><div class="field"><label>Arredondamento</label><select disabled><option>Para baixo (floor)</option></select></div></div><div class="formula">Tempo padrão = '+state.settings.defaultMinutes+' min × 60 = '+fmt(state.settings.defaultMinutes*60)+' segundos/dia</div></div></div><div class="card"><div class="card-head"><div><h3>Segurança e continuidade</h3><p>Proteção em duas camadas + D1 gerenciado</p></div></div><div class="card-body"><div class="mini-stat"><span>Identidade externa</span><strong>GPT.sites privado</strong></div><div class="mini-stat"><span>Credencial interna</span><strong>Senha EAP com hash PBKDF2</strong></div><div class="mini-stat"><span>Sessão</span><strong>Cookie seguro · 8 horas</strong></div><div class="mini-stat"><span>Banco de dados</span><strong>Cloudflare D1</strong></div><div class="mini-stat"><span>Versão atual</span><strong>'+version+'</strong></div><div class="actions" style="margin-top:16px"><a href="/api/backup" class="btn secondary">↓ Fazer backup</a><button class="btn ghost" data-action="restore-backup">↑ Restaurar backup</button></div></div></div></div><div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Usuários e perfis</h3><p>Permissões por função e empresas autorizadas</p></div><button class="btn secondary small" data-action="add-user">＋ Novo usuário</button></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Empresas autorizadas</th><th>Status</th></tr></thead><tbody>'+state.users.map(u=>'<tr><td><strong>'+esc(u.name)+'</strong><br><small>'+esc(u.email)+'</small></td><td>'+esc(u.role)+'</td><td>'+u.companyIds.map(id=>'<span class="badge info">'+esc(companyOf(id)?.code)+'</span>').join(' ')+'</td><td>'+statusBadge(u.status)+'</td></tr>').join('')+'</tbody></table></div></div>';
   }
 
   const RENDERERS={dashboard:renderDashboard,structure:renderStructure,companies:renderCompanies,products:renderProducts,resources:renderResources,operators:renderOperators,operations:renderOperations,skills:renderSkills,capacity:renderCapacity,balance:renderBalance,planning:renderPlanning,simulator:renderSimulator,bottlenecks:renderBottlenecks,reports:renderReports,history:renderHistory,settings:renderSettings};
@@ -452,10 +565,10 @@
   function exportCsv(kind){const rows=[['Grupo','Empresa','Produto','Demanda diária','Capacidade teórica','Capacidade real','Atendimento','Gargalo']];visibleProducts().forEach(p=>{const r=productCapacity(p);rows.push(['EAP',companyOf(p.companyId)?.code,p.code,p.demandDaily,r.theoretical,r.real,pct(r.attendance),r.bottleneck?.name||'']);});const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='EAP-'+kind+'-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(a.href);toast('Relatório exportado para Excel/CSV.','success');}
   function searchAll(query){const q=query.toLowerCase(),results=[];[['company',state.companies],['product',state.products],['resource',state.resources],['operator',state.operators],['operation',state.operations]].forEach(([type,items])=>items.forEach(i=>{if(JSON.stringify(i).toLowerCase().includes(q))results.push({type,item:i});}));openModal('<h2>Resultados para “'+esc(query)+'”</h2>'+(results.length?'<div class="alert-list">'+results.slice(0,30).map(r=>'<button class="alert" data-detail="'+r.type+'" data-id="'+r.item.id+'" data-close-modal><span class="alert-icon">'+ICONS[r.type]+'</span><div><strong>'+esc(r.item.code||r.item.name)+'</strong><p>'+esc(r.item.name||r.item.description||r.type)+'</p></div><span class="badge info">'+r.type+'</span></button>').join('')+'</div>':'<div class="empty"><div class="empty-icon">⌕</div><strong>Nenhum resultado</strong><p>Tente outro código, nome, recurso ou operador.</p></div>'));}
   async function restoreBackupFile(e){const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!data.state||!data.state.companies)throw new Error('Arquivo de backup inválido');if(!confirm('Restaurar este backup substituirá a estrutura atual. Continuar?'))return;const before={version,summary:'Estado atual'};state=data.state;await persist('Backup restaurado manualmente.',{entityType:'database',entityId:'main',action:'restore',before,after:{exportedAt:data.exportedAt}});setupShell();render();}catch(err){toast(err.message,'error');}finally{e.target.value='';}}
-  async function refreshAudit(){const res=await fetch('/api/audit'),data=await res.json();audit=data.audit||[];render();}
+  async function refreshAudit(){const res=await fetch('/api/audit');if(res.status===401)return sessionExpired();const data=await res.json();audit=data.audit||[];render();}
   function mapZoom(direction){ui.mapZoom=direction==='reset'?1:Math.max(.6,Math.min(1.5,ui.mapZoom+(direction==='in'?.1:-.1)));const canvas=$('#map-canvas');if(canvas)canvas.style.transform='scale('+ui.mapZoom+')';}
   function enableMapDragging(){const canvas=$('#map-canvas');if(!canvas)return;let active,dx,dy;canvas.addEventListener('pointerdown',e=>{const node=e.target.closest('[data-node]');if(!node)return;active=node;const rect=node.getBoundingClientRect();dx=e.clientX-rect.left;dy=e.clientY-rect.top;node.setPointerCapture(e.pointerId);});canvas.addEventListener('pointermove',e=>{if(!active)return;const rect=canvas.getBoundingClientRect();active.style.left=((e.clientX-rect.left)/ui.mapZoom-dx)+'px';active.style.top=((e.clientY-rect.top)/ui.mapZoom-dy)+'px';});canvas.addEventListener('pointerup',()=>active=null);}
 
   document.addEventListener('click',e=>{if(e.target.id==='refresh-audit')refreshAudit();});
-  bootstrap();
+  startEntry();
 })();
