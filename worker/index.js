@@ -6,6 +6,14 @@ const INITIAL_STATE = __EAP_SEED__;
 const SESSION_COOKIE = "eap_session";
 const SESSION_SECONDS = 60 * 60 * 8;
 const PASSWORD_ITERATIONS = 210000;
+const MANAGED_PROFILES = [
+  { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Administrador do grupo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
+  { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
+];
+const INVITE_HASHES = {
+  "jessica@estranhoaudioparts.com.br": "087ce9f907d3842ee6e35a301af206e539e5c2136d30fdadc967a475614d3821",
+  "guilhermeeap.audio@gmail.com": "4b8095443ec3a2cdf0859bed6e33373a5923b0ab9c18e08b42bfac66cad705cf",
+};
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status,
@@ -54,6 +62,11 @@ async function sha256(value) {
   return bytesToBase64(digest);
 }
 
+async function sha256Hex(value) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return [...digest].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function passwordHash(password, salt, iterations = PASSWORD_ITERATIONS) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
@@ -80,7 +93,29 @@ function sameOrigin(request) {
 async function loadState(env) {
   if (!env.DB) throw new Error("Banco D1 indisponível");
   const row = await env.DB.prepare("SELECT data, version, updated_at, updated_by FROM app_state WHERE id = ?").bind("main").first();
-  if (row) return { state: JSON.parse(row.data), version: row.version, updatedAt: row.updated_at, updatedBy: row.updated_by };
+  if (row) {
+    const state = JSON.parse(row.data), users = Array.isArray(state.users) ? state.users : (state.users = []);
+    let changed = false;
+    for (const managed of MANAGED_PROFILES) {
+      const existing = users.find(user => String(user.email || "").toLowerCase() === managed.email);
+      if (!existing) { users.push({ ...managed }); changed = true; continue; }
+      const next = { ...managed, id: existing.id || managed.id };
+      for (const key of ["name", "role", "status"]) if (existing[key] !== next[key]) { existing[key] = next[key]; changed = true; }
+      if (JSON.stringify(existing.companyIds || []) !== JSON.stringify(next.companyIds)) { existing.companyIds = [...next.companyIds]; changed = true; }
+    }
+    if (changed) {
+      const nextVersion = Number(row.version) + 1, now = new Date().toISOString();
+      const updated = await env.DB.prepare("UPDATE app_state SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?")
+        .bind(nextVersion, JSON.stringify(state), now, "system-access", "main", row.version).run();
+      if (updated.meta?.changes) {
+        await env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "system@eap", "access_profile", "user", "user-guilherme", "Perfil geral de Guilherme configurado para VRA, FAM e ES.", now).run();
+        return { state, version: nextVersion, updatedAt: now, updatedBy: "system-access" };
+      }
+      return loadState(env);
+    }
+    return { state, version: row.version, updatedAt: row.updated_at, updatedBy: row.updated_by };
+  }
   const now = new Date().toISOString();
   await env.DB.prepare("INSERT INTO app_state (id, version, data, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)")
     .bind("main", 1, JSON.stringify(INITIAL_STATE), now, "system").run();
@@ -89,26 +124,29 @@ async function loadState(env) {
   return { state: INITIAL_STATE, version: 1, updatedAt: now, updatedBy: "system" };
 }
 
-async function authorizedProfile(env, user) {
+async function authorizedProfile(env, email) {
   const { state } = await loadState(env);
-  return (state.users || []).find(profile => String(profile.email || "").toLowerCase() === user.email && profile.status !== "Inativo") || null;
+  const normalized = String(email || "").trim().toLowerCase();
+  return (state.users || []).find(profile => String(profile.email || "").toLowerCase() === normalized && profile.status !== "Inativo") || null;
 }
 
 async function credentialFor(env, userId) {
   return env.DB.prepare("SELECT user_id, email, password_hash, password_salt, password_iterations, failed_attempts, locked_until FROM auth_credentials WHERE user_id = ?").bind(userId).first();
 }
 
-async function currentSession(request, env, user) {
+async function currentSession(request, env) {
   const token = parseCookies(request)[SESSION_COOKIE];
   if (!token) return null;
   const tokenHash = await sha256(token);
-  const row = await env.DB.prepare("SELECT token_hash, user_id, expires_at FROM auth_sessions WHERE token_hash = ? AND user_id = ?").bind(tokenHash, user.id).first();
+  const row = await env.DB.prepare("SELECT token_hash, user_id, email, expires_at FROM auth_sessions WHERE token_hash = ?").bind(tokenHash).first();
   if (!row) return null;
   if (Date.parse(row.expires_at) <= Date.now()) {
     await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(tokenHash).run();
     return null;
   }
-  return { ...row, tokenHash };
+  const profile = await authorizedProfile(env, row.email);
+  if (!profile) { await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(tokenHash).run(); return null; }
+  return { ...row, tokenHash, profile };
 }
 
 async function createSession(request, env, user) {
@@ -133,39 +171,31 @@ function validPassword(password) {
 }
 
 async function handleAuth(request, env, pathname) {
-  const user = identity(request);
-  if (!user) return json({ error: "Identidade do GPT.sites não encontrada." }, 401);
-  const profile = await authorizedProfile(env, user);
-  if (!profile) return json({ error: "Seu usuário não possui um perfil EAP ativo." }, 403);
-  const credential = await credentialFor(env, user.id);
-
   if (pathname === "/api/auth/status" && request.method === "GET") {
-    const session = credential ? await currentSession(request, env, user) : null;
-    return json({ authenticated: Boolean(session), needsSetup: !credential, sessionExpiresAt: session?.expires_at || null, user: { id: user.id, email: user.email, name: user.name, role: profile.role } });
+    const session = await currentSession(request, env);
+    return json({ authenticated: Boolean(session), needsSetup: false, sessionExpiresAt: session?.expires_at || null, user: session ? { id: session.profile.id, email: session.profile.email, name: session.profile.name, role: session.profile.role } : null });
   }
 
   if (!sameOrigin(request)) return json({ error: "Origem da solicitação não autorizada." }, 403);
 
-  if (pathname === "/api/auth/setup" && request.method === "POST") {
-    if (credential) return json({ error: "A credencial deste usuário já foi ativada." }, 409);
+  if ((pathname === "/api/auth/setup" || pathname === "/api/auth/login") && request.method === "POST") {
     const body = await request.json();
-    if (String(body.email || "").toLowerCase() !== user.email) return json({ error: "O e-mail deve corresponder à identidade autorizada." }, 400);
-    if (!validPassword(body.password)) return json({ error: "A senha deve ter entre 10 e 128 caracteres." }, 400);
-    const salt = new Uint8Array(18); crypto.getRandomValues(salt);
-    const hash = await passwordHash(body.password, salt);
-    const now = new Date().toISOString();
-    const inserted = await env.DB.prepare("INSERT OR IGNORE INTO auth_credentials (user_id, email, password_hash, password_salt, password_iterations, failed_attempts, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)")
-      .bind(user.id, user.email, bytesToBase64(hash), bytesToBase64(salt), PASSWORD_ITERATIONS, now, now).run();
-    if (!inserted.meta?.changes) return json({ error: "A credencial já foi configurada em outra sessão." }, 409);
-    const session = await createSession(request, env, user);
-    await auditAuth(env, user, "auth_setup", "Credencial EAP ativada e sessão iniciada.");
-    return json({ ok: true, user: { name: user.name, email: user.email, role: profile.role }, expiresAt: session.expiresAt }, 200, { "set-cookie": session.cookie });
-  }
-
-  if (pathname === "/api/auth/login" && request.method === "POST") {
-    if (!credential) return json({ error: "Primeiro acesso: ative sua credencial EAP." }, 409);
-    const body = await request.json();
-    if (String(body.email || "").toLowerCase() !== user.email) return json({ error: "Usuário ou senha inválidos." }, 401);
+    const email = String(body.email || "").trim().toLowerCase(), profile = await authorizedProfile(env, email);
+    if (!profile) return json({ error: "Usuário ou senha inválidos." }, 401);
+    const credential = await credentialFor(env, profile.id);
+    if (!credential) {
+      if (!validPassword(body.password)) return json({ error: "A senha deve ter entre 10 e 128 caracteres." }, 400);
+      const expected = INVITE_HASHES[email], received = typeof body.invite === "string" ? await sha256Hex(body.invite) : "";
+      if (!expected || received !== expected) return json({ error: "Convite de primeiro acesso inválido ou ausente." }, 403);
+      const salt = new Uint8Array(18); crypto.getRandomValues(salt);
+      const hash = await passwordHash(body.password, salt), now = new Date().toISOString();
+      const inserted = await env.DB.prepare("INSERT OR IGNORE INTO auth_credentials (user_id, email, password_hash, password_salt, password_iterations, failed_attempts, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)")
+        .bind(profile.id, email, bytesToBase64(hash), bytesToBase64(salt), PASSWORD_ITERATIONS, now, now).run();
+      if (!inserted.meta?.changes) return json({ error: "A credencial já foi configurada. Entre com sua senha." }, 409);
+      const session = await createSession(request, env, profile);
+      await auditAuth(env, profile, "auth_setup", "Credencial EAP ativada por convite e sessão iniciada.");
+      return json({ ok: true, user: { name: profile.name, email, role: profile.role }, expiresAt: session.expiresAt }, 200, { "set-cookie": session.cookie });
+    }
     if (credential.locked_until && Date.parse(credential.locked_until) > Date.now()) return json({ error: "Acesso temporariamente bloqueado. Tente novamente em alguns minutos." }, 429);
     const candidate = validPassword(body.password) ? await passwordHash(body.password, base64ToBytes(credential.password_salt), Number(credential.password_iterations)) : new Uint8Array(32);
     const accepted = safeEqual(candidate, base64ToBytes(credential.password_hash));
@@ -173,21 +203,21 @@ async function handleAuth(request, env, pathname) {
       const failures = Number(credential.failed_attempts || 0) + 1;
       const lockedUntil = failures >= 5 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null;
       await env.DB.prepare("UPDATE auth_credentials SET failed_attempts = ?, locked_until = ?, updated_at = ? WHERE user_id = ?")
-        .bind(failures >= 5 ? 0 : failures, lockedUntil, new Date().toISOString(), user.id).run();
+        .bind(failures >= 5 ? 0 : failures, lockedUntil, new Date().toISOString(), profile.id).run();
       return json({ error: lockedUntil ? "Acesso bloqueado por 15 minutos após tentativas inválidas." : "Usuário ou senha inválidos." }, lockedUntil ? 429 : 401);
     }
     const now = new Date().toISOString();
     await env.DB.prepare("UPDATE auth_credentials SET failed_attempts = 0, locked_until = NULL, last_login_at = ?, updated_at = ? WHERE user_id = ?")
-      .bind(now, now, user.id).run();
-    const session = await createSession(request, env, user);
-    await auditAuth(env, user, "login", "Login realizado no EAP – Capacidade Produtiva.");
-    return json({ ok: true, user: { name: user.name, email: user.email, role: profile.role }, expiresAt: session.expiresAt }, 200, { "set-cookie": session.cookie });
+      .bind(now, now, profile.id).run();
+    const session = await createSession(request, env, profile);
+    await auditAuth(env, profile, "login", "Login realizado no EAP – Capacidade Produtiva.");
+    return json({ ok: true, user: { name: profile.name, email, role: profile.role }, expiresAt: session.expiresAt }, 200, { "set-cookie": session.cookie });
   }
 
   if (pathname === "/api/auth/logout" && request.method === "POST") {
-    const session = await currentSession(request, env, user);
+    const session = await currentSession(request, env);
     if (session) await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(session.tokenHash).run();
-    await auditAuth(env, user, "logout", "Sessão EAP encerrada pelo usuário.");
+    if (session) await auditAuth(env, session.profile, "logout", "Sessão EAP encerrada pelo usuário.");
     return json({ ok: true }, 200, { "set-cookie": sessionCookie(request, "", 0) });
   }
 
@@ -202,12 +232,9 @@ async function recentAudit(env, limit = 100) {
 
 async function handleApi(request, env, pathname) {
   if (pathname.startsWith("/api/auth/")) return handleAuth(request, env, pathname);
-  const user = identity(request);
-  if (!user) return json({ error: "Autenticação do GPT.sites necessária." }, 401);
-  const profile = await authorizedProfile(env, user);
-  if (!profile) return json({ error: "Perfil EAP inativo ou inexistente." }, 403);
-  const session = await currentSession(request, env, user);
+  const session = await currentSession(request, env);
   if (!session) return json({ error: "Sessão EAP ausente ou expirada.", code: "AUTH_REQUIRED" }, 401);
+  const profile = session.profile, user = { id: profile.id, email: profile.email, name: profile.name };
   if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && !sameOrigin(request)) return json({ error: "Origem da solicitação não autorizada." }, 403);
 
   if (pathname === "/api/bootstrap" && request.method === "GET") {

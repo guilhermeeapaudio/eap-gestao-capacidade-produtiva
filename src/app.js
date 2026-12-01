@@ -52,15 +52,16 @@
 
   function showEntry(auth) {
     const entry = $("#entry");
+    const params = new URLSearchParams(location.search), invite = params.get("convite") || "", invitedEmail = params.get("usuario") || "", setup = Boolean(invite) && !auth.authenticated;
     entry.hidden = false;
-    $("#login-email").value = auth.user?.email || "";
-    $("#login-form").dataset.mode = auth.needsSetup ? "setup" : "login";
-    $("#login-mode").textContent = auth.needsSetup ? "PRIMEIRO ACESSO" : "ACESSO RESTRITO";
-    $("#password-label").textContent = auth.needsSetup ? "Crie sua senha EAP" : "Senha";
-    $("#login-description").textContent = auth.needsSetup ? "Ative sua credencial exclusiva para proteger o ambiente produtivo." : "Entre com sua credencial EAP para acessar o ambiente produtivo.";
-    $("#login-hint").textContent = auth.needsSetup ? "Use de 10 a 128 caracteres. A senha é armazenada somente como hash seguro." : "Sessão protegida por oito horas e vinculada à sua identidade autorizada.";
-    $("#login-submit span").textContent = auth.needsSetup ? "ATIVAR E ENTRAR" : "ENTRAR";
-    $("#login-password").autocomplete = auth.needsSetup ? "new-password" : "current-password";
+    $("#login-email").value = auth.user?.email || invitedEmail;
+    $("#login-form").dataset.mode = setup ? "setup" : "login";
+    $("#login-mode").textContent = setup ? "PRIMEIRO ACESSO" : "ACESSO RESTRITO";
+    $("#password-label").textContent = setup ? "Crie sua senha EAP" : "Senha";
+    $("#login-description").textContent = setup ? "Ative sua credencial exclusiva para proteger o ambiente produtivo." : "Entre diretamente pelo navegador com sua credencial EAP.";
+    $("#login-hint").textContent = setup ? "Use de 10 a 128 caracteres. A senha é armazenada somente como hash seguro." : "Sessão protegida por oito horas, sem necessidade de conta ChatGPT.";
+    $("#login-submit span").textContent = setup ? "ATIVAR E ENTRAR" : "ENTRAR";
+    $("#login-password").autocomplete = setup ? "new-password" : "current-password";
     bindEntry(auth);
     particleStop?.();
     entryBeamStop?.();
@@ -78,7 +79,8 @@
       const submit = $("#login-submit"), error = $("#login-error"), mode = form.dataset.mode;
       submit.disabled = true; submit.classList.add("is-loading"); error.hidden = true;
       try {
-        const response = await fetch(mode === "setup" ? "/api/auth/setup" : "/api/auth/login", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({email:$("#login-email").value.trim(), password:$("#login-password").value})});
+        const invite = new URLSearchParams(location.search).get("convite") || "";
+        const response = await fetch(mode === "setup" ? "/api/auth/setup" : "/api/auth/login", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({email:$("#login-email").value.trim(), password:$("#login-password").value, invite})});
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Não foi possível entrar.");
         await welcomeAndEnter(data.user || auth.user);
@@ -95,6 +97,7 @@
   }
 
   async function welcomeAndEnter(user) {
+    if (location.search) history.replaceState(null, "", location.pathname);
     $("#welcome-name").textContent = user?.name || user?.email || "Usuário EAP";
     $("#entry-welcome").hidden = false;
     await new Promise(resolve => setTimeout(resolve, 1450));
@@ -537,7 +540,7 @@
   }
 
   function renderSettings() {
-    return intro("Configurações", "Parâmetros globais, controle de acesso, backup e recuperação da plataforma.", '<button class="btn teal" data-action="save-settings">Salvar configurações</button>')+'<div class="grid two"><div class="card"><div class="card-head"><div><h3>Parâmetros produtivos</h3><p>Valores padrão herdados por empresa, turno e operador</p></div></div><div class="card-body"><div class="field-grid"><div class="field"><label>Minutos produtivos por dia</label><input id="setting-minutes" type="number" value="'+state.settings.defaultMinutes+'"></div><div class="field"><label>Dias úteis por semana</label><input id="setting-week" type="number" value="'+state.settings.workingDaysWeek+'"></div><div class="field"><label>Dias úteis por mês</label><input id="setting-month" type="number" value="'+state.settings.workingDaysMonth+'"></div><div class="field"><label>Alerta de utilização (%)</label><input id="setting-warning" type="number" value="'+state.settings.warningUtilization+'"></div><div class="field"><label>Utilização crítica (%)</label><input id="setting-critical" type="number" value="'+state.settings.criticalUtilization+'"></div><div class="field"><label>Arredondamento</label><select disabled><option>Para baixo (floor)</option></select></div></div><div class="formula">Tempo padrão = '+state.settings.defaultMinutes+' min × 60 = '+fmt(state.settings.defaultMinutes*60)+' segundos/dia</div></div></div><div class="card"><div class="card-head"><div><h3>Segurança e continuidade</h3><p>Proteção em duas camadas + D1 gerenciado</p></div></div><div class="card-body"><div class="mini-stat"><span>Identidade externa</span><strong>GPT.sites privado</strong></div><div class="mini-stat"><span>Credencial interna</span><strong>Senha EAP com hash PBKDF2</strong></div><div class="mini-stat"><span>Sessão</span><strong>Cookie seguro · 8 horas</strong></div><div class="mini-stat"><span>Banco de dados</span><strong>Cloudflare D1</strong></div><div class="mini-stat"><span>Versão atual</span><strong>'+version+'</strong></div><div class="actions" style="margin-top:16px"><a href="/api/backup" class="btn secondary">↓ Fazer backup</a><button class="btn ghost" data-action="restore-backup">↑ Restaurar backup</button></div></div></div></div><div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Usuários e perfis</h3><p>Permissões por função e empresas autorizadas</p></div><button class="btn secondary small" data-action="add-user">＋ Novo usuário</button></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Empresas autorizadas</th><th>Status</th></tr></thead><tbody>'+state.users.map(u=>'<tr><td><strong>'+esc(u.name)+'</strong><br><small>'+esc(u.email)+'</small></td><td>'+esc(u.role)+'</td><td>'+u.companyIds.map(id=>'<span class="badge info">'+esc(companyOf(id)?.code)+'</span>').join(' ')+'</td><td>'+statusBadge(u.status)+'</td></tr>').join('')+'</tbody></table></div></div>';
+    return intro("Configurações", "Parâmetros globais, controle de acesso, backup e recuperação da plataforma.", '<button class="btn teal" data-action="save-settings">Salvar configurações</button>')+'<div class="grid two"><div class="card"><div class="card-head"><div><h3>Parâmetros produtivos</h3><p>Valores padrão herdados por empresa, turno e operador</p></div></div><div class="card-body"><div class="field-grid"><div class="field"><label>Minutos produtivos por dia</label><input id="setting-minutes" type="number" value="'+state.settings.defaultMinutes+'"></div><div class="field"><label>Dias úteis por semana</label><input id="setting-week" type="number" value="'+state.settings.workingDaysWeek+'"></div><div class="field"><label>Dias úteis por mês</label><input id="setting-month" type="number" value="'+state.settings.workingDaysMonth+'"></div><div class="field"><label>Alerta de utilização (%)</label><input id="setting-warning" type="number" value="'+state.settings.warningUtilization+'"></div><div class="field"><label>Utilização crítica (%)</label><input id="setting-critical" type="number" value="'+state.settings.criticalUtilization+'"></div><div class="field"><label>Arredondamento</label><select disabled><option>Para baixo (floor)</option></select></div></div><div class="formula">Tempo padrão = '+state.settings.defaultMinutes+' min × 60 = '+fmt(state.settings.defaultMinutes*60)+' segundos/dia</div></div></div><div class="card"><div class="card-head"><div><h3>Segurança e continuidade</h3><p>Convite individual + D1 gerenciado</p></div></div><div class="card-body"><div class="mini-stat"><span>Acesso web</span><strong>Direto por qualquer navegador</strong></div><div class="mini-stat"><span>Credencial interna</span><strong>Senha EAP com hash PBKDF2</strong></div><div class="mini-stat"><span>Sessão</span><strong>Cookie seguro · 8 horas</strong></div><div class="mini-stat"><span>Banco de dados</span><strong>Cloudflare D1</strong></div><div class="mini-stat"><span>Versão atual</span><strong>'+version+'</strong></div><div class="actions" style="margin-top:16px"><a href="/api/backup" class="btn secondary">↓ Fazer backup</a><button class="btn ghost" data-action="restore-backup">↑ Restaurar backup</button></div></div></div></div><div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Usuários e perfis</h3><p>Permissões por função e empresas autorizadas</p></div><button class="btn secondary small" data-action="add-user">＋ Novo usuário</button></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Empresas autorizadas</th><th>Status</th></tr></thead><tbody>'+state.users.map(u=>'<tr><td><strong>'+esc(u.name)+'</strong><br><small>'+esc(u.email)+'</small></td><td>'+esc(u.role)+'</td><td>'+u.companyIds.map(id=>'<span class="badge info">'+esc(companyOf(id)?.code)+'</span>').join(' ')+'</td><td>'+statusBadge(u.status)+'</td></tr>').join('')+'</tbody></table></div></div>';
   }
 
   const RENDERERS={dashboard:renderDashboard,structure:renderStructure,companies:renderCompanies,products:renderProducts,resources:renderResources,operators:renderOperators,operations:renderOperations,skills:renderSkills,capacity:renderCapacity,balance:renderBalance,planning:renderPlanning,simulator:renderSimulator,bottlenecks:renderBottlenecks,reports:renderReports,history:renderHistory,settings:renderSettings};
