@@ -116,44 +116,38 @@
   function startEntryParticles() {
     const canvas = $("#entry-particles");
     if (!canvas || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
-    const context = canvas.getContext("2d", {alpha:true}), particles = [], ambient = [];
-    let frame, start = performance.now(), width = 0, height = 0, ratio = 1;
+    const context = canvas.getContext("2d", {alpha:true}), particles = [];
+    let frame, width = 0, height = 0, ratio = 1;
     const randomNormal = () => {
       let first = 0, second = 0;
       while (!first) first = Math.random();
       while (!second) second = Math.random();
       return Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * second);
     };
-    const clamp = value => Math.max(0, Math.min(1, value));
-    const smooth = value => { const progress=clamp(value); return progress*progress*(3-2*progress); };
     function resize() {
       ratio = Math.min(devicePixelRatio || 1, 1.7); width = innerWidth; height = innerHeight;
       canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); canvas.style.width = width + "px"; canvas.style.height = height + "px"; context.setTransform(ratio,0,0,ratio,0,0);
       createParticles();
     }
     function createParticles() {
-      particles.length = 0; ambient.length = 0; start = performance.now();
-      const mobile = width < 900, centerX = width * (mobile ? .5 : .285), centerY = height * (mobile ? .225 : .29);
-      const sample = document.createElement("canvas"), sampleContext = sample.getContext("2d"), sampleWidth = mobile ? 300 : 470, sampleHeight = 165;
-      sample.width = sampleWidth; sample.height = sampleHeight;
-      sampleContext.clearRect(0,0,sampleWidth,sampleHeight); sampleContext.fillStyle = "#fff"; sampleContext.textAlign = "center"; sampleContext.textBaseline = "middle";
-      sampleContext.font = "900 " + (mobile ? 78 : 128) + "px Inter, Arial"; sampleContext.fillText("EAP",sampleWidth/2,sampleHeight/2);
-      const image = sampleContext.getImageData(0,0,sampleWidth,sampleHeight).data, step = mobile ? 5 : 4, targets = [];
-      for (let y=0;y<sampleHeight;y+=step) for (let x=0;x<sampleWidth;x+=step) {
-        const opacity=image[(y*sampleWidth+x)*4+3];
-        if(opacity>90 && Math.random()>.17) targets.push({x:centerX-sampleWidth/2+x+(Math.random()-.5)*2.4,y:centerY-sampleHeight/2+y+(Math.random()-.5)*2.4});
-      }
-      const maximum = mobile ? 330 : 640;
-      targets.sort(() => Math.random()-.5).slice(0,maximum).forEach((target,index) => {
-        const depth=Math.pow(Math.random(),.78), angle=Math.random()*Math.PI*2, distance=(mobile?90:190)+(1-depth)*(mobile?150:390);
-        const originX=centerX+Math.cos(angle)*distance+randomNormal()*(mobile?38:95);
-        const originY=centerY+Math.sin(angle)*distance*.58+randomNormal()*(mobile?34:78);
-        particles.push({originX,originY,tx:target.x,ty:target.y,depth,phase:Math.random()*Math.PI*2,delay:Math.random()*760,index,size:.28+depth*1.25,alpha:.08+depth*.36,kind:index%17===0?"flake":"grain"});
-      });
-      const ambientCount = mobile ? 82 : 155;
-      for(let index=0;index<ambientCount;index++){
-        const depth=Math.random(), band=Math.random(), fromLeft=Math.random()>.28;
-        ambient.push({x:fromLeft?Math.random()*width*.62:Math.random()*width,y:centerY+randomNormal()*height*.24+(band-.5)*height*.08,depth,phase:Math.random()*Math.PI*2,speed:.035+depth*.11,size:.22+depth*1.55,alpha:.035+depth*.2,kind:index%13===0?"flake":"grain"});
+      particles.length = 0;
+      const mobile = width < 900, total = mobile ? 210 : 390;
+      for(let index=0;index<total;index++){
+        const depth=Math.pow(Math.random(),.82), band=index%2, direction=band ? -1 : 1;
+        const spread=(mobile?.075:.07)*height, offset=Math.max(-2.15,Math.min(2.15,randomNormal()))*spread;
+        particles.push({
+          x:Math.random()*(width+80)-40,
+          band,
+          direction,
+          offset,
+          depth,
+          phase:Math.random()*Math.PI*2,
+          drift:.035+depth*.12+Math.random()*.035,
+          wave:3+depth*14+Math.random()*7,
+          size:.22+depth*1.42,
+          alpha:.035+depth*.245,
+          kind:index%19===0?"flake":index%23===0?"star":"grain"
+        });
       }
     }
     function drawParticle(particle,x,y,alpha,rotation=0){
@@ -162,26 +156,28 @@
       if(particle.kind==="flake"){
         context.save(); context.translate(x,y); context.rotate(rotation); context.beginPath();
         const radius=particle.size*1.85; context.moveTo(-radius*.85,-radius*.25); context.lineTo(radius*.7,-radius*.55); context.lineTo(radius*.42,radius*.68); context.lineTo(-radius*.55,radius*.38); context.closePath(); context.fill(); context.restore();
-      }else{context.beginPath();context.arc(x,y,particle.size,0,Math.PI*2);context.fill();}
+      }else{
+        context.beginPath();context.arc(x,y,particle.size,0,Math.PI*2);context.fill();
+        if(particle.kind==="star" && finalAlpha>.08){
+          context.fillStyle="rgba(212,212,216,"+(finalAlpha*.12)+")";context.beginPath();context.arc(x,y,particle.size*3.4,0,Math.PI*2);context.fill();
+        }
+      }
     }
     function draw(now) {
-      const elapsed=now-start, time=now*.001; context.clearRect(0,0,width,height);
-      ambient.forEach(particle=>{
-        const field=Math.sin(particle.y*.006+time*.18+particle.phase)+Math.cos(particle.x*.004-time*.13);
-        particle.x+=(particle.speed*(.7+particle.depth))+Math.cos(field)*.06; particle.y+=Math.sin(field)*.075-Math.cos(time*.15+particle.phase)*.015;
-        if(particle.x>width+18){particle.x=-18;particle.y=Math.random()*height;}
-        if(particle.y<-18)particle.y=height+18;if(particle.y>height+18)particle.y=-18;
-        const veil=.58+.28*Math.sin(time*.34+particle.phase); drawParticle(particle,particle.x,particle.y,particle.alpha*veil,time*.08+particle.phase);
-      });
+      const time=now*.001; context.clearRect(0,0,width,height);
       particles.forEach(particle=>{
-        const progress=smooth((elapsed-230-particle.delay)/2450), remaining=1-progress;
-        const curlX=Math.sin(time*.34+particle.phase+particle.originY*.006)*remaining*(18+particle.depth*34);
-        const curlY=Math.cos(time*.27+particle.phase+particle.originX*.004)*remaining*(10+particle.depth*23);
-        const microX=Math.sin(time*.45+particle.phase)*(.3+particle.depth*.8), microY=Math.cos(time*.38+particle.phase)*(.25+particle.depth*.65);
-        const x=particle.originX+(particle.tx-particle.originX)*progress+curlX+microX;
-        const y=particle.originY+(particle.ty-particle.originY)*progress+curlY+microY;
-        const arrival=.22+.78*smooth((elapsed-particle.delay)/1250), breathe=.82+.18*Math.sin(time*.55+particle.phase);
-        drawParticle(particle,x,y,particle.alpha*arrival*breathe,time*.12+particle.phase);
+        particle.x+=particle.drift*particle.direction*(.72+particle.depth);
+        if(particle.direction>0 && particle.x>width+28) particle.x=-28;
+        if(particle.direction<0 && particle.x<-28) particle.x=width+28;
+        const baseY=height*(particle.band ? (width<900?.79:.82) : (width<900?.17:.15));
+        const longWave=Math.sin((particle.x/Math.max(width,1))*Math.PI*2.1+particle.phase+time*(particle.band?-.09:.075))*particle.wave;
+        const crossWave=Math.cos((particle.x/Math.max(width,1))*Math.PI*4.2-particle.phase+time*.055)*particle.wave*.38;
+        const floatY=Math.sin(time*(.12+particle.depth*.08)+particle.phase)*(.7+particle.depth*2.8);
+        const floatX=Math.cos(time*.1+particle.phase)*(.25+particle.depth*.7);
+        const y=baseY+particle.offset+longWave+crossWave+floatY;
+        const edge=Math.min(1,Math.max(0,(particle.x+30)/75),Math.max(0,(width+30-particle.x)/75));
+        const twinkle=.68+.2*Math.sin(time*(.28+particle.depth*.22)+particle.phase)+.12*Math.sin(time*.67+particle.phase*1.7);
+        drawParticle(particle,particle.x+floatX,y,particle.alpha*twinkle*edge,time*.075+particle.phase);
       });
       frame=requestAnimationFrame(draw);
     }
