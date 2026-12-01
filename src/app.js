@@ -34,7 +34,34 @@
     return String(h).padStart(2,"0") + ":" + String(m).padStart(2,"0") + ":" + String(s % 60).padStart(2,"0");
   };
 
-  let state, version = 0, audit = [], currentUser = {}, saveTimer, particleStop, entryBeamStop, dashboardVisualStop;
+  const THEME_OPTIONS = [
+    {id:"black-premium",name:"Black Premium",group:"Escuros",description:"Preto profundo e acabamento executivo.",mode:"dark",colors:{bg:"#08090a",surface:"#111214",panel:"#18191c",menu:"#070809",text:"#f4f4f5",muted:"#b8b8c0",line:"#34363a",primary:"#f4f4f5",accent:"#a1a1aa",button:"#f4f4f5",success:"#86a995",warning:"#d6a65d",danger:"#c97878"}},
+    {id:"dark-graphite",name:"Dark Graphite",group:"Escuros",description:"Grafite EAP, chumbo e prata.",mode:"dark",colors:{bg:"#111214",surface:"#18191c",panel:"#202124",menu:"#111214",text:"#f4f4f5",muted:"#b8b8c0",line:"#3f4146",primary:"#d4d4d8",accent:"#a1a1aa",button:"#f4f4f5",success:"#86a995",warning:"#d6a65d",danger:"#c97878"}},
+    {id:"midnight-blue",name:"Midnight Blue",group:"Escuros",description:"Azul-marinho sóbrio e técnico.",mode:"dark",colors:{bg:"#07111f",surface:"#0d1b2a",panel:"#14243a",menu:"#07101d",text:"#f1f6fc",muted:"#b7c5d6",line:"#33475f",primary:"#7aa7dc",accent:"#abc8ea",button:"#7aa7dc",success:"#88b59f",warning:"#deb369",danger:"#d18080"}},
+    {id:"dark-silver",name:"Dark Silver",group:"Escuros",description:"Preto, prata e metal escovado.",mode:"dark",colors:{bg:"#0d0e10",surface:"#17191d",panel:"#24272d",menu:"#101114",text:"#f7f7f8",muted:"#c2c4ca",line:"#494c53",primary:"#d9dbe0",accent:"#9297a1",button:"#d9dbe0",success:"#91b3a0",warning:"#d9ad68",danger:"#cf8383"}},
+    {id:"carbon-dark",name:"Carbon Dark",group:"Escuros",description:"Textura de carbono e precisão industrial.",mode:"dark",colors:{bg:"#0b0c0d",surface:"#151719",panel:"#1f2225",menu:"#0c0d0f",text:"#f2f3f4",muted:"#b4b7bb",line:"#3d4246",primary:"#c9cdd0",accent:"#858c91",button:"#c9cdd0",success:"#83a892",warning:"#d2a258",danger:"#c87575"}},
+    {id:"dark-minimal",name:"Dark Minimal",group:"Escuros",description:"Escuro limpo, direto e silencioso.",mode:"dark",colors:{bg:"#141516",surface:"#191a1c",panel:"#1e2022",menu:"#151617",text:"#fafafa",muted:"#bcbec2",line:"#35383b",primary:"#ededee",accent:"#9b9da2",button:"#ededee",success:"#8aaa98",warning:"#d4a761",danger:"#cb7d7d"}},
+    {id:"pure-white",name:"Pure White",group:"Claros",description:"Branco preciso e contraste executivo.",mode:"light",colors:{bg:"#f4f5f6",surface:"#ffffff",panel:"#ffffff",menu:"#eceff1",text:"#17191c",muted:"#59616b",line:"#d3d8dd",primary:"#202124",accent:"#71717a",button:"#202124",success:"#4f8066",warning:"#9a681f",danger:"#9d4f4f"}},
+    {id:"silver-light",name:"Silver Light",group:"Claros",description:"Prata clara com presença metálica.",mode:"light",colors:{bg:"#e9ebee",surface:"#f7f8f9",panel:"#f1f3f5",menu:"#dfe3e7",text:"#1b1e22",muted:"#5d6670",line:"#c4cbd2",primary:"#3f444b",accent:"#747b84",button:"#3f444b",success:"#507d65",warning:"#94641f",danger:"#974e4e"}},
+    {id:"soft-gray",name:"Soft Gray",group:"Claros",description:"Cinzas suaves para longas jornadas.",mode:"light",colors:{bg:"#eef0f2",surface:"#f8f9fa",panel:"#f4f5f6",menu:"#e5e8eb",text:"#202328",muted:"#606973",line:"#cfd4d9",primary:"#4a5057",accent:"#7a8189",button:"#34383d",success:"#507c64",warning:"#96661f",danger:"#995050"}},
+    {id:"cloud-light",name:"Cloud Light",group:"Claros",description:"Fundo leve e painéis de alta definição.",mode:"light",colors:{bg:"#f1f4f6",surface:"#fbfcfd",panel:"#ffffff",menu:"#e8edf1",text:"#17202a",muted:"#586776",line:"#ccd5dd",primary:"#445667",accent:"#778999",button:"#324557",success:"#4d8064",warning:"#93651f",danger:"#984f52"}},
+    {id:"ocean-blue",name:"Ocean Blue",group:"Modernos",description:"Azul profundo com leitura cristalina.",mode:"dark",colors:{bg:"#071624",surface:"#0c2234",panel:"#123047",menu:"#081a29",text:"#f0f8ff",muted:"#b8d0df",line:"#31516a",primary:"#4f9dcc",accent:"#91cbe9",button:"#4f9dcc",success:"#79b59a",warning:"#deb36a",danger:"#d27f83"}},
+    {id:"emerald",name:"Emerald",group:"Modernos",description:"Esmeralda controlada e tons neutros.",mode:"dark",colors:{bg:"#081712",surface:"#10241d",panel:"#173129",menu:"#0a1b15",text:"#f0f8f4",muted:"#b9d0c5",line:"#345548",primary:"#55a77f",accent:"#91c8ad",button:"#55a77f",success:"#83c4a2",warning:"#d8ae63",danger:"#cc7c7c"}},
+    {id:"royal-purple",name:"Royal Purple",group:"Modernos",description:"Roxo sofisticado com base grafite.",mode:"dark",colors:{bg:"#130f1c",surface:"#20182b",panel:"#2b2138",menu:"#160f20",text:"#f8f3fc",muted:"#cfbfda",line:"#564463",primary:"#9b75bd",accent:"#c2a7d8",button:"#9b75bd",success:"#8cb39d",warning:"#d9ae66",danger:"#ce7f84"}},
+    {id:"burgundy",name:"Burgundy",group:"Modernos",description:"Vinho discreto e grafite corporativo.",mode:"dark",colors:{bg:"#190d11",surface:"#28161c",panel:"#351e25",menu:"#1b0e13",text:"#fbf3f5",muted:"#d4bcc3",line:"#62424b",primary:"#a45f73",accent:"#c594a2",button:"#a45f73",success:"#8daf9a",warning:"#d6aa65",danger:"#d18489"}},
+    {id:"titanium",name:"Titanium",group:"Modernos",description:"Metal industrial e alto contraste.",mode:"dark",colors:{bg:"#101316",surface:"#1a1f23",panel:"#252c31",menu:"#11161a",text:"#f4f6f7",muted:"#bdc5ca",line:"#465158",primary:"#aab7bf",accent:"#7e8e98",button:"#aab7bf",success:"#83aa95",warning:"#d3a861",danger:"#c97b7b"}}
+  ];
+  const INTERFACE_STYLES = [
+    {id:"premium",name:"Premium",description:"Acabamento sofisticado, sombras profundas e detalhes refinados."},
+    {id:"minimal",name:"Minimalista",description:"Menos ornamentos, superfícies limpas e foco absoluto no conteúdo."},
+    {id:"industrial",name:"Industrial",description:"Módulos técnicos, cantos precisos e linguagem de painel de controle."},
+    {id:"modern-glass",name:"Modern Glass",description:"Transparência, desfoque e profundidade de vidro controlada."},
+    {id:"dashboard-pro",name:"Dashboard Pro",description:"Alta densidade informacional e painéis executivos organizados."},
+    {id:"futuristic",name:"Futurista",description:"Linhas técnicas, brilho sutil e presença tecnológica."}
+  ];
+  const DEFAULT_APPEARANCE = {theme:"dark-graphite",style:"modern-glass",custom:{primary:"",accent:"",button:"",menu:"",panel:""},border:48,transparency:28,radius:16,shadow:54,density:"balanced",fontScale:100};
+
+  let state, version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, particleStop, entryBeamStop, dashboardVisualStop, appearance = clone(DEFAULT_APPEARANCE);
   const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light" };
 
   async function startEntry() {
@@ -111,6 +138,7 @@
       if (!response.ok) throw new Error("A base corporativa não pôde ser carregada.");
       const data = await response.json();
       state = data.state; version = data.version; audit = data.audit || []; currentUser = data.user || {};
+      loadAppearance();
       particleStop?.(); entryBeamStop?.(); $("#entry").hidden = true; $("#app").hidden = false;
       setupShell(); render();
     } catch (error) {
@@ -230,6 +258,94 @@
     return () => { cancelAnimationFrame(frame); removeEventListener("resize",resize); context.clearRect(0,0,width,height); };
   }
 
+  function themeById(id) { return THEME_OPTIONS.find(theme => theme.id === id) || THEME_OPTIONS.find(theme => theme.id === DEFAULT_APPEARANCE.theme); }
+  function styleById(id) { return INTERFACE_STYLES.find(style => style.id === id) || INTERFACE_STYLES.find(style => style.id === DEFAULT_APPEARANCE.style); }
+  function validHex(value) { return /^#[0-9a-f]{6}$/i.test(String(value || "")); }
+  function hexRgb(value) { const hex=String(value).replace("#",""); return [parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)]; }
+  function luminance(value) { const channels=hexRgb(value).map(channel=>{const n=channel/255;return n<=.03928?n/12.92:Math.pow((n+.055)/1.055,2.4);});return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722; }
+  function readableText(background) { return luminance(background) > .42 ? "#111214" : "#f4f4f5"; }
+  function mixHex(first,second,weight=.7){const a=hexRgb(first),b=hexRgb(second),channel=index=>Math.round(a[index]*weight+b[index]*(1-weight)).toString(16).padStart(2,"0");return "#"+channel(0)+channel(1)+channel(2);}
+  function clamp(value,min,max,fallback){const number=Number(value);return Number.isFinite(number)?Math.min(max,Math.max(min,number)):fallback;}
+  function normalizeAppearance(value={}) {
+    const custom=value.custom&&typeof value.custom==="object"?value.custom:{};
+    return {
+      theme:THEME_OPTIONS.some(theme=>theme.id===value.theme)?value.theme:DEFAULT_APPEARANCE.theme,
+      style:INTERFACE_STYLES.some(style=>style.id===value.style)?value.style:DEFAULT_APPEARANCE.style,
+      custom:Object.fromEntries(["primary","accent","button","menu","panel"].map(key=>[key,validHex(custom[key])?custom[key]:""])),
+      border:clamp(value.border,0,100,DEFAULT_APPEARANCE.border),
+      transparency:clamp(value.transparency,0,70,DEFAULT_APPEARANCE.transparency),
+      radius:clamp(value.radius,0,28,DEFAULT_APPEARANCE.radius),
+      shadow:clamp(value.shadow,0,100,DEFAULT_APPEARANCE.shadow),
+      density:["compact","balanced","comfortable"].includes(value.density)?value.density:DEFAULT_APPEARANCE.density,
+      fontScale:clamp(value.fontScale,90,120,DEFAULT_APPEARANCE.fontScale)
+    };
+  }
+  function appearanceProfile() {
+    const email=String(currentUser.email||"").toLowerCase();
+    return (state?.users||[]).find(user=>String(user.email||"").toLowerCase()===email);
+  }
+  function appearanceStorageKey() { return "eap-appearance:"+String(currentUser.email||"guest").toLowerCase(); }
+  function readLocalAppearance() { try { return JSON.parse(localStorage.getItem(appearanceStorageKey())||"null"); } catch { return null; } }
+  function storeLocalAppearance() { try { localStorage.setItem(appearanceStorageKey(),JSON.stringify(appearance)); } catch {} }
+  function applyAppearance(next=appearance) {
+    appearance=normalizeAppearance(next);
+    const theme=themeById(appearance.theme),colors=theme.colors,custom=appearance.custom,root=document.documentElement;
+    const panel=custom.panel||colors.panel,menu=custom.menu||colors.menu,button=custom.button||colors.button;
+    const panelText=custom.panel?readableText(panel):colors.text,menuText=custom.menu?readableText(menu):colors.text,buttonText=readableText(button);
+    const variables={
+      "--ap-bg":colors.bg,"--ap-surface":colors.surface,"--ap-panel":panel,"--ap-menu":menu,"--ap-text":colors.text,"--ap-muted":colors.muted,"--ap-line":colors.line,
+      "--ap-primary":custom.primary||colors.primary,"--ap-accent":custom.accent||colors.accent,"--ap-button":button,"--ap-button-text":buttonText,
+      "--ap-panel-text":panelText,"--ap-panel-muted":mixHex(panelText,panel,.72),"--ap-menu-text":menuText,"--ap-menu-muted":mixHex(menuText,menu,.7),
+      "--ap-success":colors.success,"--ap-warning":colors.warning,"--ap-danger":colors.danger,"--ap-radius":appearance.radius+"px","--ap-radius-sm":Math.round(appearance.radius*.65)+"px","--ap-radius-xs":Math.round(appearance.radius*.45)+"px","--ap-radius-md":Math.round(appearance.radius*.78)+"px","--ap-font-size":(14*appearance.fontScale/100).toFixed(2)+"px","--ap-font-xs":(8*appearance.fontScale/100).toFixed(2)+"px","--ap-font-sm":(10*appearance.fontScale/100).toFixed(2)+"px","--ap-font-md":(11*appearance.fontScale/100).toFixed(2)+"px",
+      "--ap-panel-weight":(100-appearance.transparency)+"%","--ap-border-weight":Math.max(18,appearance.border)+"%","--ap-blur":Math.round(8+appearance.transparency*.28)+"px",
+      "--ap-shadow":"0 "+Math.round(8+appearance.shadow*.2)+"px "+Math.round(18+appearance.shadow*.55)+"px rgba(0,0,0,"+(.08+appearance.shadow*.0038).toFixed(2)+")"
+    };
+    Object.entries(variables).forEach(([key,value])=>root.style.setProperty(key,value));
+    root.dataset.eapTheme=theme.id;root.dataset.eapMode=theme.mode;root.dataset.eapStyle=appearance.style;root.dataset.eapDensity=appearance.density;root.dataset.eapAppearance="ready";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content",colors.bg);
+    storeLocalAppearance();
+  }
+  function loadAppearance() {
+    const profile=appearanceProfile(),saved=profile?.appearance||readLocalAppearance()||DEFAULT_APPEARANCE;
+    applyAppearance(saved);
+  }
+  function markAppearanceStatus(text,stateName="draft") {
+    const status=$("#appearance-status");if(!status)return;status.textContent=text;status.dataset.state=stateName;
+  }
+  async function saveAppearance(manual=false) {
+    clearTimeout(appearanceSaveTimer);storeLocalAppearance();
+    const profile=appearanceProfile();if(!profile)return;
+    profile.appearance=clone(appearance);markAppearanceStatus("Salvando preferência…","saving");
+    await persist("Preferência visual de "+(currentUser.name||currentUser.email)+" atualizada.",{entityType:"appearance",entityId:profile.id,action:"update",after:appearance,silent:!manual});
+    markAppearanceStatus("Preferência salva para este usuário","saved");
+  }
+  function scheduleAppearanceSave() {
+    clearTimeout(appearanceSaveTimer);storeLocalAppearance();markAppearanceStatus("Alteração aplicada · salvamento automático pendente");
+    appearanceSaveTimer=setTimeout(()=>saveAppearance(false),750);
+  }
+  function chooseTheme(id) {
+    if(!THEME_OPTIONS.some(theme=>theme.id===id))return;
+    appearance.theme=id;appearance.custom={primary:"",accent:"",button:"",menu:"",panel:""};applyAppearance();syncAppearanceControls();scheduleAppearanceSave();
+  }
+  function chooseInterfaceStyle(id) {
+    if(!INTERFACE_STYLES.some(style=>style.id===id))return;
+    appearance.style=id;applyAppearance();syncAppearanceControls();scheduleAppearanceSave();
+  }
+  function updateAppearanceControl(control) {
+    const key=control.dataset.appearanceKey;if(!key)return;
+    if(["primary","accent","button","menu","panel"].includes(key))appearance.custom[key]=control.value;
+    else if(key==="density")appearance.density=control.value;
+    else appearance[key]=Number(control.value);
+    applyAppearance();syncAppearanceControls();scheduleAppearanceSave();
+  }
+  function syncAppearanceControls() {
+    $$('[data-theme-choice]').forEach(card=>{const active=card.dataset.themeChoice===appearance.theme;card.classList.toggle("active",active);card.setAttribute("aria-pressed",String(active));});
+    $$('[data-style-choice]').forEach(card=>{const active=card.dataset.styleChoice===appearance.style;card.classList.toggle("active",active);card.setAttribute("aria-pressed",String(active));});
+    const theme=themeById(appearance.theme),effective={primary:appearance.custom.primary||theme.colors.primary,accent:appearance.custom.accent||theme.colors.accent,button:appearance.custom.button||theme.colors.button,menu:appearance.custom.menu||theme.colors.menu,panel:appearance.custom.panel||theme.colors.panel};
+    $$('[data-appearance-key]').forEach(control=>{const key=control.dataset.appearanceKey,value=key in effective?effective[key]:appearance[key];if(document.activeElement!==control)control.value=value;if(key in effective){const code=control.closest('.color-input')?.querySelector('em');if(code)code.textContent=String(value).toUpperCase();}const output=$("[data-output='"+key+"']");if(output)output.textContent=key==="fontScale"?value+"%":key==="radius"?value+" px":value+"%";});
+    const summary=$("#appearance-current");if(summary)summary.textContent=theme.name+" · "+styleById(appearance.style).name;
+  }
+
   function setupShell() {
     $("#nav").innerHTML = NAV.map(n => '<button class="nav-item" data-view="' + n[0] + '"><span class="nav-icon">' + n[1] + '</span><span>' + n[2] + '</span>' + (n[3] ? '<span class="count" id="nav-' + n[3] + '">0</span>' : '') + '</button>').join("");
     $("#company-filter").innerHTML = '<option value="all">Visão geral do Grupo EAP</option>' + state.companies.map(c => '<option value="' + c.id + '">' + esc(c.code + " — " + c.name) + '</option>').join("");
@@ -240,6 +356,7 @@
     $("#collapse-sidebar").addEventListener("click", () => $("#sidebar").classList.toggle("collapsed"));
     $("#mobile-menu").addEventListener("click", () => $("#sidebar").classList.toggle("mobile-open"));
     $("#logout-button").addEventListener("click", logout);
+    $("#user-chip").addEventListener("click", () => { ui.view = "settings"; render(); setTimeout(() => $("#appearance-settings")?.scrollIntoView({behavior:"smooth",block:"start"}), 80); });
     $("#company-filter").addEventListener("change", e => { ui.company = e.target.value; render(); });
     $("#global-search").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim()) searchAll(e.target.value.trim()); });
     document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#global-search").focus(); } });
@@ -258,7 +375,7 @@
       if (response.status === 401) return sessionExpired();
       if (response.status === 409) { state = data.current.state; version = data.current.version; toast("Os dados foram atualizados por outra sessão. A versão mais recente foi carregada.", "error"); render(); return; }
       if (!response.ok) throw new Error(data.error || "Falha ao salvar");
-      version = data.version; setSaveState("", "Sincronizado · versão " + version); toast(summary, "success");
+      version = data.version; setSaveState("", "Sincronizado · versão " + version); if(!meta.silent)toast(summary, "success");
       saveTimer = setTimeout(() => setSaveState("", "Sincronizado"), 3500);
     } catch (error) { setSaveState("error", "Falha na sincronização"); toast(error.message, "error"); }
   }
@@ -341,6 +458,7 @@
     const alertCount = allAlerts().filter(a => a.level === "Crítico").length; const count = $("#nav-alerts"); if (count) count.textContent = alertCount;
     const renderer = RENDERERS[ui.view] || renderDashboard; $("#workspace").innerHTML = renderer();
     if (ui.view === "dashboard") dashboardVisualStop = startDashboardVisuals();
+    if (ui.view === "settings") syncAppearanceControls();
     $("#sidebar").classList.remove("mobile-open");
     if (ui.view === "structure") setTimeout(enableMapDragging);
   }
@@ -539,16 +657,48 @@
     return intro("Histórico e rastreabilidade", "Registro centralizado de usuário, data, entidade, alteração e motivo.", '<button class="btn secondary" id="refresh-audit">↻ Atualizar</button><a class="btn teal" href="/api/backup">↓ Backup completo</a>')+'<div class="card"><div class="timeline">'+audit.map(a=>'<div class="timeline-item"><time>'+new Date(a.created_at).toLocaleString('pt-BR')+'</time><span class="timeline-dot"></span><div class="timeline-content"><strong>'+esc(a.summary)+'</strong><p>'+esc(a.actor_email||'Sistema')+' · '+esc(a.entity_type||'sistema')+' · '+esc(a.action)+'</p>'+(a.reason?'<p><b>Motivo:</b> '+esc(a.reason)+'</p>':'')+'</div></div>').join('')+'</div></div>';
   }
 
+  function themePreviewCard(theme) {
+    const colors=theme.colors,active=theme.id===appearance.theme;
+    return `<button type="button" class="theme-option ${active?"active":""}" data-theme-choice="${theme.id}" aria-pressed="${active}" style="--preview-bg:${colors.bg};--preview-panel:${colors.panel};--preview-menu:${colors.menu};--preview-text:${colors.text};--preview-muted:${colors.muted};--preview-primary:${colors.primary};--preview-accent:${colors.accent}">
+      <span class="theme-preview" aria-hidden="true"><i class="preview-menu"></i><i class="preview-top"></i><i class="preview-card one"></i><i class="preview-card two"></i><i class="preview-chart"></i><i class="preview-dot"></i></span>
+      <span class="theme-option-copy"><strong>${esc(theme.name)}</strong><small>${esc(theme.description)}</small></span><span class="theme-check">✓</span>
+    </button>`;
+  }
+  function stylePreviewCard(style) {
+    const active=style.id===appearance.style;
+    return `<button type="button" class="style-option ${active?"active":""}" data-style-choice="${style.id}" aria-pressed="${active}"><span class="style-glyph style-${style.id}" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>${esc(style.name)}</strong><small>${esc(style.description)}</small></span><b>✓</b></button>`;
+  }
+  function colorControl(key,label,value) { return `<label class="appearance-control color-control"><span>${label}</span><span class="color-input"><input type="color" data-appearance-key="${key}" value="${value}"><em>${value.toUpperCase()}</em></span></label>`; }
+  function rangeControl(key,label,value,min,max) { const suffix=key==="fontScale"?"%":key==="radius"?" px":"%";return `<label class="appearance-control range-control"><span>${label}<output data-output="${key}">${value}${suffix}</output></span><input type="range" data-appearance-key="${key}" min="${min}" max="${max}" value="${value}"></label>`; }
+  function renderAppearanceSettings() {
+    const theme=themeById(appearance.theme),effective={primary:appearance.custom.primary||theme.colors.primary,accent:appearance.custom.accent||theme.colors.accent,button:appearance.custom.button||theme.colors.button,menu:appearance.custom.menu||theme.colors.menu,panel:appearance.custom.panel||theme.colors.panel};
+    const groups=["Escuros","Claros","Modernos"].map(group=>`<section class="theme-group"><header><h4>${group}</h4><span>${THEME_OPTIONS.filter(item=>item.group===group).length} opções</span></header><div class="theme-grid">${THEME_OPTIONS.filter(item=>item.group===group).map(themePreviewCard).join("")}</div></section>`).join("");
+    return `<section id="appearance-settings" class="appearance-studio">
+      <div class="appearance-hero"><div><span class="appearance-kicker">AMBIENTE PESSOAL</span><h2>Personalizar aparência</h2><p>Escolha um tema, defina o modelo de interface e ajuste os detalhes do seu espaço de trabalho. A aplicação é instantânea e exclusiva para o seu usuário.</p></div><div class="appearance-current"><span>Em uso</span><strong id="appearance-current">${esc(theme.name+" · "+styleById(appearance.style).name)}</strong><small id="appearance-status" data-state="saved">Preferência sincronizada</small></div></div>
+      <div class="appearance-section-head"><div><span>01</span><h3>Temas e combinações</h3><p>Prévia real de superfícies, navegação, cartões e destaques.</p></div><button class="btn ghost" data-action="reset-appearance">Restaurar padrão EAP</button></div>
+      ${groups}
+      <div class="appearance-section-head"><div><span>02</span><h3>Modelo de interface</h3><p>O modelo altera acabamento, densidade e profundidade sem mudar a estrutura.</p></div></div>
+      <div class="style-grid">${INTERFACE_STYLES.map(stylePreviewCard).join("")}</div>
+      <div class="appearance-section-head"><div><span>03</span><h3>Ajustes avançados</h3><p>Refine cores, bordas, transparência, sombras, densidade e tipografia.</p></div></div>
+      <div class="appearance-advanced">
+        <div class="advanced-col"><h4>Cores personalizadas</h4><p>Ao escolher um novo tema, estas cores retornam à combinação original.</p><div class="color-grid">${colorControl("primary","Cor principal",effective.primary)}${colorControl("accent","Cor de destaque",effective.accent)}${colorControl("button","Botões",effective.button)}${colorControl("menu","Menus",effective.menu)}${colorControl("panel","Painéis",effective.panel)}</div></div>
+        <div class="advanced-col"><h4>Acabamento e escala</h4><p>Os controles preservam automaticamente a legibilidade dos textos.</p><div class="range-grid">${rangeControl("border","Intensidade das bordas",appearance.border,0,100)}${rangeControl("transparency","Transparência dos elementos",appearance.transparency,0,70)}${rangeControl("radius","Arredondamento",appearance.radius,0,28)}${rangeControl("shadow","Intensidade das sombras",appearance.shadow,0,100)}${rangeControl("fontScale","Tamanho da fonte",appearance.fontScale,90,120)}<label class="appearance-control"><span>Densidade visual</span><select data-appearance-key="density"><option value="compact" ${appearance.density==="compact"?"selected":""}>Compacta</option><option value="balanced" ${appearance.density==="balanced"?"selected":""}>Equilibrada</option><option value="comfortable" ${appearance.density==="comfortable"?"selected":""}>Confortável</option></select></label></div></div>
+      </div>
+      <div class="appearance-savebar"><div><span class="save-indicator"></span><strong>Aplicação instantânea</strong><small>As preferências também são mantidas após sair e entrar novamente.</small></div><button class="btn teal" data-action="save-appearance">Salvar minha aparência</button></div>
+    </section>`;
+  }
   function renderSettings() {
-    return intro("Configurações", "Parâmetros globais, controle de acesso, backup e recuperação da plataforma.", '<button class="btn teal" data-action="save-settings">Salvar configurações</button>')+'<div class="grid two"><div class="card"><div class="card-head"><div><h3>Parâmetros produtivos</h3><p>Valores padrão herdados por empresa, turno e operador</p></div></div><div class="card-body"><div class="field-grid"><div class="field"><label>Minutos produtivos por dia</label><input id="setting-minutes" type="number" value="'+state.settings.defaultMinutes+'"></div><div class="field"><label>Dias úteis por semana</label><input id="setting-week" type="number" value="'+state.settings.workingDaysWeek+'"></div><div class="field"><label>Dias úteis por mês</label><input id="setting-month" type="number" value="'+state.settings.workingDaysMonth+'"></div><div class="field"><label>Alerta de utilização (%)</label><input id="setting-warning" type="number" value="'+state.settings.warningUtilization+'"></div><div class="field"><label>Utilização crítica (%)</label><input id="setting-critical" type="number" value="'+state.settings.criticalUtilization+'"></div><div class="field"><label>Arredondamento</label><select disabled><option>Para baixo (floor)</option></select></div></div><div class="formula">Tempo padrão = '+state.settings.defaultMinutes+' min × 60 = '+fmt(state.settings.defaultMinutes*60)+' segundos/dia</div></div></div><div class="card"><div class="card-head"><div><h3>Segurança e continuidade</h3><p>Convite individual + D1 gerenciado</p></div></div><div class="card-body"><div class="mini-stat"><span>Acesso web</span><strong>Direto por qualquer navegador</strong></div><div class="mini-stat"><span>Credencial interna</span><strong>Senha EAP com hash PBKDF2</strong></div><div class="mini-stat"><span>Sessão</span><strong>Cookie seguro · 8 horas</strong></div><div class="mini-stat"><span>Banco de dados</span><strong>Cloudflare D1</strong></div><div class="mini-stat"><span>Versão atual</span><strong>'+version+'</strong></div><div class="actions" style="margin-top:16px"><a href="/api/backup" class="btn secondary">↓ Fazer backup</a><button class="btn ghost" data-action="restore-backup">↑ Restaurar backup</button></div></div></div></div><div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Usuários e perfis</h3><p>Permissões por função e empresas autorizadas</p></div><button class="btn secondary small" data-action="add-user">＋ Novo usuário</button></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Empresas autorizadas</th><th>Status</th></tr></thead><tbody>'+state.users.map(u=>'<tr><td><strong>'+esc(u.name)+'</strong><br><small>'+esc(u.email)+'</small></td><td>'+esc(u.role)+'</td><td>'+u.companyIds.map(id=>'<span class="badge info">'+esc(companyOf(id)?.code)+'</span>').join(' ')+'</td><td>'+statusBadge(u.status)+'</td></tr>').join('')+'</tbody></table></div></div>';
+    return intro("Configurações", "Preferências pessoais, parâmetros globais, segurança e continuidade da plataforma.", '<button class="btn secondary" data-action="reset-appearance">Restaurar tema EAP</button><button class="btn teal" data-action="save-appearance">Salvar aparência</button>')+renderAppearanceSettings()+'<div class="settings-divider"><span>CONFIGURAÇÕES OPERACIONAIS</span></div><div class="grid two"><div class="card"><div class="card-head"><div><h3>Parâmetros produtivos</h3><p>Valores padrão herdados por empresa, turno e operador</p></div></div><div class="card-body"><div class="field-grid"><div class="field"><label>Minutos produtivos por dia</label><input id="setting-minutes" type="number" value="'+state.settings.defaultMinutes+'"></div><div class="field"><label>Dias úteis por semana</label><input id="setting-week" type="number" value="'+state.settings.workingDaysWeek+'"></div><div class="field"><label>Dias úteis por mês</label><input id="setting-month" type="number" value="'+state.settings.workingDaysMonth+'"></div><div class="field"><label>Alerta de utilização (%)</label><input id="setting-warning" type="number" value="'+state.settings.warningUtilization+'"></div><div class="field"><label>Utilização crítica (%)</label><input id="setting-critical" type="number" value="'+state.settings.criticalUtilization+'"></div><div class="field"><label>Arredondamento</label><select disabled><option>Para baixo (floor)</option></select></div></div><div class="formula">Tempo padrão = '+state.settings.defaultMinutes+' min × 60 = '+fmt(state.settings.defaultMinutes*60)+' segundos/dia</div><div class="actions" style="margin-top:16px"><button class="btn teal" data-action="save-settings">Salvar parâmetros produtivos</button></div></div></div><div class="card"><div class="card-head"><div><h3>Segurança e continuidade</h3><p>Convite individual + D1 gerenciado</p></div></div><div class="card-body"><div class="mini-stat"><span>Acesso web</span><strong>Direto por qualquer navegador</strong></div><div class="mini-stat"><span>Credencial interna</span><strong>Senha EAP com hash PBKDF2</strong></div><div class="mini-stat"><span>Sessão</span><strong>Cookie seguro · 8 horas</strong></div><div class="mini-stat"><span>Banco de dados</span><strong>Cloudflare D1</strong></div><div class="mini-stat"><span>Versão atual</span><strong>'+version+'</strong></div><div class="actions" style="margin-top:16px"><a href="/api/backup" class="btn secondary">↓ Fazer backup</a><button class="btn ghost" data-action="restore-backup">↑ Restaurar backup</button></div></div></div></div><div class="card" style="margin-top:16px"><div class="card-head"><div><h3>Usuários e perfis</h3><p>Permissões por função, empresas autorizadas e preferência visual individual</p></div><button class="btn secondary small" data-action="add-user">＋ Novo usuário</button></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Tema pessoal</th><th>Empresas autorizadas</th><th>Status</th></tr></thead><tbody>'+state.users.map(u=>'<tr><td><strong>'+esc(u.name)+'</strong><br><small>'+esc(u.email)+'</small></td><td>'+esc(u.role)+'</td><td>'+esc(themeById(u.appearance?.theme).name)+'</td><td>'+u.companyIds.map(id=>'<span class="badge info">'+esc(companyOf(id)?.code)+'</span>').join(' ')+'</td><td>'+statusBadge(u.status)+'</td></tr>').join('')+'</tbody></table></div></div>';
   }
 
   const RENDERERS={dashboard:renderDashboard,structure:renderStructure,companies:renderCompanies,products:renderProducts,resources:renderResources,operators:renderOperators,operations:renderOperations,skills:renderSkills,capacity:renderCapacity,balance:renderBalance,planning:renderPlanning,simulator:renderSimulator,bottlenecks:renderBottlenecks,reports:renderReports,history:renderHistory,settings:renderSettings};
 
   function bindGlobalEvents() {
     document.addEventListener("click", async e => {
-      const t=e.target.closest("[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection],[data-dashboard-tab],[data-dashboard-period]"); if(!t)return;
+      const t=e.target.closest("[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection],[data-dashboard-tab],[data-dashboard-period],[data-theme-choice],[data-style-choice]"); if(!t)return;
       if(t.dataset.view){ui.view=t.dataset.view;render();return;}
+      if(t.dataset.themeChoice){chooseTheme(t.dataset.themeChoice);return;}
+      if(t.dataset.styleChoice){chooseInterfaceStyle(t.dataset.styleChoice);return;}
       if(t.dataset.dashboardTab){ui.dashboardTab=t.dataset.dashboardTab;render();return;}
       if(t.dataset.dashboardPeriod){ui.dashboardPeriod=t.dataset.dashboardPeriod;render();return;}
       if(t.hasAttribute("data-close-modal")){closeModal();return;} if(t.hasAttribute("data-close-drawer")){closeDrawer();return;}
@@ -567,11 +717,13 @@
     });
     document.addEventListener("change", e=>{
       const t=e.target;
+      if(t.matches("[data-appearance-key]")){updateAppearanceControl(t);return;}
       if(t.id==="map-product"||t.id==="balance-product"||t.id==="sim-product"){ui.productId=t.value;if(t.id==="sim-product")ui.scenarioId=(state.scenarios.find(s=>s.productId===t.value)||{}).id;render();return;}
       if(t.id==="connection-type"){connectionModal("",t.value);return;}
       if(t.matches(".demand-input")){const p=state.products.find(x=>x.id===t.dataset.id),before=clone(p);const key=t.dataset.demand==="daily"?"demandDaily":t.dataset.demand==="weekly"?"demandWeekly":"demandMonthly";p[key]=Number(t.value);persist("Demanda de "+p.code+" atualizada.",{entityType:"product",entityId:p.id,before,after:p});render();return;}
       if(t.matches(".scenario-assign")){assignScenarioOperation(t.dataset.operation,t.value);return;}
     });
+    document.addEventListener("input",e=>{const t=e.target;if(t.matches("[data-appearance-key]"))updateAppearanceControl(t);});
     $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal();});
     $("#backup-file").addEventListener("change",restoreBackupFile);
     document.addEventListener("submit",e=>{if(e.target.matches("[data-entity-form]")){e.preventDefault();saveEntityForm(e.target);return;}if(e.target.matches("[data-connection-form]")){e.preventDefault();saveConnectionForm(e.target);}});
@@ -584,6 +736,8 @@
     if(action==="save-scenario"){persist("Cenário de capacidade salvo como nova versão.",{entityType:"scenario",entityId:ui.scenarioId,action:"version"});return;}
     if(action==="simulate-hire"){simulateHire();return;} if(action==="training-simulator"||action==="suggest-balance"||action==="improvement-assistant"){showSuggestion(action);return;}
     if(action==="save-settings"){saveSettings();return;} if(action==="restore-backup"){$("#backup-file").click();return;}
+    if(action==="save-appearance"){saveAppearance(true);return;}
+    if(action==="reset-appearance"){appearance=clone(DEFAULT_APPEARANCE);applyAppearance();render();scheduleAppearanceSave();toast("Tema padrão EAP restaurado.","success");return;}
     if(action==="new-connection"){connectionModal();return;}
     if(action==="toggle-glass-theme"){ui.glassTheme=ui.glassTheme==="light"?"dark":"light";render();return;}
     if(action==="dashboard-search"){$("#global-search").focus();toast("Pesquise produtos, operações, pessoas ou recursos.");return;}
