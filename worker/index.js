@@ -10,7 +10,7 @@ const SESSION_SECONDS = 60 * 60 * 8;
 // verified with the same compatible value used during creation.
 const PASSWORD_ITERATIONS = 100000;
 const MANAGED_PROFILES = [
-  { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Administrador do grupo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
+  { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Direção", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-carla", email: "carla@estranhoaudioparts.com.br", name: "Carla Santana", role: "Gerente Geral", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-luciano", email: "lucianoeapalmoxarifado@gmail.com", name: "Luciano Jefferson", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
