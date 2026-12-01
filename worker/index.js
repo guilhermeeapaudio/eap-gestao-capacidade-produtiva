@@ -13,7 +13,7 @@ const MANAGED_PROFILES = [
   { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Administrador do grupo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-carla", email: "carla@estranhoaudioparts.com.br", name: "Carla Santana", role: "Gerente Geral", companyIds: ["vra", "fam", "es"], status: "Ativo" },
-  { id: "user-luciano", email: "lucianoeapalmoxarifado@gmail.com", name: "Luciano", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
+  { id: "user-luciano", email: "lucianoeapalmoxarifado@gmail.com", name: "Luciano Jefferson", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
 ];
 const INVITE_HASHES = {
   "jessica@estranhoaudioparts.com.br": "087ce9f907d3842ee6e35a301af206e539e5c2136d30fdadc967a475614d3821",
