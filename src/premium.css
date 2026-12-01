@@ -73,3 +73,177 @@ html{background:#111214}body{background:#111214;color:#f4f4f5}.app{background:ra
 /* Módulos operacionais: movimento discreto, sem competir com leitura e produtividade */
 .workspace>.card,.workspace>.grid>.card,.workspace>.kpi-grid>.kpi{animation:eap-module-in .42s cubic-bezier(.16,1,.3,1) both;transition:border-color .22s,box-shadow .22s,transform .22s}@keyframes eap-module-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}.workspace>.card:hover,.workspace>.grid>.card:hover,.workspace>.kpi-grid>.kpi:hover{border-color:rgba(255,255,255,.16);box-shadow:0 16px 36px rgba(0,0,0,.2);transform:translateY(-1px)}
 @media(prefers-reduced-motion:reduce){.workspace>.card,.workspace>.grid>.card,.workspace>.kpi-grid>.kpi{animation:none!important;transition:none!important;transform:none!important}}
+
+/* Legibilidade Graphite Glass — contraste tipografico consistente em todos os modulos */
+.brand-copy span,
+.group-label,
+.version,
+.system-health small,
+.company-select span,
+.user-copy small,
+.search input::placeholder,
+.kpi small,
+.entity small,
+.alert time,
+.empty,
+.timeline-item time,
+.assignment-row small,
+.workload p{
+  color:#a1a1aa;
+}
+
+.page-intro p,
+.card-head p,
+.card-body p,
+.alert p,
+.callout p,
+.timeline-content p,
+.mini-stat small,
+.legend,
+.donut-center span,
+.donut-legend span{
+  color:#d4d4d8;
+}
+
+.card-head h3,
+.card-body h3,
+.detail-section h3,
+.mini-stat strong,
+.alert strong,
+.entity strong,
+td strong{
+  color:#f4f4f5;
+}
+
+table,
+td{
+  color:#d4d4d8;
+}
+
+th{
+  color:#d4d4d8;
+  font-weight:800;
+}
+
+.filters label>span,
+.field label,
+.kpi .label{
+  color:#d4d4d8;
+}
+
+.search input::placeholder,
+.field input::placeholder,
+.field textarea::placeholder,
+.filters input::placeholder{
+  color:#a1a1aa;
+  opacity:1;
+}
+
+.field input:disabled,
+.field select:disabled,
+.field textarea:disabled,
+.filters input:disabled,
+.filters select:disabled{
+  color:#a1a1aa;
+  opacity:1;
+  -webkit-text-fill-color:#a1a1aa;
+}
+
+.btn:disabled,
+.tab:disabled,
+.nav-item:disabled{
+  color:#a1a1aa;
+  opacity:.72;
+}
+
+.tab{
+  color:#a1a1aa;
+}
+
+.tab:hover,
+.tab.active{
+  color:#f4f4f5;
+}
+
+.btn:focus-visible,
+.nav-item:focus-visible,
+.tab:focus-visible,
+.top-icon:focus-visible,
+.map-toolbar button:focus-visible,
+.premium-map .map-node:focus-visible,
+.relation-main:focus-visible,
+.relation-edit:focus-visible,
+.relation-remove:focus-visible{
+  outline:2px solid #d4d4d8;
+  outline-offset:3px;
+}
+
+/* Mapa de interligacoes: nomes, tipos e metadados nao podem se perder no grafite */
+.ib-root-eap{
+  --ib-faint:#a1a1aa;
+}
+
+.network-stats small,
+.network-map-head p,
+.network-relations p,
+.network-legend,
+.relation-main small,
+.network-note p,
+.ib-live-card p,
+.ib-insight-card p{
+  color:var(--ib-soft);
+}
+
+.ib-kicker-eap,
+.premium-map .map-node .node-kind{
+  color:var(--ib-muted);
+  font-weight:800;
+}
+
+.network-map-head h3,
+.network-relations h3,
+.network-stats strong,
+.relation-main strong{
+  color:var(--ib-ink);
+}
+
+.premium-map .map-node strong{
+  color:var(--ib-ink);
+  font-size:11px;
+  font-weight:760;
+  line-height:1.35;
+  text-shadow:0 1px 1px rgba(0,0,0,.5);
+}
+
+.premium-map .map-node small{
+  color:var(--ib-soft);
+  font-weight:560;
+}
+
+.premium-map .map-node.pending{
+  opacity:.78;
+}
+
+/* Dashboard principal: textos pequenos permanecem secundarios, mas plenamente legiveis */
+.gd-app-eap{
+  --gd-muted:#a1a1aa;
+}
+
+.gd-panel-eap>header p,
+.gd-view-head-eap p,
+.gd-metric-eap>small,
+.gd-approval-eap small,
+.gd-glass-list small,
+.gd-lanes-eap section>button small,
+.gd-stack-group small,
+.gd-legend-eap,
+.gd-unit-eap,
+.gd-capacity-label-eap,
+.gd-streams-eap span{
+  color:#d4d4d8;
+}
+
+.gd-table-scroll-eap th{
+  color:#d4d4d8;
+  font-weight:800;
+}
