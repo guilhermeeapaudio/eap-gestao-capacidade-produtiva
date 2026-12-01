@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const seed = JSON.parse(readFileSync(new URL("../src/seed.json", import.meta.url), "utf8"));
+const source = readFileSync(new URL("../dist/server/index.js", import.meta.url), "utf8")
+  .replace("export default {", "globalThis.__worker = {");
+
+const row = { data: JSON.stringify(seed), version: 16, updated_at: new Date().toISOString(), updated_by: "test" };
+const audits = [];
+
+class Statement {
+  constructor(sql) { this.sql = sql; this.args = []; }
+  bind(...args) { this.args = args; return this; }
+  async first() {
+    if (this.sql.includes("FROM app_state")) return { ...row };
+    return null;
+  }
+  async all() { return { results: [] }; }
+  async run() {
+    if (this.sql.startsWith("UPDATE app_state")) {
+      const [version, data, updatedAt, updatedBy, id, expected] = this.args;
+      if (id !== "main" || Number(expected) !== Number(row.version)) return { meta: { changes: 0 } };
+      Object.assign(row, { version, data, updated_at: updatedAt, updated_by: updatedBy });
+      return { meta: { changes: 1 } };
+    }
+    if (this.sql.startsWith("INSERT INTO audit_log")) audits.push(this.args);
+    return { meta: { changes: 1 } };
+  }
+}
+
+const DB = {
+  prepare(sql) { return new Statement(sql); },
+  async batch(statements) { return Promise.all(statements.map(statement => statement.run())); },
+};
+
+const context = vm.createContext({
+  console, URL, Request, Response, Headers, TextEncoder, TextDecoder,
+  crypto: globalThis.crypto, atob: globalThis.atob, btoa: globalThis.btoa,
+});
+vm.runInContext(source, context);
+
+const request = new Request("https://eap.example/api/auth/status");
+const response = await context.__worker.fetch(request, { DB });
+assert.equal(response.status, 200);
+const imported = JSON.parse(row.data);
+assert.equal(imported.integrations.nomus.importId, "nomus-capacidade-2026-12-01-v1");
+assert.equal(imported.integrations.nomus.sourceStats.productsSelected, 305);
+assert.equal(imported.integrations.nomus.sourceStats.operationsSelected, 776);
+assert.equal(imported.integrations.nomus.sourceStats.operatorsSelected, 92);
+assert.equal(imported.integrations.nomus.appliedStats.productsCreated + imported.integrations.nomus.appliedStats.productsUpdated, 305);
+assert.equal(imported.integrations.nomus.appliedStats.operationsCreated + imported.integrations.nomus.appliedStats.operationsUpdated, 776);
+assert.ok(audits.some(entry => entry.includes("nomus_import")));
+
+const versionAfterImport = row.version;
+await context.__worker.fetch(new Request("https://eap.example/api/auth/status"), { DB });
+assert.equal(row.version, versionAfterImport, "o mesmo lote não pode ser aplicado duas vezes");
+
+console.log(`OK: importação idempotente validada na versão ${row.version}.`);

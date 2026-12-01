@@ -11,12 +11,14 @@ const html = readFileSync(path.join(root, "src/index.html"), "utf8");
 const css = readFileSync(path.join(root, "src/app.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/premium.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/auth.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/appearance.css"), "utf8");
 const js = readFileSync(path.join(root, "src/app.js"), "utf8");
 const seed = JSON.parse(readFileSync(path.join(root, "src/seed.json"), "utf8"));
+const nomusImport = JSON.parse(readFileSync(path.join(root, "src/nomus-import.json"), "utf8"));
 const template = readFileSync(path.join(root, "worker/index.js"), "utf8");
 const worker = template
   .replace("__EAP_HTML__", () => JSON.stringify(html))
   .replace("__EAP_CSS__", () => JSON.stringify(css))
   .replace("__EAP_JS__", () => JSON.stringify(js))
-  .replace("__EAP_SEED__", () => JSON.stringify(seed));
+  .replace("__EAP_SEED__", () => JSON.stringify(seed))
+  .replace("__EAP_NOMUS_IMPORT__", () => JSON.stringify(nomusImport));
 
 writeFileSync(path.join(dist, "server/index.js"), worker);
 writeFileSync(path.join(dist, ".openai/hosting.json"), readFileSync(path.join(root, ".openai/hosting.json")));

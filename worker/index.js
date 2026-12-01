@@ -2,6 +2,7 @@ const HTML = __EAP_HTML__;
 const CSS = __EAP_CSS__;
 const CLIENT_JS = __EAP_JS__;
 const INITIAL_STATE = __EAP_SEED__;
+const NOMUS_IMPORT = __EAP_NOMUS_IMPORT__;
 
 const SESSION_COOKIE = "eap_session";
 const SESSION_SECONDS = 60 * 60 * 8;
@@ -97,27 +98,115 @@ function sameOrigin(request) {
   return !origin || origin === new URL(request.url).origin;
 }
 
+function normalizedKey(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
+
+function mergeNomusImport(state) {
+  if (!NOMUS_IMPORT?.importId) return { changed: false };
+  state.integrations ||= {};
+  if (state.integrations.nomus?.importId === NOMUS_IMPORT.importId) return { changed: false };
+
+  for (const key of ["products", "resources", "operators", "operations"]) if (!Array.isArray(state[key])) state[key] = [];
+  const incoming = NOMUS_IMPORT.data || {};
+  const productIds = new Map(), resourceIds = new Map(), operatorIds = new Map();
+  const counts = { productsCreated: 0, productsUpdated: 0, resourcesCreated: 0, resourcesUpdated: 0, operatorsCreated: 0, operatorsUpdated: 0, operationsCreated: 0, operationsUpdated: 0 };
+
+  for (const item of incoming.products || []) {
+    let existing = state.products.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
+    existing ||= state.products.find(row => normalizedKey(row.code) === normalizedKey(item.code));
+    if (existing) {
+      const preserved = { id: existing.id, companyId: existing.companyId || item.companyId, demandDaily: Number(existing.demandDaily || 0), demandWeekly: Number(existing.demandWeekly || 0), demandMonthly: Number(existing.demandMonthly || 0), semiFinishedIds: existing.semiFinishedIds || [] };
+      Object.assign(existing, item, preserved);
+      productIds.set(item.id, existing.id); counts.productsUpdated += 1;
+    } else {
+      state.products.push({ ...item }); productIds.set(item.id, item.id); counts.productsCreated += 1;
+    }
+  }
+
+  for (const item of incoming.resources || []) {
+    let existing = state.resources.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
+    existing ||= state.resources.find(row => normalizedKey(row.name) === normalizedKey(item.name) && normalizedKey(row.sector) === normalizedKey(item.sector));
+    if (existing) {
+      const preserved = { id: existing.id, companyId: existing.companyId || item.companyId, sector: existing.sector || item.sector, line: existing.line || item.line, availableMinutes: Number(existing.availableMinutes || item.availableMinutes), efficiency: Number(existing.efficiency || item.efficiency) };
+      Object.assign(existing, item, preserved);
+      resourceIds.set(item.id, existing.id); counts.resourcesUpdated += 1;
+    } else {
+      state.resources.push({ ...item }); resourceIds.set(item.id, item.id); counts.resourcesCreated += 1;
+    }
+  }
+
+  for (const item of incoming.operators || []) {
+    let existing = state.operators.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
+    existing ||= state.operators.find(row => normalizedKey(row.code) === normalizedKey(item.code) || normalizedKey(row.name) === normalizedKey(item.name));
+    if (existing) {
+      const preserved = { id: existing.id, role: existing.role || item.role, shift: existing.shift || item.shift, entryDate: existing.entryDate || item.entryDate, links: Array.isArray(existing.links) && existing.links.length ? existing.links : item.links };
+      Object.assign(existing, item, preserved);
+      operatorIds.set(item.id, existing.id); counts.operatorsUpdated += 1;
+    } else {
+      state.operators.push({ ...item }); operatorIds.set(item.id, item.id); counts.operatorsCreated += 1;
+    }
+  }
+
+  for (const original of incoming.operations || []) {
+    const item = { ...original, productId: productIds.get(original.productId) || original.productId, resourceId: resourceIds.get(original.resourceId) || original.resourceId };
+    let existing = state.operations.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
+    existing ||= state.operations.find(row => row.productId === item.productId && Number(row.sequence) === Number(item.sequence) && normalizedKey(row.name) === normalizedKey(item.name));
+    if (existing) {
+      const preserved = { id: existing.id, enabledOperatorIds: existing.enabledOperatorIds || [], allocatedOperatorId: existing.allocatedOperatorId || null };
+      Object.assign(existing, item, preserved); counts.operationsUpdated += 1;
+    } else {
+      state.operations.push({ ...item }); counts.operationsCreated += 1;
+    }
+  }
+
+  for (const company of state.companies || []) {
+    const sectors = new Set(Array.isArray(company.sectors) ? company.sectors : []);
+    for (const resource of state.resources) if (resource.companyId === company.id && resource.source === "Nomus" && resource.sector && resource.sector !== "Não definido") sectors.add(resource.sector);
+    for (const operator of state.operators) for (const link of operator.links || []) if (link.companyId === company.id && link.sector && link.sector !== "Não definido") sectors.add(link.sector);
+    company.sectors = [...sectors].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }
+
+  state.integrations.nomus = {
+    importId: NOMUS_IMPORT.importId,
+    source: NOMUS_IMPORT.source,
+    generatedAt: NOMUS_IMPORT.generatedAt,
+    importedAt: new Date().toISOString(),
+    policy: NOMUS_IMPORT.policy,
+    freshness: NOMUS_IMPORT.freshness,
+    sourceStats: NOMUS_IMPORT.stats,
+    appliedStats: counts,
+  };
+  return { changed: true, counts };
+}
+
 async function loadState(env) {
   if (!env.DB) throw new Error("Banco D1 indisponível");
   const row = await env.DB.prepare("SELECT data, version, updated_at, updated_by FROM app_state WHERE id = ?").bind("main").first();
   if (row) {
     const state = JSON.parse(row.data), users = Array.isArray(state.users) ? state.users : (state.users = []);
-    let changed = false;
+    let changed = false, profilesChanged = false;
     for (const managed of MANAGED_PROFILES) {
       const existing = users.find(user => String(user.email || "").toLowerCase() === managed.email);
-      if (!existing) { users.push({ ...managed }); changed = true; continue; }
+      if (!existing) { users.push({ ...managed }); changed = true; profilesChanged = true; continue; }
       const next = { ...managed, id: existing.id || managed.id };
-      for (const key of ["name", "role", "status"]) if (existing[key] !== next[key]) { existing[key] = next[key]; changed = true; }
-      if (JSON.stringify(existing.companyIds || []) !== JSON.stringify(next.companyIds)) { existing.companyIds = [...next.companyIds]; changed = true; }
+      for (const key of ["name", "role", "status"]) if (existing[key] !== next[key]) { existing[key] = next[key]; changed = true; profilesChanged = true; }
+      if (JSON.stringify(existing.companyIds || []) !== JSON.stringify(next.companyIds)) { existing.companyIds = [...next.companyIds]; changed = true; profilesChanged = true; }
     }
+    const importResult = mergeNomusImport(state);
+    if (importResult.changed) changed = true;
     if (changed) {
       const nextVersion = Number(row.version) + 1, now = new Date().toISOString();
       const updated = await env.DB.prepare("UPDATE app_state SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?")
         .bind(nextVersion, JSON.stringify(state), now, "system-access", "main", row.version).run();
       if (updated.meta?.changes) {
-        await env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-          .bind("system", "system@eap", "access_profile", "user", "managed-profiles", "Perfis de acesso gerenciados sincronizados para VRA, FAM e ES.", now).run();
-        return { state, version: nextVersion, updatedAt: now, updatedBy: "system-access" };
+        const audits = [];
+        if (profilesChanged) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "system@eap", "access_profile", "user", "managed-profiles", "Perfis de acesso gerenciados sincronizados para VRA, FAM e ES.", now));
+        if (importResult.changed) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Carga Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.operatorsSelected} operadores.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
+        if (audits.length) await env.DB.batch(audits);
+        return { state, version: nextVersion, updatedAt: now, updatedBy: importResult.changed ? "datahub@eap" : "system-access" };
       }
       return loadState(env);
     }
@@ -179,6 +268,7 @@ function validPassword(password) {
 
 async function handleAuth(request, env, pathname) {
   if (pathname === "/api/auth/status" && request.method === "GET") {
+    await loadState(env);
     const session = await currentSession(request, env);
     return json({ authenticated: Boolean(session), needsSetup: false, sessionExpiresAt: session?.expires_at || null, user: session ? { id: session.profile.id, email: session.profile.email, name: session.profile.name, role: session.profile.role } : null });
   }
