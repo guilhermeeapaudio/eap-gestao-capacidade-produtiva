@@ -53,18 +53,18 @@
       <strong id="welcome-name"></strong>
       <div class="entry-welcome-line"><i></i></div>
     </div>
-    <footer class="entry-footer"><span>EAP CAPACITY OS</span><span>AMBIENTE PRIVADO · D1 SINCRONIZADO</span></footer>
+    <footer class="entry-footer"><span>EAP · SISTEMA DE CAPACIDADE</span><span>AMBIENTE PRIVADO · D1 SINCRONIZADO</span></footer>
   </section>
   <div id="app" class="app" hidden>
     <aside class="sidebar" id="sidebar">
       <div class="brand"><div class="brand-symbol">EAP</div><div class="brand-copy"><strong>ESTRANHO</strong><span>AUDIO PARTS</span></div><button class="collapse" id="collapse-sidebar" aria-label="Recolher menu">‹</button></div>
       <div class="group-label">GRUPO EMPRESARIAL</div>
       <nav id="nav" aria-label="Navegação principal"></nav>
-      <div class="side-footer"><div class="system-health"><span></span><div><strong>Plataforma operacional</strong><small>Dados centralizados no D1</small></div></div><div class="version">EAP Capacity OS · v2.0</div></div>
+      <div class="side-footer"><div class="system-health"><span></span><div><strong>Plataforma operacional</strong><small>Dados centralizados no D1</small></div></div><div class="version">EAP · Capacidade Produtiva · v3.0</div></div>
     </aside>
     <main class="main">
       <header class="topbar">
-        <div class="top-left"><button class="mobile-menu" id="mobile-menu">☰</button><div><p class="breadcrumb" id="breadcrumb">GRUPO EAP / VISÃO EXECUTIVA</p><h1 id="page-title">Dashboard executivo</h1></div></div>
+        <div class="top-left"><button class="mobile-menu" id="mobile-menu">☰</button><div><p class="breadcrumb" id="breadcrumb">GRUPO EAP / VISÃO EXECUTIVA</p><h1 id="page-title">Painel executivo</h1></div></div>
         <div class="top-actions">
           <label class="search"><span>⌕</span><input id="global-search" placeholder="Pesquisar em toda a plataforma" autocomplete="off"><kbd>⌘ K</kbd></label>
           <label class="company-select"><span>Empresa</span><select id="company-filter"><option value="all">Visão geral do Grupo EAP</option></select></label>
@@ -80,6 +80,14 @@
   <aside id="drawer" class="drawer" hidden><button class="drawer-close" data-close-drawer>×</button><div id="drawer-content"></div></aside>
   <div id="modal" class="modal-backdrop" hidden><div class="modal" role="dialog" aria-modal="true"><button class="modal-close" data-close-modal>×</button><div id="modal-content"></div></div></div>
   <div id="toast-stack" class="toast-stack"></div>
+  <button id="ai-assistant-button" class="ai-assistant-button" type="button" aria-label="Abrir Assistente Analítica EAP"><span>✦</span><strong>Assistente EAP</strong></button>
+  <aside id="ai-assistant" class="ai-assistant" aria-label="Assistente Analítica EAP">
+    <header><div><span>✦</span><div><strong>Assistente Analítica EAP</strong><small>Dados produtivos oficiais</small></div></div><button id="ai-assistant-close" type="button" aria-label="Fechar assistente">×</button></header>
+    <div class="ai-assistant-status"><i></i> Consulta segura · somente leitura</div>
+    <div class="ai-assistant-suggestions"><button data-assistant-suggestion="Faça um resumo executivo">Resumo executivo</button><button data-assistant-suggestion="Quais produtos têm gargalo?">Gargalos</button><button data-assistant-suggestion="Quais operações precisam de atenção?">Pendências</button></div>
+    <div id="ai-assistant-messages" class="ai-assistant-messages" aria-live="polite"></div>
+    <form id="ai-assistant-form" class="ai-assistant-form"><label for="ai-assistant-input">Pergunte sobre produtos, roteiros e capacidade</label><div><input id="ai-assistant-input" autocomplete="off" placeholder="Ex.: capacidade do produto P400"><button type="submit" aria-label="Enviar pergunta">↑</button></div></form>
+  </aside>
   <input type="file" id="backup-file" accept="application/json" hidden>
   <script src="/app.js?v=11-0"></script>
 </body>

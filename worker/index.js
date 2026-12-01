@@ -109,10 +109,10 @@ function mergeNomusImport(state) {
   state.integrations ||= {};
   if (state.integrations.nomus?.importId === NOMUS_IMPORT.importId) return { changed: false };
 
-  for (const key of ["products", "resources", "operators", "operations"]) if (!Array.isArray(state[key])) state[key] = [];
+  for (const key of ["products", "routes", "resources", "workCenters", "activities", "operators", "operations"]) if (!Array.isArray(state[key])) state[key] = [];
   const incoming = NOMUS_IMPORT.data || {};
-  const productIds = new Map(), resourceIds = new Map(), operatorIds = new Map();
-  const counts = { productsCreated: 0, productsUpdated: 0, resourcesCreated: 0, resourcesUpdated: 0, operatorsCreated: 0, operatorsUpdated: 0, operationsCreated: 0, operationsUpdated: 0 };
+  const productIds = new Map(), routeIds = new Map(), resourceIds = new Map(), workCenterIds = new Map(), operatorIds = new Map();
+  const counts = { productsCreated: 0, productsUpdated: 0, routesCreated: 0, routesUpdated: 0, resourcesCreated: 0, resourcesUpdated: 0, workCentersCreated: 0, workCentersUpdated: 0, activitiesCreated: 0, activitiesUpdated: 0, operatorsCreated: 0, operatorsUpdated: 0, operationsCreated: 0, operationsUpdated: 0 };
 
   for (const item of incoming.products || []) {
     let existing = state.products.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
@@ -126,16 +126,46 @@ function mergeNomusImport(state) {
     }
   }
 
+  for (const item of incoming.workCenters || []) {
+    let existing = state.workCenters.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
+    existing ||= state.workCenters.find(row => normalizedKey(row.name) === normalizedKey(item.name));
+    if (existing) {
+      const preserved = { id: existing.id };
+      Object.assign(existing, item, preserved);
+      workCenterIds.set(item.id, existing.id); counts.workCentersUpdated += 1;
+    } else {
+      state.workCenters.push({ ...item }); workCenterIds.set(item.id, item.id); counts.workCentersCreated += 1;
+    }
+  }
+
   for (const item of incoming.resources || []) {
     let existing = state.resources.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
     existing ||= state.resources.find(row => normalizedKey(row.name) === normalizedKey(item.name) && normalizedKey(row.sector) === normalizedKey(item.sector));
     if (existing) {
       const preserved = { id: existing.id, companyId: existing.companyId || item.companyId, sector: existing.sector || item.sector, line: existing.line || item.line, availableMinutes: Number(existing.availableMinutes || item.availableMinutes), efficiency: Number(existing.efficiency || item.efficiency) };
-      Object.assign(existing, item, preserved);
+      Object.assign(existing, { ...item, workCenterId: workCenterIds.get(item.workCenterId) || item.workCenterId }, preserved);
       resourceIds.set(item.id, existing.id); counts.resourcesUpdated += 1;
     } else {
-      state.resources.push({ ...item }); resourceIds.set(item.id, item.id); counts.resourcesCreated += 1;
+      state.resources.push({ ...item, workCenterId: workCenterIds.get(item.workCenterId) || item.workCenterId }); resourceIds.set(item.id, item.id); counts.resourcesCreated += 1;
     }
+  }
+
+  for (const item of incoming.routes || []) {
+    const mapped = { ...item, productId: productIds.get(item.productId) || item.productId };
+    let existing = state.routes.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
+    if (existing) {
+      const preserved = { id: existing.id };
+      Object.assign(existing, mapped, preserved);
+      routeIds.set(item.id, existing.id); counts.routesUpdated += 1;
+    } else {
+      state.routes.push(mapped); routeIds.set(item.id, item.id); counts.routesCreated += 1;
+    }
+  }
+
+  for (const item of incoming.activities || []) {
+    let existing = state.activities.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
+    if (existing) { Object.assign(existing, item, { id: existing.id }); counts.activitiesUpdated += 1; }
+    else { state.activities.push({ ...item }); counts.activitiesCreated += 1; }
   }
 
   for (const item of incoming.operators || []) {
@@ -151,7 +181,7 @@ function mergeNomusImport(state) {
   }
 
   for (const original of incoming.operations || []) {
-    const item = { ...original, productId: productIds.get(original.productId) || original.productId, resourceId: resourceIds.get(original.resourceId) || original.resourceId };
+    const item = { ...original, productId: productIds.get(original.productId) || original.productId, routeId: routeIds.get(original.routeId) || original.routeId, resourceId: resourceIds.get(original.resourceId) || original.resourceId, workCenterId: workCenterIds.get(original.workCenterId) || original.workCenterId };
     let existing = state.operations.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
     existing ||= state.operations.find(row => row.productId === item.productId && Number(row.sequence) === Number(item.sequence) && normalizedKey(row.name) === normalizedKey(item.name));
     if (existing) {
@@ -161,6 +191,13 @@ function mergeNomusImport(state) {
       state.operations.push({ ...item }); counts.operationsCreated += 1;
     }
   }
+
+  for (const product of state.products) {
+    if (product.source !== "Nomus") continue;
+    product.routeIds = (product.routeIds || []).map(id => routeIds.get(id) || id);
+    if (product.standardRouteId) product.standardRouteId = routeIds.get(product.standardRouteId) || product.standardRouteId;
+  }
+  for (const route of state.routes) if (route.source === "Nomus") route.operationIds = (route.operationIds || []).map(id => state.operations.find(op => op.source === "Nomus" && op.id === id)?.id || id);
 
   for (const company of state.companies || []) {
     const sectors = new Set(Array.isArray(company.sectors) ? company.sectors : []);
@@ -206,7 +243,7 @@ async function loadState(env) {
         if (profilesChanged) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "access_profile", "user", "managed-profiles", "Perfis de acesso gerenciados sincronizados para VRA, FAM e ES.", now));
         if (importResult.changed) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Carga Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.operatorsSelected} operadores.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
+          .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Estrutura ativa do Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.routesSelected} roteiros, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.workCentersSelected} centros de trabalho.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
         if (audits.length) await env.DB.batch(audits);
         return { state, version: nextVersion, updatedAt: now, updatedBy: importResult.changed ? "datahub@eap" : "system-access" };
       }
