@@ -12,10 +12,12 @@ const PASSWORD_ITERATIONS = 100000;
 const MANAGED_PROFILES = [
   { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Administrador do grupo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
   { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
+  { id: "user-carla", email: "carla@estranhoaudioparts.com.br", name: "Carla Santana", role: "Gerente Geral", companyIds: ["vra", "fam", "es"], status: "Ativo" },
 ];
 const INVITE_HASHES = {
   "jessica@estranhoaudioparts.com.br": "087ce9f907d3842ee6e35a301af206e539e5c2136d30fdadc967a475614d3821",
   "guilhermeeap.audio@gmail.com": "4b8095443ec3a2cdf0859bed6e33373a5923b0ab9c18e08b42bfac66cad705cf",
+  "carla@estranhoaudioparts.com.br": "b7dbbaf541e026695498cc4d651cef63eccf132b32f1b2c5dec03aa337f63c31",
 };
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
@@ -112,7 +114,7 @@ async function loadState(env) {
         .bind(nextVersion, JSON.stringify(state), now, "system-access", "main", row.version).run();
       if (updated.meta?.changes) {
         await env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-          .bind("system", "system@eap", "access_profile", "user", "user-guilherme", "Perfil geral de Guilherme configurado para VRA, FAM e ES.", now).run();
+          .bind("system", "system@eap", "access_profile", "user", "managed-profiles", "Perfis de acesso gerenciados sincronizados para VRA, FAM e ES.", now).run();
         return { state, version: nextVersion, updatedAt: now, updatedBy: "system-access" };
       }
       return loadState(env);
