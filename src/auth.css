@@ -5,3 +5,8 @@
 @media(max-width:900px){.entry-layout{width:min(680px,calc(100% - 44px));grid-template-columns:1fr;gap:34px;align-content:center;padding:66px 0 90px}.entry-identity{text-align:center}.entry-mark{margin:0 auto 22px}.entry-rule{margin:22px auto 17px}.entry-statement{display:none}.entry-identity h1{font-size:clamp(2.35rem,8vw,4.2rem)}.entry-auth{padding:28px}.entry-footer{left:24px;right:24px}.entry-frame{inset:15px}}
 @media(max-width:560px){.entry{overflow:auto}.entry-layout{width:calc(100% - 28px);min-height:auto;padding:50px 0 26px;gap:26px}.entry-identity h1{font-size:2.25rem}.entry-mark{width:58px;height:58px;border-radius:17px;margin-bottom:18px}.entry-kicker{font-size:.6rem}.entry-company{font-size:.75rem}.entry-auth{padding:23px 19px;border-radius:18px}.entry-auth h2{font-size:1.55rem}.entry-footer{position:relative;left:auto;right:auto;bottom:auto;margin:0 20px 22px;font-size:.52rem}.entry-footer span:last-child{display:none}.entry-frame{display:none}}
 @media(prefers-reduced-motion:reduce){.entry-identity,.entry-auth-wrap{opacity:1;transform:none;animation:none}.entry-rule span,.entry-submit.is-loading i,.entry-welcome-line i{animation:none}.entry-particles{display:none}}
+
+/* Poeira cinematográfica: baixa luminosidade, profundidade e grão natural */
+html:has(.entry:not([hidden])),body:has(.entry:not([hidden])){overflow:hidden}
+.entry-particles{opacity:.78}.entry-noise{opacity:.065}.entry:before{opacity:.24}.entry-auth{background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.027))}
+@media(max-width:560px){.entry{overflow-x:hidden}}

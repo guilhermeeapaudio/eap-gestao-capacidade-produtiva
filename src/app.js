@@ -116,33 +116,72 @@
   function startEntryParticles() {
     const canvas = $("#entry-particles");
     if (!canvas || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
-    const context = canvas.getContext("2d"), particles = [];
-    let frame, start = performance.now(), width = 0, height = 0;
+    const context = canvas.getContext("2d", {alpha:true}), particles = [], ambient = [];
+    let frame, start = performance.now(), width = 0, height = 0, ratio = 1;
+    const randomNormal = () => {
+      let first = 0, second = 0;
+      while (!first) first = Math.random();
+      while (!second) second = Math.random();
+      return Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * second);
+    };
+    const clamp = value => Math.max(0, Math.min(1, value));
+    const smooth = value => { const progress=clamp(value); return progress*progress*(3-2*progress); };
     function resize() {
-      const ratio = Math.min(devicePixelRatio || 1, 2); width = innerWidth; height = innerHeight;
+      ratio = Math.min(devicePixelRatio || 1, 1.7); width = innerWidth; height = innerHeight;
       canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); canvas.style.width = width + "px"; canvas.style.height = height + "px"; context.setTransform(ratio,0,0,ratio,0,0);
       createParticles();
     }
     function createParticles() {
-      particles.length = 0;
-      const sample = document.createElement("canvas"), sampleContext = sample.getContext("2d"), sw = Math.min(width * .52, 640), sh = 190;
-      sample.width = Math.max(300, Math.round(sw)); sample.height = sh; sampleContext.fillStyle = "#fff"; sampleContext.textAlign = "center"; sampleContext.textBaseline = "middle"; sampleContext.font = "800 " + Math.max(58, Math.min(112, sw / 5)) + "px Inter, Arial"; sampleContext.fillText("EAP", sample.width / 2, 78); sampleContext.font = "700 16px Inter, Arial"; sampleContext.letterSpacing = "5px"; sampleContext.fillText("CAPACIDADE PRODUTIVA", sample.width / 2, 145);
-      const pixels = sampleContext.getImageData(0,0,sample.width,sample.height).data, step = width < 640 ? 7 : 5, targets = [];
-      const targetCenter = width < 900 ? .5 : .27;
-      for (let y=0;y<sample.height;y+=step) for (let x=0;x<sample.width;x+=step) if (pixels[(y*sample.width+x)*4+3] > 90) targets.push({x:width*targetCenter-sample.width/2+x,y:height*.45-sample.height/2+y});
-      const maximum = width < 640 ? 420 : 920, selected = targets.sort(() => Math.random()-.5).slice(0,maximum);
-      selected.forEach((target,index) => particles.push({x:Math.random()*width,y:Math.random()*height,tx:target.x,ty:target.y,size:Math.random()*1.45+.35,alpha:Math.random()*.6+.22,phase:Math.random()*Math.PI*2,delay:(index%50)*4}));
-      for (let index=0;index<Math.min(110,Math.round(width/9));index++) particles.push({x:Math.random()*width,y:Math.random()*height,tx:null,ty:null,size:Math.random()*1.25+.25,alpha:Math.random()*.35+.1,phase:Math.random()*Math.PI*2,speed:Math.random()*.18+.04});
+      particles.length = 0; ambient.length = 0; start = performance.now();
+      const mobile = width < 900, centerX = width * (mobile ? .5 : .285), centerY = height * (mobile ? .225 : .29);
+      const sample = document.createElement("canvas"), sampleContext = sample.getContext("2d"), sampleWidth = mobile ? 300 : 470, sampleHeight = 165;
+      sample.width = sampleWidth; sample.height = sampleHeight;
+      sampleContext.clearRect(0,0,sampleWidth,sampleHeight); sampleContext.fillStyle = "#fff"; sampleContext.textAlign = "center"; sampleContext.textBaseline = "middle";
+      sampleContext.font = "900 " + (mobile ? 78 : 128) + "px Inter, Arial"; sampleContext.fillText("EAP",sampleWidth/2,sampleHeight/2);
+      const image = sampleContext.getImageData(0,0,sampleWidth,sampleHeight).data, step = mobile ? 5 : 4, targets = [];
+      for (let y=0;y<sampleHeight;y+=step) for (let x=0;x<sampleWidth;x+=step) {
+        const opacity=image[(y*sampleWidth+x)*4+3];
+        if(opacity>90 && Math.random()>.17) targets.push({x:centerX-sampleWidth/2+x+(Math.random()-.5)*2.4,y:centerY-sampleHeight/2+y+(Math.random()-.5)*2.4});
+      }
+      const maximum = mobile ? 330 : 640;
+      targets.sort(() => Math.random()-.5).slice(0,maximum).forEach((target,index) => {
+        const depth=Math.pow(Math.random(),.78), angle=Math.random()*Math.PI*2, distance=(mobile?90:190)+(1-depth)*(mobile?150:390);
+        const originX=centerX+Math.cos(angle)*distance+randomNormal()*(mobile?38:95);
+        const originY=centerY+Math.sin(angle)*distance*.58+randomNormal()*(mobile?34:78);
+        particles.push({originX,originY,tx:target.x,ty:target.y,depth,phase:Math.random()*Math.PI*2,delay:Math.random()*760,index,size:.28+depth*1.25,alpha:.08+depth*.36,kind:index%17===0?"flake":"grain"});
+      });
+      const ambientCount = mobile ? 82 : 155;
+      for(let index=0;index<ambientCount;index++){
+        const depth=Math.random(), band=Math.random(), fromLeft=Math.random()>.28;
+        ambient.push({x:fromLeft?Math.random()*width*.62:Math.random()*width,y:centerY+randomNormal()*height*.24+(band-.5)*height*.08,depth,phase:Math.random()*Math.PI*2,speed:.035+depth*.11,size:.22+depth*1.55,alpha:.035+depth*.2,kind:index%13===0?"flake":"grain"});
+      }
+    }
+    function drawParticle(particle,x,y,alpha,rotation=0){
+      const shade=Math.round(112+particle.depth*104), finalAlpha=Math.max(0,alpha);
+      context.fillStyle="rgba("+shade+","+shade+","+(shade+Math.round(particle.depth*5))+","+finalAlpha+")";
+      if(particle.kind==="flake"){
+        context.save(); context.translate(x,y); context.rotate(rotation); context.beginPath();
+        const radius=particle.size*1.85; context.moveTo(-radius*.85,-radius*.25); context.lineTo(radius*.7,-radius*.55); context.lineTo(radius*.42,radius*.68); context.lineTo(-radius*.55,radius*.38); context.closePath(); context.fill(); context.restore();
+      }else{context.beginPath();context.arc(x,y,particle.size,0,Math.PI*2);context.fill();}
     }
     function draw(now) {
-      const elapsed = now-start; context.clearRect(0,0,width,height);
-      particles.forEach((particle,index) => {
-        if (particle.tx != null) {
-          const progress = Math.max(0,Math.min(1,(elapsed-180-particle.delay)/1900)), ease = 1-Math.pow(1-progress,3);
-          particle.x += (particle.tx-particle.x)*(.018+ease*.075); particle.y += (particle.ty-particle.y)*(.018+ease*.075);
-          if (elapsed>3300) { particle.x += Math.sin(now*.00035+particle.phase)*.08; particle.y += Math.cos(now*.0003+particle.phase)*.055; }
-        } else { particle.y -= particle.speed; particle.x += Math.sin(now*.00025+particle.phase)*.16; if(particle.y<-4){particle.y=height+4;particle.x=Math.random()*width;} }
-        context.beginPath(); context.fillStyle = `rgba(${index%9===0?244:161},${index%9===0?244:161},${index%9===0?245:170},${particle.alpha*(.72+.28*Math.sin(now*.0015+particle.phase))})`; context.arc(particle.x,particle.y,particle.size,0,Math.PI*2); context.fill();
+      const elapsed=now-start, time=now*.001; context.clearRect(0,0,width,height);
+      ambient.forEach(particle=>{
+        const field=Math.sin(particle.y*.006+time*.18+particle.phase)+Math.cos(particle.x*.004-time*.13);
+        particle.x+=(particle.speed*(.7+particle.depth))+Math.cos(field)*.06; particle.y+=Math.sin(field)*.075-Math.cos(time*.15+particle.phase)*.015;
+        if(particle.x>width+18){particle.x=-18;particle.y=Math.random()*height;}
+        if(particle.y<-18)particle.y=height+18;if(particle.y>height+18)particle.y=-18;
+        const veil=.58+.28*Math.sin(time*.34+particle.phase); drawParticle(particle,particle.x,particle.y,particle.alpha*veil,time*.08+particle.phase);
+      });
+      particles.forEach(particle=>{
+        const progress=smooth((elapsed-230-particle.delay)/2450), remaining=1-progress;
+        const curlX=Math.sin(time*.34+particle.phase+particle.originY*.006)*remaining*(18+particle.depth*34);
+        const curlY=Math.cos(time*.27+particle.phase+particle.originX*.004)*remaining*(10+particle.depth*23);
+        const microX=Math.sin(time*.45+particle.phase)*(.3+particle.depth*.8), microY=Math.cos(time*.38+particle.phase)*(.25+particle.depth*.65);
+        const x=particle.originX+(particle.tx-particle.originX)*progress+curlX+microX;
+        const y=particle.originY+(particle.ty-particle.originY)*progress+curlY+microY;
+        const arrival=.22+.78*smooth((elapsed-particle.delay)/1250), breathe=.82+.18*Math.sin(time*.55+particle.phase);
+        drawParticle(particle,x,y,particle.alpha*arrival*breathe,time*.12+particle.phase);
       });
       frame=requestAnimationFrame(draw);
     }
@@ -276,7 +315,7 @@
   function renderDashboard() {
     const d=dashboardData(),alerts=allAlerts(),scope=companyOf(ui.company)?.code||"Grupo EAP",loads=state.companies.filter(c=>ui.company==="all"||c.id===ui.company).map(c=>({c,mins:state.operators.reduce((sum,o)=>sum+(o.links||[]).filter(l=>l.companyId===c.id).reduce((a,l)=>a+Number(l.minutes||0),0),0)})),totalMins=loads.reduce((s,x)=>s+x.mins,0)||1;
     const views=[["command","▦","Centro de comando"],["trends","⌁","Tendências"],["metrics","▥","Indicadores"],["operations","↬","Operações premium"]],current=views.find(v=>v[0]===ui.dashboardTab)||views[0];
-    return '<div class="gd-app-eap" data-theme="'+ui.glassTheme+'"><img class="gd-background-eap" src="https://cdn.21st.dev/assets/mirror/ea/ea9270b3b7246283219ac52fa77a1213e9d1efb285d76348d3620609ba6cefa7.jpg" alt="" aria-hidden="true"><div class="gd-surround-eap">'+
+    return '<div class="gd-app-eap" data-theme="'+ui.glassTheme+'"><div class="gd-surround-eap">'+
       '<header class="gd-top-eap"><div class="gd-brand-eap"><span class="gd-logo-eap">EAP</span><div><strong>EAP CAPACITY</strong><small>Workspace industrial</small></div></div><button class="gd-ask-eap" data-action="dashboard-search"><span class="gd-orb-eap"></span><span>Mostre o que precisa de atenção na produção.</span><b>⌕</b></button><div class="gd-top-actions-eap"><button class="gd-icon-eap" data-action="toggle-glass-theme" title="Alternar tema">'+(ui.glassTheme==="light"?"◐":"☀")+'</button><button class="gd-icon-eap" data-view="bottlenecks" title="Alertas">◌<i>'+alerts.filter(a=>a.level==="Crítico").length+'</i></button></div></header>'+
       '<div class="gd-stage-wrap-eap"><nav class="gd-dock-eap gd-dock-side-eap">'+views.map(v=>'<button class="'+(v[0]===ui.dashboardTab?'active':'')+'" data-dashboard-tab="'+v[0]+'" title="'+v[2]+'"><span>'+v[1]+'</span><em>'+v[2]+'</em></button>').join("")+'</nav><main class="gd-stage-eap"><div class="gd-stage-scroll-eap"><header class="gd-view-head-eap"><div><h2>'+current[2]+'</h2><p>'+glassViewDescription(ui.dashboardTab,scope)+'</p></div><div class="gd-period-eap">'+[["daily","Hoje"],["weekly","Semana"],["monthly","Mês"]].map(p=>'<button class="'+(p[0]===ui.dashboardPeriod?'active':'')+'" data-dashboard-period="'+p[0]+'">'+p[1]+'</button>').join("")+'</div></header><div class="gd-content-eap">'+renderGlassTab(d,alerts,loads,totalMins)+'</div></div></main><nav class="gd-dock-eap gd-dock-bottom-eap">'+views.map(v=>'<button class="'+(v[0]===ui.dashboardTab?'active':'')+'" data-dashboard-tab="'+v[0]+'"><span>'+v[1]+'</span><em>'+v[2]+'</em></button>').join("")+'</nav></div><footer class="gd-footer-eap"><span>Dados oficiais · D1 sincronizado</span><span>'+esc(scope)+' · '+d.period.label+'</span></footer></div></div>';
   }

@@ -57,3 +57,6 @@ html{background:#111214}body{background:#111214;color:#f4f4f5}.app{background:ra
 
 /* Semântica cromática oficial, sem herança de tons saturados */
 .heat-cell.good{color:#86a995}.heat-cell.warn{color:#d6a65d}.heat-cell.bad{color:#c97878}.gd-capacity-track-eap span{background:linear-gradient(90deg,#86a995,#a1a1aa)}.gd-lanes-eap section:nth-child(2)>header i{background:#d6a65d}
+
+/* Dashboard sem fotografia: fundo integrado e totalmente neutro */
+.gd-app-eap,.gd-app-eap[data-theme="dark"],.gd-app-eap[data-theme="light"]{background:transparent;box-shadow:none}.gd-background-eap{display:none!important}.gd-app-eap:before{background:radial-gradient(circle at 18% 12%,rgba(255,255,255,.035),transparent 28%),linear-gradient(180deg,rgba(255,255,255,.018),transparent 24%)}
