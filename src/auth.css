@@ -10,3 +10,8 @@
 html:has(.entry:not([hidden])),body:has(.entry:not([hidden])){overflow:hidden}
 .entry-particles{opacity:.78}.entry-noise{opacity:.065}.entry:before{opacity:.24}.entry-auth{background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.027))}
 @media(max-width:560px){.entry{overflow-x:hidden}}
+
+/* Feixes Graphite Glass: luz neutra em profundidade, atrás da poeira e do login */
+.entry-beams{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.8}
+.entry-particles{z-index:1}.entry-noise,.entry-frame{z-index:1}.entry-layout,.entry-footer{z-index:2}
+@media(prefers-reduced-motion:reduce){.entry-beams{opacity:.42}}

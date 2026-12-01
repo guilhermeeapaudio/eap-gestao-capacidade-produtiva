@@ -34,7 +34,7 @@
     return String(h).padStart(2,"0") + ":" + String(m).padStart(2,"0") + ":" + String(s % 60).padStart(2,"0");
   };
 
-  let state, version = 0, audit = [], currentUser = {}, saveTimer, particleStop;
+  let state, version = 0, audit = [], currentUser = {}, saveTimer, particleStop, entryBeamStop, dashboardVisualStop;
   const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light" };
 
   async function startEntry() {
@@ -63,6 +63,8 @@
     $("#login-password").autocomplete = auth.needsSetup ? "new-password" : "current-password";
     bindEntry(auth);
     particleStop?.();
+    entryBeamStop?.();
+    entryBeamStop = startBeams($("#entry-beams"), {count:14,intensity:.85});
     particleStop = startEntryParticles();
     setTimeout(() => $("#login-password")?.focus(), 1100);
   }
@@ -106,11 +108,51 @@
       if (!response.ok) throw new Error("A base corporativa não pôde ser carregada.");
       const data = await response.json();
       state = data.state; version = data.version; audit = data.audit || []; currentUser = data.user || {};
-      particleStop?.(); $("#entry").hidden = true; $("#app").hidden = false;
+      particleStop?.(); entryBeamStop?.(); $("#entry").hidden = true; $("#app").hidden = false;
       setupShell(); render();
     } catch (error) {
       $("#entry-welcome").hidden = true; $("#login-error").textContent = error.message; $("#login-error").hidden = false;
     }
+  }
+
+  function startBeams(canvas, options={}) {
+    if (!canvas) return () => {};
+    const context=canvas.getContext("2d",{alpha:true}), beams=[];
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const count=options.count||10, intensity=options.intensity||.5;
+    let frame,width=0,height=0,ratio=1;
+    function createBeam(){return {x:Math.random()*width*1.4-width*.2,y:Math.random()*(height*2.3)-height*1.3,width:34+Math.random()*74,length:height*(1.25+Math.random()*.85),angle:(-42+Math.random()*15)*Math.PI/180,speed:.15+Math.random()*.34,opacity:(.018+Math.random()*.038)*intensity,pulse:Math.random()*Math.PI*2,pulseSpeed:.006+Math.random()*.012,drift:(Math.random()-.5)*.025};}
+    function resize(){
+      const parent=canvas.parentElement,rect=parent?.getBoundingClientRect(); width=Math.max(1,rect?.width||innerWidth); height=Math.max(1,rect?.height||innerHeight); ratio=Math.min(devicePixelRatio||1,1.5);
+      canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio); canvas.style.width=width+"px"; canvas.style.height=height+"px"; context.setTransform(ratio,0,0,ratio,0,0);
+      beams.length=0; for(let index=0;index<count;index++) beams.push(createBeam());
+      if(reduced) draw(performance.now(),false);
+    }
+    function reset(beam){Object.assign(beam,createBeam(),{y:height+Math.random()*height*.45});}
+    function drawBeam(beam,time){
+      const alpha=beam.opacity*(.82+Math.sin(time*beam.pulseSpeed+beam.pulse)*.18),gradient=context.createLinearGradient(0,0,0,beam.length);
+      gradient.addColorStop(0,"rgba(212,212,216,0)"); gradient.addColorStop(.16,"rgba(212,212,216,"+(alpha*.42)+")"); gradient.addColorStop(.48,"rgba(161,161,170,"+alpha+")"); gradient.addColorStop(.78,"rgba(113,113,122,"+(alpha*.45)+")"); gradient.addColorStop(1,"rgba(113,113,122,0)");
+      context.save(); context.translate(beam.x,beam.y); context.rotate(beam.angle); context.fillStyle=gradient; context.fillRect(-beam.width/2,0,beam.width,beam.length); context.restore();
+    }
+    function draw(time,move=true){
+      context.clearRect(0,0,width,height); context.save(); context.globalCompositeOperation="screen"; context.filter="blur(28px)";
+      beams.forEach(beam=>{if(move){beam.y-=beam.speed;beam.x+=beam.drift;if(beam.y+beam.length<-90)reset(beam);}drawBeam(beam,time);}); context.restore();
+      if(move)frame=requestAnimationFrame(draw);
+    }
+    addEventListener("resize",resize,{passive:true}); resize(); if(!reduced)frame=requestAnimationFrame(draw);
+    return ()=>{cancelAnimationFrame(frame);removeEventListener("resize",resize);context.clearRect(0,0,width,height);};
+  }
+
+  function startDashboardVisuals(){
+    const cleanupBeams=startBeams($("#gd-beams-eap"),{count:11,intensity:.62}),frames=new Set(),reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(!reduced) $$('[data-count]',$('#workspace')).forEach((element,index)=>{
+      const final=element.dataset.count||element.textContent,match=final.match(/\d[\d.]*(?:,\d+)?/); if(!match)return;
+      const decimals=(match[0].split(",")[1]||"").length,target=Number(match[0].replace(/\./g,"").replace(",",".")); if(!Number.isFinite(target))return;
+      const start=performance.now()+index*42,duration=720+Math.min(index,5)*55; element.textContent=final.replace(match[0],"0");
+      const tick=now=>{const progress=Math.max(0,Math.min(1,(now-start)/duration)),eased=1-Math.pow(1-progress,3),value=target*eased,formatted=value.toLocaleString("pt-BR",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});element.textContent=final.replace(match[0],formatted);if(progress<1){const id=requestAnimationFrame(tick);frames.add(id);}else element.textContent=final;};
+      const id=requestAnimationFrame(tick);frames.add(id);
+    });
+    return ()=>{cleanupBeams();frames.forEach(cancelAnimationFrame);};
   }
 
   function startEntryParticles() {
@@ -285,6 +327,7 @@
   }
 
   function render() {
+    dashboardVisualStop?.(); dashboardVisualStop = null;
     $$(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === ui.view));
     $("#page-title").textContent = TITLES[ui.view];
     $("#breadcrumb").textContent = "GRUPO EAP / " + TITLES[ui.view].toUpperCase();
@@ -294,6 +337,7 @@
     context.querySelector(".company-dot").style.background = company?.color || "var(--teal-500)";
     const alertCount = allAlerts().filter(a => a.level === "Crítico").length; const count = $("#nav-alerts"); if (count) count.textContent = alertCount;
     const renderer = RENDERERS[ui.view] || renderDashboard; $("#workspace").innerHTML = renderer();
+    if (ui.view === "dashboard") dashboardVisualStop = startDashboardVisuals();
     $("#sidebar").classList.remove("mobile-open");
     if (ui.view === "structure") setTimeout(enableMapDragging);
   }
@@ -311,13 +355,13 @@
   function renderDashboard() {
     const d=dashboardData(),alerts=allAlerts(),scope=companyOf(ui.company)?.code||"Grupo EAP",loads=state.companies.filter(c=>ui.company==="all"||c.id===ui.company).map(c=>({c,mins:state.operators.reduce((sum,o)=>sum+(o.links||[]).filter(l=>l.companyId===c.id).reduce((a,l)=>a+Number(l.minutes||0),0),0)})),totalMins=loads.reduce((s,x)=>s+x.mins,0)||1;
     const views=[["command","▦","Centro de comando"],["trends","⌁","Tendências"],["metrics","▥","Indicadores"],["operations","↬","Operações premium"]],current=views.find(v=>v[0]===ui.dashboardTab)||views[0];
-    return '<div class="gd-app-eap" data-theme="'+ui.glassTheme+'"><div class="gd-surround-eap">'+
+    return '<div class="gd-app-eap" data-theme="'+ui.glassTheme+'"><canvas id="gd-beams-eap" class="gd-beams-eap" aria-hidden="true"></canvas><div class="gd-surround-eap">'+
       '<header class="gd-top-eap"><div class="gd-brand-eap"><span class="gd-logo-eap">EAP</span><div><strong>EAP CAPACITY</strong><small>Workspace industrial</small></div></div><button class="gd-ask-eap" data-action="dashboard-search"><span class="gd-orb-eap"></span><span>Mostre o que precisa de atenção na produção.</span><b>⌕</b></button><div class="gd-top-actions-eap"><button class="gd-icon-eap" data-action="toggle-glass-theme" title="Alternar tema">'+(ui.glassTheme==="light"?"◐":"☀")+'</button><button class="gd-icon-eap" data-view="bottlenecks" title="Alertas">◌<i>'+alerts.filter(a=>a.level==="Crítico").length+'</i></button></div></header>'+
       '<div class="gd-stage-wrap-eap"><nav class="gd-dock-eap gd-dock-side-eap">'+views.map(v=>'<button class="'+(v[0]===ui.dashboardTab?'active':'')+'" data-dashboard-tab="'+v[0]+'" title="'+v[2]+'"><span>'+v[1]+'</span><em>'+v[2]+'</em></button>').join("")+'</nav><main class="gd-stage-eap"><div class="gd-stage-scroll-eap"><header class="gd-view-head-eap"><div><h2>'+current[2]+'</h2><p>'+glassViewDescription(ui.dashboardTab,scope)+'</p></div><div class="gd-period-eap">'+[["daily","Hoje"],["weekly","Semana"],["monthly","Mês"]].map(p=>'<button class="'+(p[0]===ui.dashboardPeriod?'active':'')+'" data-dashboard-period="'+p[0]+'">'+p[1]+'</button>').join("")+'</div></header><div class="gd-content-eap">'+renderGlassTab(d,alerts,loads,totalMins)+'</div></div></main><nav class="gd-dock-eap gd-dock-bottom-eap">'+views.map(v=>'<button class="'+(v[0]===ui.dashboardTab?'active':'')+'" data-dashboard-tab="'+v[0]+'"><span>'+v[1]+'</span><em>'+v[2]+'</em></button>').join("")+'</nav></div><footer class="gd-footer-eap"><span>Dados oficiais · D1 sincronizado</span><span>'+esc(scope)+' · '+d.period.label+'</span></footer></div></div>';
   }
 
   function glassViewDescription(tab,scope){return ({command:"Capacidade, demanda e decisões que exigem sua atenção.",trends:"Compare capacidade e demanda no período selecionado.",metrics:"Pessoas, recursos e cobertura produtiva em uma única leitura.",operations:"Acompanhe gargalos, validações e exceções da estrutura."}[tab]||"")+" · "+scope;}
-  function glassMetric(title,icon,value,detail,tone=""){return '<article class="gd-metric-eap '+tone+'"><div><span>'+title+'</span><b>'+icon+'</b></div><strong>'+value+'</strong><small>'+detail+'</small></article>';}
+  function glassMetric(title,icon,value,detail,tone=""){return '<article class="gd-metric-eap '+tone+'"><div><span>'+title+'</span><b>'+icon+'</b></div><strong data-count="'+esc(value)+'">'+value+'</strong><small>'+detail+'</small></article>';}
   function glassPanel(title,subtitle,body,cls="",action=""){return '<section class="gd-panel-eap '+cls+'"><header><div><h3>'+title+'</h3>'+(subtitle?'<p>'+subtitle+'</p>':'')+'</div>'+action+'</header>'+body+'</section>';}
   function glassBars(d){const max=Math.max(1,...d.results.flatMap(x=>[x.r.theoretical,x.r.demand]));return '<div class="gd-glass-chart">'+d.results.map(x=>'<div class="gd-stack-group"><div class="gd-stack-bars"><i style="height:'+Math.max(5,x.r.theoretical/max*100)+'%"></i><i style="height:'+Math.max(5,x.r.demand/max*100)+'%"></i></div><strong>'+esc(x.p.code)+'</strong><small>'+fmt(x.r.theoretical)+' / '+fmt(x.r.demand)+'</small></div>').join("")+'</div>';}
   function renderGlassTab(d,alerts,loads,totalMins){
@@ -326,7 +370,7 @@
     if(ui.dashboardTab==="metrics")return '<div class="gd-analytics-eap"><div class="gd-metric-grid-eap">'+glassMetric("Funcionários","◎",d.operators.length,"únicos no escopo")+glassMetric("Recursos","▣",d.resources.length,maintenance+" em manutenção",maintenance?"coral":"teal")+glassMetric("Produtos ativos","◈",d.products.filter(p=>p.status==="Ativo").length,"acabados e semiacabados")+glassMetric("Operações","↬",d.operations.length,missing+" tempos pendentes",missing?"coral":"")+'</div><div class="gd-analytics-grid-eap">'+glassPanel("Distribuição da força produtiva","Minutos registrados por empresa",'<div class="gd-workforce-glass"><div class="gd-donut-glass" style="--a:'+((loads[0]?.mins||0)/totalMins*360)+'deg;--b:'+(((loads[0]?.mins||0)+(loads[1]?.mins||0))/totalMins*360)+'deg"><span><strong>'+fmt(totalMins/60)+'h</strong><small>disponíveis</small></span></div><div>'+loads.map(x=>'<p><i style="background:'+x.c.color+'"></i><span>'+x.c.code+'</span><strong>'+pct(x.mins/totalMins*100)+'</strong></p>').join("")+'</div></div>')+glassPanel("Cobertura e flexibilidade","Relações reais da base",'<div class="gd-fact-grid"><div><span>Compartilhados</span><strong>'+d.operators.filter(o=>(o.links||[]).length>1).length+'</strong></div><div><span>Multioperação</span><strong>'+d.operators.filter(o=>state.operations.filter(op=>op.allocatedOperatorId===o.id).length>1).length+'</strong></div><div><span>Recursos críticos</span><strong>'+maintenance+'</strong></div><div><span>Tempos pendentes</span><strong>'+missing+'</strong></div></div>')+'</div></div>';
     if(ui.dashboardTab==="operations")return '<div class="gd-analytics-eap"><div class="gd-metric-grid-eap">'+glassMetric("Gargalos críticos","!",critical,"ação imediata","coral")+glassMetric("Em atenção","△",alerts.filter(a=>a.level==="Atenção").length,"monitoramento")+glassMetric("Tempos ausentes","◷",missing,"fora do cálculo","coral")+glassMetric("Recursos em manutenção","▣",maintenance,"indisponíveis")+'</div>'+glassPanel("Quadro operacional ativo","Exceções e decisões organizadas por prioridade",'<div class="gd-lanes-eap"><section><header><i></i><strong>Crítico</strong><span>'+critical+'</span></header>'+alerts.filter(a=>a.level==="Crítico").slice(0,4).map(a=>'<button data-view="bottlenecks"><strong>'+esc(a.title)+'</strong><small>'+esc(a.cause)+'</small></button>').join("")+'</section><section><header><i></i><strong>Revisão</strong><span>'+missing+'</span></header>'+d.operations.filter(o=>!Number(o.seconds)).slice(0,4).map(o=>'<button data-detail="operation" data-id="'+o.id+'"><strong>'+esc(o.name)+'</strong><small>'+esc(o.code)+' · tempo a validar</small></button>').join("")+'</section><section><header><i></i><strong>Monitoramento</strong><span>'+maintenance+'</span></header>'+d.resources.filter(r=>r.status==="Manutenção").map(r=>'<button data-detail="resource" data-id="'+r.id+'"><strong>'+esc(r.name)+'</strong><small>'+esc(r.code)+' · manutenção</small></button>').join("")+'</section></div>',"gd-board-eap",'<button class="gd-primary-eap" data-view="bottlenecks">Abrir indicadores</button>')+'</div>';
     const recent=(audit||[]).slice(0,5),capacity=Math.max(0,Math.min(d.attendance,100));
-    return '<div class="gd-command-grid-eap">'+glassPanel("Capacidade produtiva",d.period.label+' · '+(companyOf(ui.company)?.code||"Grupo EAP"),'<div class="gd-balance-number-eap">'+fmt(d.cap)+' <small>un.</small></div><div class="gd-balance-change-eap"><span class="'+(d.attendance>=100?"good":"bad")+'">'+pct(d.attendance)+'</span><span>atendimento da demanda</span></div><div class="gd-balance-actions-eap"><button class="gd-primary-eap" data-dashboard-tab="trends">Ver tendências ↗</button><button class="gd-secondary-eap" data-view="capacity">Análise completa →</button></div><div class="gd-streams-eap">'+d.results.slice(0,3).map(x=>'<div><span>'+esc(x.p.code)+'</span><strong>'+fmt(x.r.theoretical)+'</strong></div>').join("")+'</div>',"gd-balance-eap",'<span class="gd-unit-eap">UNIDADES</span>')+'<div class="gd-summary-eap">'+glassMetric("Demanda planejada","▤",fmt(d.demand),d.period.label,"coral")+glassMetric("Funcionários","◎",d.operators.length,"únicos no escopo")+glassMetric("Utilização","◔",pct(use),use>100?"acima da capacidade":"dentro da capacidade",use>100?"coral":"teal")+glassMetric("Operações","↬",d.operations.length,missing+" tempos pendentes")+'</div>'+glassPanel("Atividade da capacidade","Capacidade e demanda por produto",glassBars(d),"gd-command-chart-eap",'<span class="gd-legend-eap"><i></i>Capacidade <i></i>Demanda</span>')+'<div class="gd-command-side-eap">'+glassPanel("Capacidade utilizada","Carga planejada sobre a capacidade",'<div class="gd-capacity-track-eap"><span style="width:'+capacity+'%"></span></div><div class="gd-capacity-label-eap"><strong>'+pct(use)+' utilizados</strong><span>'+fmt(d.demand)+' de '+fmt(d.cap)+' un.</span></div>')+glassPanel("Aprovações","Decisões que precisam de um responsável",'<div class="gd-approval-eap"><span>✓</span><div><strong>'+critical+' decisões prioritárias</strong><small>Gargalos, manutenção e cobertura</small></div><button data-view="bottlenecks">↗</button></div>')+'</div>'+glassPanel("Atividade recente","Mudanças registradas no banco oficial",'<div class="gd-table-scroll-eap"><table><thead><tr><th>Atividade</th><th>Origem</th><th>Status</th><th>Data</th></tr></thead><tbody>'+recent.map(a=>'<tr><td>'+esc(a.summary||a.action||"Atualização")+'</td><td>'+esc(a.entity_type||"sistema")+'</td><td><span>Concluído</span></td><td>'+new Date(a.created_at||Date.now()).toLocaleDateString("pt-BR")+'</td></tr>').join("")+'</tbody></table></div>',"gd-activity-eap")+'</div>';
+    return '<div class="gd-command-grid-eap">'+glassPanel("Capacidade produtiva",d.period.label+' · '+(companyOf(ui.company)?.code||"Grupo EAP"),'<div class="gd-balance-number-eap"><span data-count="'+esc(fmt(d.cap))+'">'+fmt(d.cap)+'</span> <small>un.</small></div><div class="gd-balance-change-eap"><span class="'+(d.attendance>=100?"good":"bad")+'">'+pct(d.attendance)+'</span><span>atendimento da demanda</span></div><div class="gd-balance-actions-eap"><button class="gd-primary-eap" data-dashboard-tab="trends">Ver tendências ↗</button><button class="gd-secondary-eap" data-view="capacity">Análise completa →</button></div><div class="gd-streams-eap">'+d.results.slice(0,3).map(x=>'<div><span>'+esc(x.p.code)+'</span><strong>'+fmt(x.r.theoretical)+'</strong></div>').join("")+'</div>',"gd-balance-eap",'<span class="gd-unit-eap">UNIDADES</span>')+'<div class="gd-summary-eap">'+glassMetric("Demanda planejada","▤",fmt(d.demand),d.period.label,"coral")+glassMetric("Funcionários","◎",d.operators.length,"únicos no escopo")+glassMetric("Utilização","◔",pct(use),use>100?"acima da capacidade":"dentro da capacidade",use>100?"coral":"teal")+glassMetric("Operações","↬",d.operations.length,missing+" tempos pendentes")+'</div>'+glassPanel("Atividade da capacidade","Capacidade e demanda por produto",glassBars(d),"gd-command-chart-eap",'<span class="gd-legend-eap"><i></i>Capacidade <i></i>Demanda</span>')+'<div class="gd-command-side-eap">'+glassPanel("Capacidade utilizada","Carga planejada sobre a capacidade",'<div class="gd-capacity-track-eap"><span style="width:'+capacity+'%"></span></div><div class="gd-capacity-label-eap"><strong>'+pct(use)+' utilizados</strong><span>'+fmt(d.demand)+' de '+fmt(d.cap)+' un.</span></div>')+glassPanel("Aprovações","Decisões que precisam de um responsável",'<div class="gd-approval-eap"><span>✓</span><div><strong>'+critical+' decisões prioritárias</strong><small>Gargalos, manutenção e cobertura</small></div><button data-view="bottlenecks">↗</button></div>')+'</div>'+glassPanel("Atividade recente","Mudanças registradas no banco oficial",'<div class="gd-table-scroll-eap"><table><thead><tr><th>Atividade</th><th>Origem</th><th>Status</th><th>Data</th></tr></thead><tbody>'+recent.map(a=>'<tr><td>'+esc(a.summary||a.action||"Atualização")+'</td><td>'+esc(a.entity_type||"sistema")+'</td><td><span>Concluído</span></td><td>'+new Date(a.created_at||Date.now()).toLocaleDateString("pt-BR")+'</td></tr>').join("")+'</tbody></table></div>',"gd-activity-eap")+'</div>';
   }
 
   function utilization(value) { const cls = value < 80 ? "bad" : value < 100 ? "warn" : ""; return '<strong>'+pct(value)+'</strong><div class="progress '+cls+'"><span style="width:'+Math.min(value,100)+'%"></span></div>'; }
