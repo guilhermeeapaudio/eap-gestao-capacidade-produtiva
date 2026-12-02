@@ -8,7 +8,7 @@ mkdirSync(path.join(dist, "server"), { recursive: true });
 mkdirSync(path.join(dist, ".openai"), { recursive: true });
 
 const html = readFileSync(path.join(root, "src/index.html"), "utf8");
-const css = readFileSync(path.join(root, "src/app.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/premium.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/auth.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/appearance.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/modules.css"), "utf8");
+const css = readFileSync(path.join(root, "src/app.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/premium.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/auth.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/appearance.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/modules.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/navigation.css"), "utf8");
 const js = readFileSync(path.join(root, "src/app.js"), "utf8");
 const seed = JSON.parse(readFileSync(path.join(root, "src/seed.json"), "utf8"));
 const nomusImport = JSON.parse(readFileSync(path.join(root, "src/nomus-import-v2.json"), "utf8"));

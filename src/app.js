@@ -1,16 +1,33 @@
 (function () {
   "use strict";
 
-  const NAV = [
-    ["dashboard", "▦", "Painel executivo"], ["structure", "⌘", "Estrutura produtiva"],
-    ["companies", "◆", "Empresas do grupo"], ["products", "◈", "Produtos e semiacabados"], ["trees", "⌁", "Árvores produtivas"],
-    ["resources", "▣", "Recursos produtivos"], ["operators", "◎", "Operadores"],
-    ["operations", "↬", "Operações"], ["skills", "▥", "Matriz de habilidades"],
-    ["capacity", "∑", "Capacidade produtiva"], ["balance", "≋", "Balanceamento de linha"],
-    ["planning", "▤", "Planejamento e demanda"], ["simulator", "⌁", "Simulador de cenários"],
-    ["bottlenecks", "△", "Gargalos e indicadores", "alerts"], ["reports", "▧", "Relatórios"],
-    ["history", "◷", "Histórico"], ["pop", "?", "POP · Central de procedimentos"], ["settings", "⚙", "Configurações"]
+  // A navegação é declarativa: novas categorias ou itens entram apenas nesta árvore,
+  // sem alterar o mecanismo de expansão, persistência ou seleção do menu.
+  const NAV_GROUPS = [
+    {id:"overview",icon:"▦",label:"Visão geral",items:[
+      ["dashboard", "▦", "Painel executivo"], ["structure", "⌘", "Estrutura produtiva"]
+    ]},
+    {id:"registrations",icon:"◇",label:"Cadastros",items:[
+      ["companies", "◆", "Empresas do grupo"], ["products", "◈", "Produtos e semiacabados"],
+      ["resources", "▣", "Recursos produtivos"], ["operators", "◎", "Operadores"]
+    ]},
+    {id:"production",icon:"↬",label:"Produção",items:[
+      ["trees", "⌁", "Árvores produtivas"], ["operations", "↬", "Operações"],
+      ["skills", "▥", "Matriz de habilidades"]
+    ]},
+    {id:"capacity",icon:"∑",label:"Capacidade e PCP",items:[
+      ["capacity", "∑", "Capacidade produtiva"], ["balance", "≋", "Balanceamento de linha"],
+      ["planning", "▤", "Planejamento e demanda"], ["simulator", "⌁", "Simulador de cenários"]
+    ]},
+    {id:"performance",icon:"△",label:"Eficiência e controle",items:[
+      ["bottlenecks", "△", "Gargalos e indicadores", "alerts"], ["reports", "▧", "Relatórios"],
+      ["history", "◷", "Histórico"]
+    ]},
+    {id:"administration",icon:"⚙",label:"Administração",items:[
+      ["pop", "?", "POP · Central de procedimentos"], ["settings", "⚙", "Configurações"]
+    ]}
   ];
+  const NAV = NAV_GROUPS.flatMap(group => group.items);
   const TITLES = Object.fromEntries(NAV.map(n => [n[0], n[2]]));
   const LEVELS = ["Não habilitado", "Em treinamento", "Habilitado", "Especialista"];
   const ICONS = { company: "◆", product: "◈", resource: "▣", operator: "◎", operation: "↬" };
@@ -371,14 +388,48 @@
     const summary=$("#appearance-current");if(summary)summary.textContent=theme.name+" · "+styleById(appearance.style).name;
   }
 
+  function navigationStorageKey() { return "eap-navigation:" + String(currentUser.email || "guest").toLowerCase(); }
+  function storedNavigationGroups() {
+    try {
+      const saved=JSON.parse(localStorage.getItem(navigationStorageKey())||"null");
+      return Array.isArray(saved)?saved.filter(id=>NAV_GROUPS.some(group=>group.id===id)):[];
+    } catch { return []; }
+  }
+  function activeNavigationGroup(view=ui.view) { return NAV_GROUPS.find(group=>group.items.some(item=>item[0]===view)); }
+  function renderNavigation() {
+    const saved=storedNavigationGroups(),active=activeNavigationGroup(),open=new Set(saved.length?saved:["overview",active?.id].filter(Boolean));
+    if(active)open.add(active.id);
+    $("#nav").innerHTML=NAV_GROUPS.map(group=>{
+      const expanded=open.has(group.id),panelId="nav-group-"+group.id;
+      return '<section class="nav-group '+(expanded?'is-open':'')+' '+(active?.id===group.id?'has-active':'')+'" data-nav-section="'+group.id+'">'+
+        '<button class="nav-group-toggle" type="button" data-nav-group="'+group.id+'" aria-expanded="'+expanded+'" aria-controls="'+panelId+'" title="'+esc(group.label)+'">'+
+          '<span class="nav-group-icon" aria-hidden="true">'+group.icon+'</span><span class="nav-group-label">'+esc(group.label)+'</span><span class="nav-group-count">'+group.items.length+'</span><span class="nav-chevron" aria-hidden="true">⌄</span></button>'+
+        '<div class="nav-group-items" id="'+panelId+'" '+(expanded?'':'hidden')+'>'+group.items.map(item=>
+          '<button class="nav-item" type="button" data-view="'+item[0]+'" title="'+esc(item[2])+'"><span class="nav-icon">'+item[1]+'</span><span class="nav-label">'+esc(item[2])+'</span>'+(item[3]?'<span class="count" id="nav-'+item[3]+'">0</span>':'')+'</button>'
+        ).join("")+'</div></section>';
+    }).join("");
+  }
+  function toggleNavigationGroup(id) {
+    const section=$("[data-nav-section='"+id+"']",$("#nav"));if(!section)return;
+    const wasCollapsed=$("#sidebar").classList.contains("collapsed");
+    if(wasCollapsed){$("#sidebar").classList.remove("collapsed");$("#collapse-sidebar").setAttribute("aria-label","Recolher menu");}
+    const toggle=$("[data-nav-group='"+id+"']",section),panel=$(".nav-group-items",section),expanded=wasCollapsed||toggle.getAttribute("aria-expanded")!=="true";
+    section.classList.toggle("is-open",expanded);toggle.setAttribute("aria-expanded",String(expanded));panel.hidden=!expanded;
+    const open=$$(".nav-group.is-open",$("#nav")).map(item=>item.dataset.navSection);
+    try { localStorage.setItem(navigationStorageKey(),JSON.stringify(open)); } catch {}
+  }
+
   function setupShell() {
-    $("#nav").innerHTML = NAV.map(n => '<button class="nav-item" data-view="' + n[0] + '"><span class="nav-icon">' + n[1] + '</span><span>' + n[2] + '</span>' + (n[3] ? '<span class="count" id="nav-' + n[3] + '">0</span>' : '') + '</button>').join("");
+    renderNavigation();
     $("#company-filter").innerHTML = '<option value="all">Visão geral do Grupo EAP</option>' + state.companies.map(c => '<option value="' + c.id + '">' + esc(c.code + " — " + c.name) + '</option>').join("");
     $("#user-name").textContent = currentUser.name || currentUser.email || "Usuário EAP";
     $("#user-avatar").textContent = (currentUser.name || "EAP").split(/\s+/).slice(0,2).map(x => x[0]).join("").toUpperCase();
     const configured = state.users.find(u => u.email === currentUser.email) || state.users[0];
     if (configured) $(".user-copy small").textContent = configured.role;
-    $("#collapse-sidebar").addEventListener("click", () => $("#sidebar").classList.toggle("collapsed"));
+    $("#collapse-sidebar").addEventListener("click", () => {
+      $("#sidebar").classList.toggle("collapsed");
+      $("#collapse-sidebar").setAttribute("aria-label",$("#sidebar").classList.contains("collapsed")?"Expandir menu":"Recolher menu");
+    });
     $("#mobile-menu").addEventListener("click", () => $("#sidebar").classList.toggle("mobile-open"));
     $("#logout-button").addEventListener("click", logout);
     $("#user-chip").addEventListener("click", () => { ui.view = "settings"; render(); setTimeout(() => $("#appearance-settings")?.scrollIntoView({behavior:"smooth",block:"start"}), 80); });
@@ -482,6 +533,8 @@
 
   function render() {
     dashboardVisualStop?.(); dashboardVisualStop = null;
+    const activeGroup=activeNavigationGroup();
+    if(activeGroup){const section=$("[data-nav-section='"+activeGroup.id+"']",$("#nav")),toggle=section&&$(".nav-group-toggle",section),panel=section&&$(".nav-group-items",section);if(section&&!section.classList.contains("is-open")){section.classList.add("is-open");toggle.setAttribute("aria-expanded","true");panel.hidden=false;}$$('.nav-group',$("#nav")).forEach(group=>group.classList.toggle("has-active",group.dataset.navSection===activeGroup.id));}
     $$(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === ui.view));
     $("#page-title").textContent = TITLES[ui.view];
     $("#breadcrumb").textContent = "GRUPO EAP / " + TITLES[ui.view].toUpperCase();
@@ -1086,7 +1139,8 @@
 
   function bindGlobalEvents() {
     document.addEventListener("click", async e => {
-      const t=e.target.closest("[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection],[data-dashboard-tab],[data-dashboard-period],[data-theme-choice],[data-style-choice],[data-tree-product],[data-operation-page],[data-capacity-page]"); if(!t)return;
+      const t=e.target.closest("[data-nav-group],[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection],[data-dashboard-tab],[data-dashboard-period],[data-theme-choice],[data-style-choice],[data-tree-product],[data-operation-page],[data-capacity-page]"); if(!t)return;
+      if(t.dataset.navGroup){toggleNavigationGroup(t.dataset.navGroup);return;}
       if((t.dataset.add||t.dataset.edit||t.dataset.delete||t.dataset.skillOperator||t.dataset.moveOperation||t.dataset.relationId||t.dataset.editConnection||t.dataset.removeConnection)&&!can("manage_operations")){toast("Seu perfil possui acesso de consulta para esta ação.","error");return;}
       if(t.dataset.view){ui.view=t.dataset.view;render();return;}
       if(t.dataset.treeProduct){ui.productId=t.dataset.treeProduct;ui.treeDemand=null;ui.treeRoute="all";ui.treeResource="all";ui.treeOperator="all";render();return;}
