@@ -64,7 +64,7 @@
   const DEFAULT_APPEARANCE = {theme:"dark-graphite",style:"modern-glass",custom:{primary:"",accent:"",button:"",menu:"",panel:""},border:48,transparency:28,radius:16,shadow:54,density:"balanced",fontScale:100};
 
   let state, version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, appearance = clone(DEFAULT_APPEARANCE);
-  const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light", treeQuery: "", treeDemand: null, operationQuery: "", operationPage: 1, productQuery: "", capacityQuery: "", capacityPage: 1 };
+  const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light", treeQuery: "", treeDemand: null, treeRoute: "all", treeResource: "all", treeOperator: "all", treeMode: "detail", operationQuery: "", operationPage: 1, productQuery: "", capacityQuery: "", capacityPage: 1 };
   const assistantContext = { productId: null, operationId: null };
   let assistantHistory = [];
 
@@ -834,6 +834,43 @@
     };
   }
 
+  function operationProduction(operation) {
+    const rows = (state.production || []).filter(item => item.operationId === operation.id);
+    if (!rows.length) return null;
+    const latest = rows.slice().sort((a,b) => String(a.date || "").localeCompare(String(b.date || ""))).at(-1);
+    return { realized:Number(latest?.realized || 0), date:latest?.date || "" };
+  }
+
+  function operatorTreeCard(operatorId, row, metrics) {
+    const operator = state.operators.find(item => item.id === operatorId);
+    if (!operator) return "";
+    const link = (operator.links || []).find(item => item.operational !== false && item.status !== "Inativo");
+    const skills = (state.skills || []).filter(item => item.operatorId === operator.id && Number(item.level || 0) >= 2);
+    const suggestions = metrics.suggestions.filter(item => item.operatorId === operator.id);
+    const spare = Math.max(0, row.achievable - metrics.demand);
+    const available = suggestions.length > 0;
+    const initials = operator.name.split(/\s+/).filter(Boolean).slice(0,2).map(part => part[0]).join("").toUpperCase();
+    const enabledNames = skills.slice(0,4).map(skill => nameOf(state.operations, skill.operationId)).join(", ") || "Nenhuma habilidade validada";
+    return '<button class="tree-operator '+(available?'available':'allocated')+'" data-detail="operator" data-id="'+operator.id+'" aria-label="Abrir perfil de '+esc(operator.name)+'"><span class="operator-figure" aria-hidden="true"><i></i><b>'+esc(initials)+'</b></span><span class="operator-name">'+esc(operator.name.split(" ")[0])+'</span>'+(available?'<em>DISPONÍVEL</em>':'')+'<span class="operator-tooltip"><strong>'+esc(operator.name)+'</strong><small>'+esc(companyOf(link?.companyId)?.code || "Empresa não definida")+' · '+esc(operator.role || "OPERADOR")+'</small><span><b>Alocação atual</b>'+esc(row.operation.name)+'</span><span><b>Capacidade individual</b>'+fmt(operatorUnitsForOperation(row.operation, operator.id))+' un./dia</span><span><b>Reserva da operação</b>'+fmt(spare)+' un./dia</span><span><b>Habilidades</b>'+esc(enabledNames)+(skills.length>4?' +'+(skills.length-4):'')+'</span><span><b>Disponibilidade</b>'+(available?'Pode auxiliar '+suggestions.map(item=>item.targetOperationName).join(", "):spare>0?'Reserva existente, sem destino habilitado seguro':'Mantido nesta operação')+'</span></span></button>';
+  }
+
+  function renderOperationTreeNode(row, simulated, metrics, index) {
+    const production = operationProduction(row.operation);
+    const pending = production ? Math.max(0, metrics.demand - production.realized) : null;
+    const surplus = Math.max(0, row.achievable - metrics.demand);
+    const attendance = metrics.demand ? Math.min(999, row.achievable / metrics.demand * 100) : 0;
+    const cls = !row.operation.seconds || !row.resource ? "pending" : row.achievable < metrics.demand ? "bottleneck" : row.achievable > metrics.demand ? "surplus" : "balanced";
+    const matchesResource = ui.treeResource === "all" || row.operation.resourceId === ui.treeResource;
+    const matchesOperator = ui.treeOperator === "all" || row.operatorIds.includes(ui.treeOperator) || qualifiedOperators(row.operation).some(item => item.id === ui.treeOperator);
+    const avatars = row.operatorIds.length ? row.operatorIds.map(id => operatorTreeCard(id,row,metrics)).join("") : '<span class="tree-no-operator">Nenhum operador alocado</span>';
+    return '<div class="tree-stage '+(!matchesResource||!matchesOperator?'filtered-out':'')+'">'+(index?'<div class="tree-connector"><span></span></div>':'')+'<details class="tree-node '+cls+'" '+(ui.treeMode==="detail"?'open':'')+'><summary><span class="tree-sequence">'+String(index+1).padStart(2,"0")+'</span><span class="tree-node-title"><small>'+esc(row.operation.code || "OPERAÇÃO")+'</small><strong>'+esc(row.operation.name)+'</strong><em>'+esc(row.workCenter?.name || "Centro de trabalho não definido")+'</em></span><span class="tree-node-balance '+(row.balance<0?'negative':row.balance>0?'positive':'neutral')+'"><small>Saldo atual</small><b>'+(row.balance>0?'+':'')+fmt(row.balance)+' un.</b></span><span class="tree-expand">Detalhar</span></summary><div class="tree-node-body"><section class="tree-resource-block"><span class="tree-block-icon">▣</span><div><small>RECURSO / CENTRO</small><strong>'+esc(row.resource?.name || "Recurso não vinculado")+'</strong><p>'+esc(row.workCenter?.name || "Centro não definido")+' · '+duration(row.operation.seconds)+'/un.</p></div><span class="route-state">'+esc(row.limitingFactor)+'</span></section><section class="tree-metric-grid"><span><small>Necessidade</small><b>'+fmt(metrics.demand)+'</b></span><span><small>Capacidade atual</small><b>'+fmt(row.achievable)+'</b></span><span><small>Já produzido</small><b>'+(production?fmt(production.realized):'—')+'</b></span><span><small>Pendente</small><b>'+(pending==null?'—':fmt(pending))+'</b></span><span class="'+(surplus?'positive':'')+'"><small>Excedente</small><b>'+fmt(surplus)+'</b></span><span><small>Atendimento</small><b>'+pct(attendance)+'</b></span></section><div class="tree-attendance"><span style="width:'+Math.min(100,attendance)+'%"></span></div><section class="tree-people"><header><div><small>EQUIPE ATUAL</small><strong>'+fmt(row.operatorIds.length)+' operador(es)</strong></div><span>'+fmt(qualifiedOperators(row.operation).length)+' habilitado(s)</span></header><div class="tree-avatars">'+avatars+'</div></section><section class="tree-projection"><div><small>CAPACIDADE COM REFORÇO</small><strong>'+fmt(simulated.achievable)+' un./dia</strong></div><div><small>SALDO PROJETADO</small><strong class="'+(simulated.balance<0?'text-red':'')+'">'+(simulated.balance>0?'+':'')+fmt(simulated.balance)+' un.</strong></div></section></div></details></div>';
+  }
+
+  function reallocationList(metrics) {
+    if (!metrics.suggestions.length) return '<div class="reallocation-empty"><strong>Nenhum remanejamento seguro identificado.</strong><span>O sistema não desloca operadores quando a origem ficaria abaixo da demanda, quando o recurso limita o ganho ou quando faltam habilidades cadastradas.</span></div>';
+    return '<div class="reallocation-list"><header><div><strong>Operadores disponíveis para ajudar</strong><small>Simulações calculadas com capacidade excedente real</small></div><span>'+metrics.suggestions.length+' oportunidade(s)</span></header>'+metrics.suggestions.map(suggestion=>'<article><div class="reallocation-person"><span class="operator-figure"><i></i><b>'+esc(suggestion.operatorName.split(/\s+/).slice(0,2).map(part=>part[0]).join(""))+'</b></span><div><strong>'+esc(suggestion.operatorName)+'</strong><p>'+esc(suggestion.sourceOperationName)+' → '+esc(suggestion.targetOperationName)+'</p><small>Ganho no destino: +'+fmt(suggestion.targetGain)+' un./dia · perda na origem: '+fmt(suggestion.sourceLoss)+' un./dia</small></div></div><div class="actions"><button class="btn secondary small" data-action="simulate-reallocation" data-operator="'+suggestion.operatorId+'" data-source-operation="'+(suggestion.sourceOperationId||'')+'" data-target-operation="'+suggestion.targetOperationId+'">Simular impacto</button><button class="btn ghost small" data-action="reject-reallocation" data-operator="'+suggestion.operatorId+'" data-source-operation="'+(suggestion.sourceOperationId||'')+'" data-target-operation="'+suggestion.targetOperationId+'">Rejeitar</button></div></article>').join('')+'</div>';
+  }
+
   function renderTrees() {
     const query = normalizedKey(ui.treeQuery);
     const products = visibleProducts().filter(product => !query || normalizedKey(product.code + " " + product.name + " " + product.family).includes(query));
@@ -846,19 +883,19 @@
     const main = standard ? routeLaborScenario(standard, demand) : null;
     const bottleneck = main?.currentRows?.slice().sort((a,b)=>a.achievable-b.achievable)[0] || null;
     const list = products.slice(0, 80);
-    const routeCards = routes.map(route => {
+    const relevantResources = [...new Set(state.operations.filter(operation=>operation.productId===product.id&&operation.resourceId).map(operation=>operation.resourceId))].map(id=>state.resources.find(item=>item.id===id)).filter(Boolean);
+    const relevantOperators = [...new Set(state.operations.filter(operation=>operation.productId===product.id).flatMap(operation=>[...operationOperatorIds(operation),...qualifiedOperators(operation).map(item=>item.id)]))].map(id=>state.operators.find(item=>item.id===id)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+    const displayedRoutes = routes.filter(route => ui.treeRoute === "all" || route.id === ui.treeRoute);
+    const routeCards = displayedRoutes.map(route => {
       const metrics = routeLaborScenario(route, demand);
-      const suggestions = metrics.suggestions.length ? '<div class="reallocation-list"><header><strong>Redistribuições sugeridas</strong><span>'+metrics.suggestions.length+' oportunidade(s)</span></header>'+metrics.suggestions.map(suggestion=>'<article><div><strong>'+esc(suggestion.operatorName)+'</strong><p>'+esc(suggestion.sourceOperationName)+' → '+esc(suggestion.targetOperationName)+'</p><small>Ganho no destino: +'+fmt(suggestion.targetGain)+' un./dia · perda na origem: '+fmt(suggestion.sourceLoss)+' un./dia</small></div><div class="actions"><button class="btn ghost small" data-action="reject-reallocation" data-operator="'+suggestion.operatorId+'" data-source-operation="'+(suggestion.sourceOperationId||'')+'" data-target-operation="'+suggestion.targetOperationId+'">Rejeitar</button><button class="btn secondary small" data-action="approve-reallocation" data-operator="'+suggestion.operatorId+'" data-source-operation="'+(suggestion.sourceOperationId||'')+'" data-target-operation="'+suggestion.targetOperationId+'">Aprovar</button></div></article>').join('')+'</div>' : '<div class="reallocation-empty"><strong>Nenhum remanejamento seguro identificado.</strong><span>O sistema não desloca operadores quando a origem ficaria abaixo da demanda ou quando faltam habilidades cadastradas.</span></div>';
-      return '<section class="production-route '+(route.isCapacityRoute?'primary':'alternative')+'"><header><div><span>'+esc(route.isCapacityRoute?'ROTEIRO OPERACIONAL':'ROTEIRO ALTERNATIVO')+'</span><h3>'+esc(route.name)+'</h3></div>'+statusBadge(route.status)+'</header><div class="route-flow">'+metrics.currentRows.map((row,index) => {
-        const simulated=metrics.simulatedRows[index],cls = !row.operation.seconds || !row.resource ? "pending" : row.achievable < demand ? "bottleneck" : row.achievable > demand ? "surplus" : "balanced";
-        const operatorNames=row.operatorIds.map(id=>nameOf(state.operators,id)).join(", ")||"Sem operador alocado";
-        return '<article class="route-operation '+cls+'"><div class="route-sequence">'+String(index+1).padStart(2,"0")+'</div><div class="route-operation-main"><strong>'+esc(row.operation.name)+'</strong><small>'+esc(row.workCenter?.name||"Centro de trabalho não definido")+' · '+esc(row.resource?.name||"Recurso ativo não vinculado")+'</small><small>'+esc(operatorNames)+'</small></div><div class="route-operation-metrics labor"><span><small>Recurso</small><b>'+fmt(row.resourceCapacity)+'/dia</b></span><span><small>Sem reforço</small><b>'+fmt(row.achievable)+'/dia</b></span><span><small>Com reforço</small><b>'+fmt(simulated.achievable)+'/dia</b></span><span><small>Saldo projetado</small><b>'+(simulated.balance>0?'+':'')+fmt(simulated.balance)+'</b></span></div><span class="route-state">'+esc(row.limitingFactor)+'</span></article>';
-      }).join('')+'</div>'+suggestions+'<footer><span>Sem reforço: <strong>'+fmt(metrics.currentCapacity)+' un./dia</strong></span><span>Com reforço: <strong>'+fmt(metrics.simulatedCapacity)+' un./dia</strong></span><span>Saldo projetado: <strong>'+(metrics.simulatedBalance>0?'+':'')+fmt(metrics.simulatedBalance)+' un./dia</strong></span></footer></section>';
+      const visibleCount = metrics.currentRows.filter(row=>(ui.treeResource==="all"||row.operation.resourceId===ui.treeResource)&&(ui.treeOperator==="all"||row.operatorIds.includes(ui.treeOperator)||qualifiedOperators(row.operation).some(item=>item.id===ui.treeOperator))).length;
+      return '<section class="production-route tree-canvas '+(route.isCapacityRoute?'primary':'alternative')+'"><header><div><span>'+esc(route.isCapacityRoute?'ROTEIRO OPERACIONAL':'ROTEIRO ALTERNATIVO')+'</span><h3>'+esc(route.name)+'</h3><small>'+fmt(metrics.rows.length)+' etapas conectadas · '+fmt(visibleCount)+' compatíveis com os filtros</small></div>'+statusBadge(route.status)+'</header><div class="tree-root"><span class="tree-root-symbol">◈</span><div><small>PRODUTO PRINCIPAL</small><strong>'+esc(product.code+' · '+product.name)+'</strong><p>Necessidade diária: '+fmt(demand)+' unidades</p></div></div><div class="tree-trunk">'+metrics.currentRows.map((row,index)=>renderOperationTreeNode(row,metrics.simulatedRows[index],metrics,index)).join('')+'</div>'+reallocationList(metrics)+'<footer><span>Sem reforço: <strong>'+fmt(metrics.currentCapacity)+' un./dia</strong></span><span>Com reforço: <strong>'+fmt(metrics.simulatedCapacity)+' un./dia</strong></span><span>Saldo projetado: <strong>'+(metrics.simulatedBalance>0?'+':'')+fmt(metrics.simulatedBalance)+' un./dia</strong></span></footer></section>';
     }).join('');
     return intro("Árvores produtivas", "Visualize produto, roteiros, operações, centros de trabalho, recursos, capacidades, gargalos e reservas.")+
       '<div class="tree-toolbar card"><label><span>Localizar produto ativo</span><input id="tree-search" value="'+esc(ui.treeQuery)+'" placeholder="Código, nome ou família"></label><label><span>Demanda diária simulada</span><input id="tree-demand" type="number" min="0" value="'+demand+'"></label><button class="btn secondary" data-action="reset-tree-demand">Usar demanda cadastrada</button></div>'+
       '<div class="production-tree-layout"><aside class="product-browser card"><header><strong>Produtos ativos</strong><small>'+fmt(products.length)+' encontrados</small></header><div>'+list.map(item=>'<button class="'+(item.id===product.id?'active':'')+'" data-tree-product="'+item.id+'"><strong>'+esc(item.code)+'</strong><span>'+esc(item.name)+'</span><small>'+fmt((state.routes||[]).filter(route=>route.productId===item.id).length)+' roteiros</small></button>').join('')+'</div>'+(products.length>80?'<p>Exibindo os primeiros 80 resultados. Refine a pesquisa.</p>':'')+'</aside>'+
       '<main class="production-tree-main"><section class="tree-product-hero card"><div><span>PRODUTO FABRICADO ELEGÍVEL</span><h2>'+esc(product.code+' · '+product.name)+'</h2><p>'+esc(product.family)+' · '+esc(companyOf(product.companyId)?.name||"Grupo EAP")+'</p></div><div class="tree-summary"><span><small>Roteiros ativos</small><strong>'+fmt(routes.length)+'</strong></span><span><small>Sem reforço</small><strong>'+fmt(main?.currentCapacity||0)+'</strong></span><span><small>Com reforço</small><strong>'+fmt(main?.simulatedCapacity||0)+'</strong></span><span class="'+((main?.simulatedBalance||0)<0?'bad':'good')+'"><small>Saldo projetado</small><strong>'+((main?.simulatedBalance||0)>0?'+':'')+fmt(main?.simulatedBalance||0)+'</strong></span></div></section>'+
+      '<section class="tree-filterbar card"><label><span>Roteiro</span><select id="tree-route-filter"><option value="all">Todos os roteiros</option>'+routes.map(route=>'<option value="'+route.id+'" '+(ui.treeRoute===route.id?'selected':'')+'>'+esc(route.name)+'</option>').join('')+'</select></label><label><span>Recurso</span><select id="tree-resource-filter"><option value="all">Todos os recursos</option>'+relevantResources.map(resource=>'<option value="'+resource.id+'" '+(ui.treeResource===resource.id?'selected':'')+'>'+esc(resource.name)+'</option>').join('')+'</select></label><label><span>Operador</span><select id="tree-operator-filter"><option value="all">Todos os operadores</option>'+relevantOperators.map(operator=>'<option value="'+operator.id+'" '+(ui.treeOperator===operator.id?'selected':'')+'>'+esc(operator.name)+'</option>').join('')+'</select></label><button class="btn secondary" data-action="toggle-tree-mode">'+(ui.treeMode==="detail"?'Recolher detalhes':'Expandir detalhes')+'</button></section>'+
       (main?'<section class="scenario-comparison card"><header><div><span>COMPARATIVO AUTOMÁTICO</span><h3>Capacidade humana + recursos</h3></div><small>Atualizado com roteiro, tempos, habilidades, disponibilidade e alocações atuais</small></header><div class="table-wrap"><table><thead><tr><th>Indicador</th><th>Sem reforço</th><th>Com reforço</th></tr></thead><tbody><tr><td>Capacidade produtiva</td><td>'+fmt(main.currentCapacity)+' un./dia</td><td><strong>'+fmt(main.simulatedCapacity)+' un./dia</strong></td></tr><tr><td>Necessidade de produção</td><td>'+fmt(demand)+' un./dia</td><td>'+fmt(demand)+' un./dia</td></tr><tr><td>Saldo de capacidade</td><td>'+fmt(main.currentBalance)+'</td><td><strong>'+fmt(main.simulatedBalance)+'</strong></td></tr><tr><td>Gargalos</td><td>'+fmt(main.currentBottlenecks)+'</td><td>'+fmt(main.simulatedBottlenecks)+'</td></tr><tr><td>Operadores atuais / redistribuídos</td><td>'+fmt(main.assignedOperators)+'</td><td>'+fmt(main.suggestions.length)+' redistribuído(s)</td></tr></tbody></table></div></section>':'')+
       (bottleneck?'<div class="callout '+((main?.currentBalance||0)<0?'bad':'')+'"><span>△</span><div><strong>Operação limitante: '+esc(bottleneck.operation.name)+'</strong><p>Capacidade alcançável de '+fmt(bottleneck.achievable)+' unidades/dia. Fator limitante: '+esc(bottleneck.limitingFactor)+'.</p></div></div>':'<div class="callout warn"><span>i</span><div><strong>Capacidade ainda não calculável</strong><p>Faltam tempos, recursos, operadores alocados ou habilidades validadas para calcular o fluxo.</p></div></div>')+
       (routeCards||'<div class="empty card"><strong>Produto sem roteiro ativo vinculado.</strong><p>O cadastro foi preservado e sinalizado para tratamento do PCP.</p></div>')+'</main></div>';
@@ -993,7 +1030,7 @@
     document.addEventListener("click", async e => {
       const t=e.target.closest("[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection],[data-dashboard-tab],[data-dashboard-period],[data-theme-choice],[data-style-choice],[data-tree-product],[data-operation-page],[data-capacity-page]"); if(!t)return;
       if(t.dataset.view){ui.view=t.dataset.view;render();return;}
-      if(t.dataset.treeProduct){ui.productId=t.dataset.treeProduct;ui.treeDemand=null;render();return;}
+      if(t.dataset.treeProduct){ui.productId=t.dataset.treeProduct;ui.treeDemand=null;ui.treeRoute="all";ui.treeResource="all";ui.treeOperator="all";render();return;}
       if(t.dataset.operationPage){ui.operationPage=Math.max(1,Number(t.dataset.operationPage)||1);render();return;}
       if(t.dataset.capacityPage){ui.capacityPage=Math.max(1,Number(t.dataset.capacityPage)||1);render();return;}
       if(t.dataset.themeChoice){chooseTheme(t.dataset.themeChoice);return;}
@@ -1018,6 +1055,9 @@
       const t=e.target;
       if(t.matches("[data-appearance-key]")){updateAppearanceControl(t);return;}
       if(t.id==="map-product"||t.id==="balance-product"||t.id==="sim-product"||t.id==="skill-product"){ui.productId=t.value;if(t.id==="sim-product")ui.scenarioId=(state.scenarios.find(s=>s.productId===t.value)||{}).id;render();return;}
+      if(t.id==="tree-route-filter"){ui.treeRoute=t.value;render();return;}
+      if(t.id==="tree-resource-filter"){ui.treeResource=t.value;render();return;}
+      if(t.id==="tree-operator-filter"){ui.treeOperator=t.value;render();return;}
       if(t.id==="connection-type"){connectionModal("",t.value);return;}
       if(t.matches(".demand-input")){const p=state.products.find(x=>x.id===t.dataset.id),before=clone(p);const key=t.dataset.demand==="daily"?"demandDaily":t.dataset.demand==="weekly"?"demandWeekly":"demandMonthly";p[key]=Number(t.value);persist("Demanda de "+p.code+" atualizada.",{entityType:"product",entityId:p.id,before,after:p});render();return;}
       if(t.matches(".scenario-assign")){assignScenarioOperation(t.dataset.operation,t.value);return;}
@@ -1044,9 +1084,11 @@
     if(action==="reset-appearance"){appearance=clone(DEFAULT_APPEARANCE);applyAppearance();render();scheduleAppearanceSave();toast("Tema padrão EAP restaurado.","success");return;}
     if(action==="new-connection"){connectionModal();return;}
     if(action==="review-products"){productReviewModal();return;}
+    if(action==="simulate-reallocation"){reallocationImpactModal(trigger);return;}
     if(action==="approve-reallocation"){reallocationDecision(trigger,true);return;}
     if(action==="reject-reallocation"){reallocationDecision(trigger,false);return;}
     if(action==="reset-tree-demand"){ui.treeDemand=null;render();return;}
+    if(action==="toggle-tree-mode"){ui.treeMode=ui.treeMode==="detail"?"overview":"detail";render();return;}
     if(action==="transfer-capacity"){capacityTransferModal(trigger?.dataset.transferOperation);return;}
     if(action==="toggle-glass-theme"){ui.glassTheme=ui.glassTheme==="light"?"dark":"light";render();return;}
     if(action==="dashboard-search"){$("#global-search").focus();toast("Pesquise produtos, operações, pessoas ou recursos.");return;}
@@ -1119,13 +1161,26 @@
     const role=normalizedKey(currentProfile()?.role);
     return ["DIRECAO","GERENTE GERAL","GESTOR EMPRESARIAL","GESTOR DE PRODUCAO"].includes(role);
   }
+  function reallocationImpactModal(trigger){
+    const operator=state.operators.find(item=>item.id===trigger?.dataset.operator),source=state.operations.find(item=>item.id===trigger?.dataset.sourceOperation),target=state.operations.find(item=>item.id===trigger?.dataset.targetOperation);
+    const route=(state.routes||[]).find(item=>item.id===target?.routeId),product=state.products.find(item=>item.id===target?.productId);
+    if(!operator||!target||!route||!product)return toast("A simulação não pôde ser atualizada com os dados atuais.","error");
+    const demand=ui.treeDemand==null?Number(product.demandDaily||0):Number(ui.treeDemand||0),metrics=routeLaborScenario(route,demand);
+    const suggestion=metrics.suggestions.find(item=>item.operatorId===operator.id&&item.targetOperationId===target.id&&item.sourceOperationId===(source?.id||null));
+    if(!suggestion)return toast("Esta oportunidade não está mais disponível. A árvore foi recalculada.","error");
+    const targetBefore=metrics.currentRows.find(item=>item.operation.id===target.id),targetAfter=metrics.simulatedRows.find(item=>item.operation.id===target.id);
+    const sourceBefore=source?metrics.currentRows.find(item=>item.operation.id===source.id):null,sourceAfter=source?metrics.simulatedRows.find(item=>item.operation.id===source.id):null;
+    const buttonData=' data-operator="'+operator.id+'" data-source-operation="'+(source?.id||'')+'" data-target-operation="'+target.id+'"';
+    openModal('<h2>Simulação de movimentação</h2><div class="callout"><span>◎</span><div><strong>'+esc(operator.name)+'</strong><p>'+esc(source?.name||"Disponível sem alocação")+' → '+esc(target.name)+'</p></div></div><div class="impact-grid"><section><span>ANTES DA MOVIMENTAÇÃO</span><div class="mini-stat"><span>Origem</span><strong>'+(sourceBefore?fmt(sourceBefore.balance)+' un.':'Sem origem')+'</strong></div><div class="mini-stat"><span>Destino</span><strong class="text-red">'+fmt(targetBefore?.balance||0)+' un.</strong></div><div class="mini-stat"><span>Capacidade da linha</span><strong>'+fmt(metrics.currentCapacity)+' un./dia</strong></div></section><section class="after"><span>DEPOIS DA MOVIMENTAÇÃO</span><div class="mini-stat"><span>Origem</span><strong>'+(sourceAfter?fmt(sourceAfter.balance)+' un.':'Sem perda')+'</strong></div><div class="mini-stat"><span>Destino</span><strong>'+fmt(targetAfter?.balance||0)+' un.</strong></div><div class="mini-stat"><span>Capacidade da linha</span><strong>'+fmt(metrics.simulatedCapacity)+' un./dia</strong></div></section></div><div class="formula">Ganho no destino: +'+fmt(suggestion.targetGain)+' un./dia\nPerda controlada na origem: '+fmt(suggestion.sourceLoss)+' un./dia\nNovos gargalos após a simulação: '+fmt(metrics.simulatedBottlenecks)+'</div><div class="modal-actions"><button class="btn ghost" data-close-modal>Voltar sem alterar</button><button class="btn secondary" data-action="reject-reallocation"'+buttonData+'>Rejeitar sugestão</button><button class="btn teal" data-action="approve-reallocation"'+buttonData+'>Aprovar movimentação</button></div>');
+  }
   function reallocationDecision(trigger,approved){
     const operator=state.operators.find(item=>item.id===trigger?.dataset.operator),source=state.operations.find(item=>item.id===trigger?.dataset.sourceOperation),target=state.operations.find(item=>item.id===trigger?.dataset.targetOperation);
+    const fromModal=Boolean(trigger?.closest?.("#modal-content"));
     if(!operator||!target)return toast("A sugestão não pôde ser validada com os dados atuais.","error");
     state.reallocationDecisions ||= [];
     if(!approved){
       const decision={id:uid("reallocation"),status:"Rejeitada",operatorId:operator.id,sourceOperationId:source?.id||null,targetOperationId:target.id,decidedAt:new Date().toISOString(),decidedBy:currentUser.email};
-      state.reallocationDecisions.push(decision);persist("Sugestão de remanejamento rejeitada.",{entityType:"reallocation",entityId:decision.id,action:"reject",after:decision});render();return;
+      state.reallocationDecisions.push(decision);if(fromModal)closeModal();persist("Sugestão de remanejamento rejeitada.",{entityType:"reallocation",entityId:decision.id,action:"reject",after:decision});render();return;
     }
     if(!canApproveReallocation())return toast("Seu perfil pode simular, mas não aprovar remanejamentos operacionais.","error");
     if(!operator.isOperational||!qualifiedOperators(target).some(item=>item.id===operator.id))return toast("O operador não está ativo ou habilitado para a operação de destino.","error");
@@ -1139,7 +1194,7 @@
     target.allocatedOperatorId=target.allocatedOperatorIds[0]||null;
     const decision={id:uid("reallocation"),status:"Aprovada",operatorId:operator.id,sourceOperationId:source?.id||null,targetOperationId:target.id,decidedAt:new Date().toISOString(),decidedBy:currentUser.email};
     state.reallocationDecisions.push(decision);
-    persist("Remanejamento aprovado: "+operator.name+" para "+target.name+".",{entityType:"reallocation",entityId:decision.id,action:"approve",before,after:{decision,source,target},reason:"Aprovação explícita no simulador das Árvores Produtivas"});render();
+    if(fromModal)closeModal();persist("Remanejamento aprovado: "+operator.name+" para "+target.name+".",{entityType:"reallocation",entityId:decision.id,action:"approve",before,after:{decision,source,target},reason:"Aprovação explícita no simulador das Árvores Produtivas"});render();
   }
   function capacityTransferModal(operationId){
     const operation=state.operations.find(item=>item.id===operationId),route=(state.routes||[]).find(item=>item.id===operation?.routeId),product=state.products.find(item=>item.id===operation?.productId);

@@ -11,9 +11,11 @@ const previewImport = JSON.parse(readFileSync("src/nomus-import-v2.json", "utf8"
 const previewData = previewImport.data;
 const routeIdsWithOperations = new Set(previewData.operations.map(operation => operation.routeId));
 const activeRouteProductIds = new Set(previewData.routes.filter(route => routeIdsWithOperations.has(route.id)).map(route => route.productId));
+const productiveType = product => ["Acabado","Semiacabado"].includes(product.type);
+const eligibleProduct = product => productiveType(product) && activeRouteProductIds.has(product.id);
 state = {
   ...state,
-  products: previewData.products.map(product => ({...product,isManufactured:activeRouteProductIds.has(product.id),manufacturingEligibility:activeRouteProductIds.has(product.id)?"Elegível":(product.routeIds||[]).length?"Revisão":"Não elegível",manufacturingEligibilityReason:activeRouteProductIds.has(product.id)?"Produto fabricado com roteiro e operações ativas":(product.routeIds||[]).length?"Roteiro ativo sem operações ativas":"Sem roteiro de fabricação ativo"})),
+  products: previewData.products.map(product => ({...product,isManufactured:eligibleProduct(product),manufacturingEligibility:eligibleProduct(product)?"Elegível":productiveType(product)&&(product.routeIds||[]).length?"Revisão":"Não elegível",manufacturingEligibilityReason:eligibleProduct(product)?"Produto fabricado com roteiro e operações ativas":!productiveType(product)?"Classificação diferente de acabado ou semiacabado":(product.routeIds||[]).length?"Roteiro ativo sem operações ativas":"Sem roteiro de fabricação ativo"})),
   routes: previewData.routes,
   operations: previewData.operations,
   resources: previewData.resources,
@@ -23,7 +25,7 @@ state = {
   integrations: {
     nomus:{importId:previewImport.importId,generatedAt:previewImport.generatedAt},
     operatorPolicy:{policyId:"operadores-es-vra-fam-operador-v1",activeOperators:previewData.operators.length},
-    productPolicy:{policyId:"produtos-fabricados-roteiro-operacoes-v1",eligibleProducts:previewData.products.filter(product=>activeRouteProductIds.has(product.id)).length,reviewProducts:previewData.products.filter(product=>!activeRouteProductIds.has(product.id)&&(product.routeIds||[]).length).length}
+    productPolicy:{policyId:"produtos-fabricados-roteiro-operacoes-v1",eligibleProducts:previewData.products.filter(eligibleProduct).length,reviewProducts:previewData.products.filter(product=>productiveType(product)&&!activeRouteProductIds.has(product.id)&&(product.routeIds||[]).length).length}
   }
 };
 let version = 1;
