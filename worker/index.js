@@ -12,14 +12,26 @@ const SESSION_SECONDS = 60 * 60 * 8;
 const PASSWORD_ITERATIONS = 100000;
 const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-roteiro-operacoes-v1";
+const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
 const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
 const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","op-assis","op-maria","op-leidiane","op-roberto","op-lucas","op-leonardo","op-emerson"]);
+const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"];
+const ROLE_PERMISSIONS = {
+  "Direção": ALL_PERMISSION_IDS,
+  "Administrador geral": ALL_PERMISSION_IDS,
+  "Gerente Geral": ["manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"],
+  "Gestor empresarial": ["manage_operations","approve_reallocation","manage_settings","view_audit","view_all_companies"],
+  "Gestor de produção": ["manage_operations","approve_reallocation","view_audit","view_all_companies"],
+  "Assistente administrativo": ["manage_operations","view_all_companies"],
+  "T.I": ["manage_operations","manage_settings","view_audit","backup_restore","view_all_companies"],
+  "Consulta": ["view_all_companies"],
+};
 const MANAGED_PROFILES = [
-  { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Direção", companyIds: ["vra", "fam", "es"], status: "Ativo" },
-  { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme Muniz", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
-  { id: "user-carla", email: "carla@estranhoaudioparts.com.br", name: "Carla Santana", role: "Gerente Geral", companyIds: ["vra", "fam", "es"], status: "Ativo" },
-  { id: "user-luciano", email: "lucianoeapalmoxarifado@gmail.com", name: "Luciano Jefferson", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo" },
-  { id: "user-igor", email: "igor@chamactive.com", name: "Igor Pierre", role: "T.I", companyIds: ["vra", "fam", "es"], status: "Ativo" },
+  { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Direção", companyIds: ["vra", "fam", "es"], status: "Ativo", isOwner: true, permissionIds: ALL_PERMISSION_IDS },
+  { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme Muniz", role: "Administrador geral", companyIds: ["vra", "fam", "es"], status: "Ativo", isSystemAdmin: true, permissionIds: ALL_PERMISSION_IDS },
+  { id: "user-carla", email: "carla@estranhoaudioparts.com.br", name: "Carla Santana", role: "Gerente Geral", companyIds: ["vra", "fam", "es"], status: "Ativo", permissionIds: ROLE_PERMISSIONS["Gerente Geral"] },
+  { id: "user-luciano", email: "lucianoeapalmoxarifado@gmail.com", name: "Luciano Jefferson", role: "Assistente administrativo", companyIds: ["vra", "fam", "es"], status: "Ativo", permissionIds: ROLE_PERMISSIONS["Assistente administrativo"] },
+  { id: "user-igor", email: "igor@chamactive.com", name: "Igor Pierre", role: "T.I", companyIds: ["vra", "fam", "es"], status: "Ativo", permissionIds: ROLE_PERMISSIONS["T.I"] },
 ];
 const INVITE_HASHES = {
   "jessica@estranhoaudioparts.com.br": "087ce9f907d3842ee6e35a301af206e539e5c2136d30fdadc967a475614d3821",
@@ -106,6 +118,29 @@ function sameOrigin(request) {
 
 function normalizedKey(value) {
   return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
+
+function permissionIdsFor(profile) {
+  if (!profile) return [];
+  if (profile.isOwner) return [...ALL_PERMISSION_IDS];
+  const configured = Array.isArray(profile.permissionIds) ? profile.permissionIds : ROLE_PERMISSIONS[profile.role] || [];
+  return [...new Set(configured)].filter(id => ALL_PERMISSION_IDS.includes(id));
+}
+
+function hasPermission(profile, permissionId) {
+  return permissionIdsFor(profile).includes(permissionId);
+}
+
+function userComparable(profile, includeAppearance = true) {
+  if (!profile || typeof profile !== "object") return profile;
+  const copy = { ...profile };
+  if (!includeAppearance) delete copy.appearance;
+  return copy;
+}
+
+function sameUsers(first, second, includeAppearance = true) {
+  const normalize = rows => (Array.isArray(rows) ? rows : []).map(row => userComparable(row, includeAppearance)).sort((a,b) => String(a.id || a.email).localeCompare(String(b.id || b.email)));
+  return JSON.stringify(normalize(first)) === JSON.stringify(normalize(second));
 }
 
 function mergeNomusImport(state) {
@@ -366,13 +401,29 @@ async function loadState(env) {
   const row = await env.DB.prepare("SELECT data, version, updated_at, updated_by FROM app_state WHERE id = ?").bind("main").first();
   if (row) {
     const state = JSON.parse(row.data), users = Array.isArray(state.users) ? state.users : (state.users = []);
+    state.integrations ||= {};
+    const accessPolicyInitial = state.integrations.accessPolicy?.policyId !== ACCESS_POLICY_ID;
     let changed = false, profilesChanged = false;
     for (const managed of MANAGED_PROFILES) {
       const existing = users.find(user => String(user.email || "").toLowerCase() === managed.email);
       if (!existing) { users.push({ ...managed }); changed = true; profilesChanged = true; continue; }
-      const next = { ...managed, id: existing.id || managed.id };
-      for (const key of ["name", "role", "status"]) if (existing[key] !== next[key]) { existing[key] = next[key]; changed = true; profilesChanged = true; }
-      if (JSON.stringify(existing.companyIds || []) !== JSON.stringify(next.companyIds)) { existing.companyIds = [...next.companyIds]; changed = true; profilesChanged = true; }
+      if (existing.name !== managed.name) { existing.name = managed.name; changed = true; profilesChanged = true; }
+      if (accessPolicyInitial) {
+        for (const key of ["role", "status", "isOwner", "isSystemAdmin"]) {
+          if (managed[key] === undefined) delete existing[key]; else existing[key] = managed[key];
+        }
+        existing.companyIds = [...managed.companyIds];
+        existing.permissionIds = [...managed.permissionIds];
+        changed = true; profilesChanged = true;
+      }
+      if (managed.isOwner && (!existing.isOwner || !sameJson(permissionIdsFor(existing), ALL_PERMISSION_IDS))) {
+        existing.isOwner = true; existing.role = "Direção"; existing.status = "Ativo"; existing.permissionIds = [...ALL_PERMISSION_IDS];
+        changed = true; profilesChanged = true;
+      }
+    }
+    if (accessPolicyInitial) {
+      state.integrations.accessPolicy = { policyId: ACCESS_POLICY_ID, administratorEmail: "guilhermeeap.audio@gmail.com", ownerEmail: "jessica@estranhoaudioparts.com.br", appliedAt: new Date().toISOString() };
+      changed = true;
     }
     const importResult = mergeNomusImport(state);
     if (importResult.changed) changed = true;
@@ -388,6 +439,8 @@ async function loadState(env) {
         const audits = [];
         if (profilesChanged) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "access_profile", "user", "managed-profiles", "Perfis de acesso gerenciados sincronizados para VRA, FAM e ES.", now));
+        if (accessPolicyInitial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "system@eap", "access_policy", "user", ACCESS_POLICY_ID, "Guilherme Muniz promovido a Administrador geral com gestão de usuários, perfis e permissões. A titularidade principal de Jessica Rodrigues foi preservada.", JSON.stringify(state.integrations.accessPolicy), now));
         if (importResult.changed) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Estrutura ativa do Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.routesSelected} roteiros, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.workCentersSelected} centros de trabalho.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
         if (operatorPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -516,6 +569,30 @@ async function recentAudit(env, limit = 100) {
   return result.results || [];
 }
 
+function requiredMutationPermission(entityType, action) {
+  if (entityType === "appearance") return null;
+  if (entityType === "user") return "manage_users";
+  if (entityType === "settings") return "manage_settings";
+  if (entityType === "database") return "backup_restore";
+  if (entityType === "reallocation" && action === "approve") return "approve_reallocation";
+  return "manage_operations";
+}
+
+function changedOwner(currentUsers, nextUsers) {
+  const currentOwner = (currentUsers || []).find(user => user.isOwner);
+  const nextOwner = (nextUsers || []).find(user => user.id === currentOwner?.id);
+  return JSON.stringify(currentOwner || null) !== JSON.stringify(nextOwner || null);
+}
+
+function grantsAdministration(currentUsers, nextUsers) {
+  return (nextUsers || []).some(next => {
+    const current = (currentUsers || []).find(user => user.id === next.id || String(user.email || "").toLowerCase() === String(next.email || "").toLowerCase());
+    const wasAdmin = current && (hasPermission(current,"manage_users") || hasPermission(current,"manage_admins"));
+    const isAdmin = hasPermission(next,"manage_users") || hasPermission(next,"manage_admins") || ["Direção","Administrador geral"].includes(next.role);
+    return isAdmin !== Boolean(wasAdmin);
+  });
+}
+
 async function handleApi(request, env, pathname) {
   if (pathname.startsWith("/api/auth/")) return handleAuth(request, env, pathname);
   const session = await currentSession(request, env);
@@ -525,30 +602,48 @@ async function handleApi(request, env, pathname) {
 
   if (pathname === "/api/bootstrap" && request.method === "GET") {
     const data = await loadState(env);
-    const audit = await recentAudit(env, 120);
-    return json({ ...data, audit, user: { ...user, role: profile.role } });
+    const audit = hasPermission(profile,"view_audit") ? await recentAudit(env, 120) : [];
+    return json({ ...data, audit, user: { ...user, role: profile.role, permissionIds: permissionIdsFor(profile), isOwner: Boolean(profile.isOwner) } });
   }
-  if (pathname === "/api/audit" && request.method === "GET") return json({ audit: await recentAudit(env, 300), user });
+  if (pathname === "/api/audit" && request.method === "GET") {
+    if (!hasPermission(profile,"view_audit")) return json({ error: "Seu perfil não possui permissão para consultar a auditoria." }, 403);
+    return json({ audit: await recentAudit(env, 300), user });
+  }
   if (pathname === "/api/state" && request.method === "PUT") {
     const body = await request.json();
     if (!body || typeof body.state !== "object" || Array.isArray(body.state)) return json({ error: "Estado inválido" }, 400);
     const current = await loadState(env);
     if (Number(body.version) !== Number(current.version)) return json({ error: "CONFLICT", current }, 409);
+    const entityType = String(body.entityType || "system").slice(0, 80);
+    const action = String(body.action || "update").slice(0, 40);
+    const requiredPermission = requiredMutationPermission(entityType, action);
+    if (requiredPermission && !hasPermission(profile,requiredPermission)) return json({ error: "Seu perfil não possui permissão para realizar esta alteração." }, 403);
+    const currentUsers = current.state.users || [], nextUsers = body.state.users || [];
+    const usersChanged = !sameUsers(currentUsers,nextUsers,true);
+    if (entityType === "appearance") {
+      const currentOthers = currentUsers.filter(item=>item.id!==profile.id), nextOthers = nextUsers.filter(item=>item.id!==profile.id);
+      if (!sameUsers(currentUsers,nextUsers,false) || !sameUsers(currentOthers,nextOthers,true)) return json({ error: "A preferência visual só pode alterar o perfil da sessão atual." }, 403);
+    } else if (usersChanged) {
+      if (entityType !== "user" || !hasPermission(profile,"manage_users")) return json({ error: "Alterações de usuários exigem a permissão Gerenciar usuários." }, 403);
+      if (changedOwner(currentUsers,nextUsers) && !profile.isOwner) return json({ error: "A proprietária principal não pode ser alterada por outro administrador." }, 403);
+      if (grantsAdministration(currentUsers,nextUsers) && !hasPermission(profile,"manage_admins")) return json({ error: "Seu perfil não pode conceder ou revogar administração." }, 403);
+      if (nextUsers.some(item=>!Array.isArray(item.permissionIds)||item.permissionIds.some(id=>!ALL_PERMISSION_IDS.includes(id)))) return json({ error: "A matriz de permissões contém valores inválidos." }, 400);
+    }
     const nextVersion = current.version + 1;
     const now = new Date().toISOString();
     const summary = String(body.summary || "Dados produtivos atualizados").slice(0, 500);
-    const entityType = String(body.entityType || "system").slice(0, 80);
     const entityId = String(body.entityId || "main").slice(0, 120);
     const reason = body.reason ? String(body.reason).slice(0, 500) : null;
     await env.DB.batch([
       env.DB.prepare("UPDATE app_state SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?")
         .bind(nextVersion, JSON.stringify(body.state), now, user.email, "main", current.version),
       env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, before_value, after_value, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(user.id, user.email, String(body.action || "update").slice(0, 40), entityType, entityId, summary, body.before ? JSON.stringify(body.before).slice(0, 5000) : null, body.after ? JSON.stringify(body.after).slice(0, 5000) : null, reason, now),
+        .bind(user.id, user.email, action, entityType, entityId, summary, body.before ? JSON.stringify(body.before).slice(0, 5000) : null, body.after ? JSON.stringify(body.after).slice(0, 5000) : null, reason, now),
     ]);
     return json({ ok: true, version: nextVersion, updatedAt: now, updatedBy: user.email });
   }
   if (pathname === "/api/backup" && request.method === "GET") {
+    if (!hasPermission(profile,"backup_restore")) return json({ error: "Seu perfil não possui permissão para exportar backups." }, 403);
     const data = await loadState(env);
     return new Response(JSON.stringify({ exportedAt: new Date().toISOString(), ...data }, null, 2), {
       headers: { "content-type": "application/json", "content-disposition": "attachment; filename=eap-capacidade-backup.json", "cache-control": "no-store" },

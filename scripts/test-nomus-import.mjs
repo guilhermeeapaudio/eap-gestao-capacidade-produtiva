@@ -71,9 +71,21 @@ assert.ok(imported.products.filter(product => product.isManufactured).every(prod
   product.manufacturingRouteCount > 0 &&
   product.manufacturingOperationCount > 0
 ));
+const jessica = imported.users.find(user => user.email === "jessica@estranhoaudioparts.com.br");
+const guilherme = imported.users.find(user => user.email === "guilhermeeap.audio@gmail.com");
+assert.equal(jessica.role, "Direção");
+assert.equal(jessica.isOwner, true);
+assert.ok(jessica.permissionIds.includes("manage_admins"));
+assert.equal(guilherme.role, "Administrador geral");
+assert.equal(guilherme.isSystemAdmin, true);
+assert.ok(guilherme.permissionIds.includes("manage_users"));
+assert.ok(guilherme.permissionIds.includes("manage_admins"));
+assert.equal(imported.integrations.accessPolicy.ownerEmail, jessica.email);
+assert.equal(imported.integrations.accessPolicy.administratorEmail, guilherme.email);
 assert.ok(audits.some(entry => entry.includes("nomus_import")));
 assert.ok(audits.some(entry => entry.includes("operator_policy")));
 assert.ok(audits.some(entry => entry.includes("product_policy")));
+assert.ok(audits.some(entry => entry.includes("access_policy")));
 
 const versionAfterImport = row.version;
 await context.__worker.fetch(new Request("https://eap.example/api/auth/status"), { DB });

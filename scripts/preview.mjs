@@ -32,7 +32,9 @@ let version = 1;
 let previewPassword = null;
 const sessions = new Set();
 const audit = [{ id: 1, actor_email: "preview@eap.local", action: "seed", entity_type: "database", summary: "Base inicial carregada no preview.", created_at: new Date().toISOString() }];
-const previewUser = { id: "preview", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Administrador do grupo" };
+const previewEmail = String(process.env.EAP_PREVIEW_USER_EMAIL || "guilhermeeap.audio@gmail.com").toLowerCase();
+const previewProfile = state.users.find(user => String(user.email || "").toLowerCase() === previewEmail) || state.users[0];
+const previewUser = { id: previewProfile.id, email: previewProfile.email, name: previewProfile.name, role: previewProfile.role, permissionIds: previewProfile.permissionIds || [], isOwner: Boolean(previewProfile.isOwner) };
 
 const sendJson = (response, data, status = 200, headers = {}) => {
   response.writeHead(status, {"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers});
