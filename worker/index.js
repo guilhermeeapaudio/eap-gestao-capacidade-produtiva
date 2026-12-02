@@ -3,6 +3,7 @@ const CSS = __EAP_CSS__;
 const CLIENT_JS = __EAP_JS__;
 const INITIAL_STATE = __EAP_SEED__;
 const NOMUS_IMPORT = __EAP_NOMUS_IMPORT__;
+const NOMUS_CONSISTENCY_POLICY = __EAP_NOMUS_CONSISTENCY__;
 
 const SESSION_COOKIE = "eap_session";
 const SESSION_SECONDS = 60 * 60 * 8;
@@ -262,6 +263,97 @@ function sameJson(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+function isInactiveStatus(value) {
+  return ["inativo", "inativa"].includes(normalizedKey(value));
+}
+
+function applyConsistencyPolicy(state) {
+  if (!NOMUS_CONSISTENCY_POLICY?.policyId) return { changed: false, initial: false, summary: null };
+  state.integrations ||= {};
+  const beforePolicy = state.integrations.consistencyPolicy;
+  const inactive = NOMUS_CONSISTENCY_POLICY.inactiveSourceIds || {};
+  const sets = Object.fromEntries(Object.entries(inactive).map(([key, values]) => [key, new Set((values || []).map(String))]));
+  let changed = false;
+  const retiredCounts = { products: 0, routes: 0, resources: 0, workCenters: 0, activities: 0, operators: 0 };
+
+  const retire = (collection, setKey, status = "Inativo") => {
+    const blocked = sets[setKey] || new Set();
+    for (const item of state[collection] || []) {
+      if (item.source !== "Nomus" || !blocked.has(String(item.sourceId))) continue;
+      retiredCounts[setKey] += 1;
+      if (item.status !== status) { item.status = status; changed = true; }
+      if (item.sourceStatus !== "Inativo") { item.sourceStatus = "Inativo"; changed = true; }
+      if (item.activeInAnalysis !== false) { item.activeInAnalysis = false; changed = true; }
+      if (setKey === "routes") {
+        if (item.isStandard !== false) { item.isStandard = false; changed = true; }
+        if (item.isCapacityRoute !== false) { item.isCapacityRoute = false; changed = true; }
+      }
+      if (setKey === "operators") {
+        if (item.isOperational !== false) { item.isOperational = false; changed = true; }
+        if (item.operationalStatus !== "Inativo") { item.operationalStatus = "Inativo"; changed = true; }
+        if (item.operationalReason !== "Funcionário inativo no Nomus; histórico preservado") { item.operationalReason = "Funcionário inativo no Nomus; histórico preservado"; changed = true; }
+        for (const link of item.links || []) if (link.status !== "Inativo") { link.status = "Inativo"; changed = true; }
+      }
+    }
+  };
+
+  retire("products", "products");
+  retire("routes", "routes");
+  retire("resources", "resources");
+  retire("workCenters", "workCenters");
+  retire("activities", "activities");
+  retire("operators", "operators");
+
+  const products = new Map((state.products || []).map(item => [item.id, item]));
+  const routes = new Map((state.routes || []).map(item => [item.id, item]));
+  const resources = new Map((state.resources || []).map(item => [item.id, item]));
+  const workCenters = new Map((state.workCenters || []).map(item => [item.id, item]));
+  const operationIssues = { inactiveParent: 0, missingActiveResource: 0, missingActiveWorkCenter: 0, zeroCycle: 0, active: 0 };
+
+  for (const operation of state.operations || []) {
+    const product = products.get(operation.productId), route = routes.get(operation.routeId);
+    const resource = operation.resourceId ? resources.get(operation.resourceId) : null;
+    const workCenter = operation.workCenterId ? workCenters.get(operation.workCenterId) : null;
+    const inactiveParent = !product || !route || isInactiveStatus(product.status) || isInactiveStatus(route.status) || product.activeInAnalysis === false || route.activeInAnalysis === false;
+    const missingResource = !resource || isInactiveStatus(resource.status) || resource.activeInAnalysis === false;
+    const missingWorkCenter = !workCenter || isInactiveStatus(workCenter.status) || workCenter.activeInAnalysis === false;
+    const zeroCycle = !(Number(operation.seconds) > 0);
+    let nextStatus = "Ativa", nextCapacity = true, reason = "";
+    if (inactiveParent) {
+      nextStatus = "Inativa"; nextCapacity = false; reason = "Auditoria EAP: produto ou roteiro inativo no Nomus"; operationIssues.inactiveParent += 1;
+    } else if (missingResource || missingWorkCenter || zeroCycle) {
+      nextStatus = "Tempo a validar"; nextCapacity = false;
+      const reasons = [];
+      if (missingResource) { reasons.push("recurso ativo ausente"); operationIssues.missingActiveResource += 1; }
+      if (missingWorkCenter) { reasons.push("centro de trabalho ativo ausente"); operationIssues.missingActiveWorkCenter += 1; }
+      if (zeroCycle) { reasons.push("tempo de ciclo ausente"); operationIssues.zeroCycle += 1; }
+      reason = "Auditoria EAP: " + reasons.join(", ");
+    } else {
+      operationIssues.active += 1;
+    }
+    if (nextStatus !== "Ativa" || String(operation.operationalReason || "").startsWith("Auditoria EAP:")) {
+      if (operation.status !== nextStatus) { operation.status = nextStatus; changed = true; }
+      if (operation.isCapacityOperation !== nextCapacity) { operation.isCapacityOperation = nextCapacity; changed = true; }
+      if (reason && operation.operationalReason !== reason) { operation.operationalReason = reason; changed = true; }
+      if (!reason && operation.operationalReason) { delete operation.operationalReason; changed = true; }
+    }
+  }
+
+  const summary = {
+    policyId: NOMUS_CONSISTENCY_POLICY.policyId,
+    generatedAt: NOMUS_CONSISTENCY_POLICY.generatedAt,
+    rule: NOMUS_CONSISTENCY_POLICY.rule,
+    retiredCounts,
+    operationIssues,
+    sourceFreshness: NOMUS_CONSISTENCY_POLICY.freshness,
+  };
+  if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
+    state.integrations.consistencyPolicy = { ...summary, appliedAt: new Date().toISOString() };
+    changed = true;
+  }
+  return { changed, summary, initial: beforePolicy?.policyId !== NOMUS_CONSISTENCY_POLICY.policyId };
+}
+
 function applyOperatorPolicy(state) {
   state.integrations ||= {};
   const operators = Array.isArray(state.operators) ? state.operators : (state.operators = []);
@@ -283,7 +375,7 @@ function applyOperatorPolicy(state) {
       if (!allowed) outsideLinks += 1;
     }
     const legacySeed = LEGACY_SEED_OPERATOR_IDS.has(operator.id) && operator.source !== "Nomus";
-    const nextOperational = hasOperationalLink && operator.status !== "Inativo" && !duplicateCanonical && !legacySeed;
+    const nextOperational = hasOperationalLink && !isInactiveStatus(operator.status) && operator.activeInAnalysis !== false && !duplicateCanonical && !legacySeed;
     if (operator.isOperational !== nextOperational) { operator.isOperational = nextOperational; changed = true; }
     const nextOperationalStatus = nextOperational ? "Ativo" : "Inativo";
     if (operator.operationalStatus !== nextOperationalStatus) { operator.operationalStatus = nextOperationalStatus; changed = true; }
@@ -354,12 +446,12 @@ function applyProductPolicy(state) {
   const operations = Array.isArray(state.operations) ? state.operations : [];
   const activeRoutesByProduct = new Map(), activeOperationsByRoute = new Map();
   for (const route of routes) {
-    if (["inativo", "inativa"].includes(normalizedKey(route.status))) continue;
+    if (isInactiveStatus(route.status) || route.activeInAnalysis === false) continue;
     if (!activeRoutesByProduct.has(route.productId)) activeRoutesByProduct.set(route.productId, []);
     activeRoutesByProduct.get(route.productId).push(route);
   }
   for (const operation of operations) {
-    if (["inativo", "inativa"].includes(normalizedKey(operation.status))) continue;
+    if (!["ativo", "ativa"].includes(normalizedKey(operation.status)) || operation.isCapacityOperation === false) continue;
     if (!activeOperationsByRoute.has(operation.routeId)) activeOperationsByRoute.set(operation.routeId, []);
     activeOperationsByRoute.get(operation.routeId).push(operation);
   }
@@ -369,7 +461,7 @@ function applyProductPolicy(state) {
     const productRoutes = activeRoutesByProduct.get(product.id) || [];
     const operationCount = productRoutes.reduce((sum, route) => sum + (activeOperationsByRoute.get(route.id) || []).length, 0);
     const classified = ["acabado", "semiacabado"].includes(normalizedKey(product.type));
-    const active = !["inativo", "inativa"].includes(normalizedKey(product.status));
+    const active = !isInactiveStatus(product.status) && product.activeInAnalysis !== false;
     const isManufactured = active && classified && productRoutes.length > 0 && operationCount > 0;
     const eligibility = isManufactured ? "Elegível" : active && classified && productRoutes.length > 0 ? "Revisão" : "Não elegível";
     const reason = isManufactured ? "Produto fabricado com roteiro e operações ativas" :
@@ -427,6 +519,8 @@ async function loadState(env) {
     }
     const importResult = mergeNomusImport(state);
     if (importResult.changed) changed = true;
+    const consistencyResult = applyConsistencyPolicy(state);
+    if (consistencyResult.changed) changed = true;
     const operatorPolicyResult = applyOperatorPolicy(state);
     if (operatorPolicyResult.changed) changed = true;
     const productPolicyResult = applyProductPolicy(state);
@@ -441,6 +535,8 @@ async function loadState(env) {
           .bind("system", "system@eap", "access_profile", "user", "managed-profiles", "Perfis de acesso gerenciados sincronizados para VRA, FAM e ES.", now));
         if (accessPolicyInitial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "access_policy", "user", ACCESS_POLICY_ID, "Guilherme Muniz promovido a Administrador geral com gestão de usuários, perfis e permissões. A titularidade principal de Jessica Rodrigues foi preservada.", JSON.stringify(state.integrations.accessPolicy), now));
+        if (consistencyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "datahub@eap", "consistency_policy", "database", NOMUS_CONSISTENCY_POLICY.policyId, "Auditoria de coerência aplicada: registros explicitamente inativos foram retirados das análises, preservando o histórico. Operações sem recurso, centro de trabalho ou tempo válido foram colocadas em conferência.", JSON.stringify(consistencyResult.summary).slice(0, 5000), now));
         if (importResult.changed) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Estrutura ativa do Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.routesSelected} roteiros, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.workCentersSelected} centros de trabalho.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
         if (operatorPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")

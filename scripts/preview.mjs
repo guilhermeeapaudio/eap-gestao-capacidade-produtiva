@@ -8,6 +8,7 @@ const files = {
 };
 let state = JSON.parse(readFileSync("src/seed.json", "utf8"));
 const previewImport = JSON.parse(readFileSync("src/nomus-import-v2.json", "utf8"));
+const previewConsistency = JSON.parse(readFileSync("src/nomus-consistency-policy.json", "utf8"));
 const previewData = previewImport.data;
 const routeIdsWithOperations = new Set(previewData.operations.map(operation => operation.routeId));
 const activeRouteProductIds = new Set(previewData.routes.filter(route => routeIdsWithOperations.has(route.id)).map(route => route.productId));
@@ -25,7 +26,8 @@ state = {
   integrations: {
     nomus:{importId:previewImport.importId,generatedAt:previewImport.generatedAt},
     operatorPolicy:{policyId:"operadores-es-vra-fam-operador-v1",activeOperators:previewData.operators.length},
-    productPolicy:{policyId:"produtos-fabricados-roteiro-operacoes-v1",eligibleProducts:previewData.products.filter(eligibleProduct).length,reviewProducts:previewData.products.filter(product=>productiveType(product)&&!activeRouteProductIds.has(product.id)&&(product.routeIds||[]).length).length}
+    productPolicy:{policyId:"produtos-fabricados-roteiro-operacoes-v1",eligibleProducts:previewData.products.filter(eligibleProduct).length,reviewProducts:previewData.products.filter(product=>productiveType(product)&&!activeRouteProductIds.has(product.id)&&(product.routeIds||[]).length).length},
+    consistencyPolicy:{policyId:previewConsistency.policyId,generatedAt:previewConsistency.generatedAt,retiredCounts:previewConsistency.audit.retiredCounts,operationIssues:{...previewConsistency.audit.operationIssues,active:previewData.operations.filter(operation=>operation.seconds>0&&operation.resourceId&&operation.workCenterId).length}}
   }
 };
 let version = 1;
@@ -71,4 +73,4 @@ http.createServer(async (request, response) => {
   if (pathname === "/api/backup") return sendJson(response,{exportedAt:new Date().toISOString(),state,version});
   if (files[pathname]) { response.setHeader("content-type", files[pathname][0]); return response.end(files[pathname][1]); }
   response.statusCode = 404; response.end("Not found");
-}).listen(Number(process.env.EAP_PREVIEW_PORT || 4174), "127.0.0.1", () => console.log("http://127.0.0.1:" + Number(process.env.EAP_PREVIEW_PORT || 4174)));
+}).listen(Number(process.env.EAP_PREVIEW_PORT || 4175), "127.0.0.1", () => console.log("http://127.0.0.1:" + Number(process.env.EAP_PREVIEW_PORT || 4175)));

@@ -64,12 +64,28 @@ assert.ok(imported.operators.filter(operator => operator.isOperational).every(op
 ));
 assert.equal(imported.integrations.operatorPolicy.duplicateCodes, 0);
 assert.equal(imported.integrations.productPolicy.policyId, "produtos-fabricados-roteiro-operacoes-v1");
-assert.equal(imported.integrations.productPolicy.eligibleProducts, 601);
-assert.equal(imported.integrations.productPolicy.reviewProducts, 2);
+assert.equal(imported.integrations.productPolicy.eligibleProducts, 355);
+assert.equal(imported.integrations.productPolicy.reviewProducts, 160);
 assert.ok(imported.products.filter(product => product.isManufactured).every(product =>
   ["Acabado", "Semiacabado"].includes(product.type) &&
   product.manufacturingRouteCount > 0 &&
   product.manufacturingOperationCount > 0
+));
+assert.equal(imported.integrations.consistencyPolicy.policyId, "nomus-consistency-active-only-2026-12-02-v1");
+assert.deepEqual(imported.integrations.consistencyPolicy.retiredCounts, {
+  products: 230, routes: 104, resources: 20, workCenters: 0, activities: 0, operators: 0,
+});
+assert.equal(imported.operators.filter(operator => operator.isOperational).length, 92);
+assert.ok(imported.operations.some(operation => operation.status === "Tempo a validar" && operation.isCapacityOperation === false));
+assert.ok(imported.operations.some(operation => operation.status === "Inativa" && operation.isCapacityOperation === false));
+const activeProducts = imported.products.filter(product => product.isManufactured);
+assert.equal(new Set(activeProducts.map(product => String(product.code).trim().toUpperCase())).size, activeProducts.length);
+const productIds = new Set(imported.products.map(product => product.id));
+const routeIds = new Set(imported.routes.map(route => route.id));
+const resourceIds = new Set(imported.resources.filter(resource => resource.status !== "Inativo").map(resource => resource.id));
+const workCenterIds = new Set(imported.workCenters.filter(center => center.status !== "Inativo").map(center => center.id));
+assert.ok(imported.operations.filter(operation => operation.status === "Ativa").every(operation =>
+  productIds.has(operation.productId) && routeIds.has(operation.routeId) && resourceIds.has(operation.resourceId) && workCenterIds.has(operation.workCenterId) && operation.seconds > 0
 ));
 const jessica = imported.users.find(user => user.email === "jessica@estranhoaudioparts.com.br");
 const guilherme = imported.users.find(user => user.email === "guilhermeeap.audio@gmail.com");
@@ -86,6 +102,7 @@ assert.ok(audits.some(entry => entry.includes("nomus_import")));
 assert.ok(audits.some(entry => entry.includes("operator_policy")));
 assert.ok(audits.some(entry => entry.includes("product_policy")));
 assert.ok(audits.some(entry => entry.includes("access_policy")));
+assert.ok(audits.some(entry => entry.includes("consistency_policy")));
 
 const versionAfterImport = row.version;
 await context.__worker.fetch(new Request("https://eap.example/api/auth/status"), { DB });
