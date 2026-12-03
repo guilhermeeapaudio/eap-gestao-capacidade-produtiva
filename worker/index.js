@@ -13,9 +13,11 @@ const SESSION_SECONDS = 60 * 60 * 8;
 const PASSWORD_ITERATIONS = 100000;
 const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-roteiro-operacoes-v1";
+const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
 const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
 const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","op-assis","op-maria","op-leidiane","op-roberto","op-lucas","op-leonardo","op-emerson"]);
+const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
 const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"];
 const ROLE_PERMISSIONS = {
   "Direção": ALL_PERMISSION_IDS,
@@ -141,6 +143,15 @@ function userComparable(profile, includeAppearance = true) {
 
 function sameUsers(first, second, includeAppearance = true) {
   const normalize = rows => (Array.isArray(rows) ? rows : []).map(row => userComparable(row, includeAppearance)).sort((a,b) => String(a.id || a.email).localeCompare(String(b.id || b.email)));
+  return JSON.stringify(normalize(first)) === JSON.stringify(normalize(second));
+}
+
+function sameUsersExcept(first, second, excludedFields = []) {
+  const normalize = rows => (Array.isArray(rows) ? rows : []).map(row => {
+    const copy = { ...row };
+    for (const field of excludedFields) delete copy[field];
+    return copy;
+  }).sort((a,b) => String(a.id || a.email).localeCompare(String(b.id || b.email)));
   return JSON.stringify(normalize(first)) === JSON.stringify(normalize(second));
 }
 
@@ -488,6 +499,40 @@ function applyProductPolicy(state) {
   return { changed, summary, initial: beforePolicy?.policyId !== PRODUCT_POLICY_ID };
 }
 
+function applyResourcePolicy(state) {
+  state.integrations ||= {};
+  const beforePolicy = state.integrations.resourcePolicy;
+  let changed = false, retiredLegacyResources = 0, officialResources = 0;
+  const workCenters = new Map((state.workCenters || []).map(center => [center.id, center]));
+
+  for (const resource of state.resources || []) {
+    if (resource.source === "Nomus") {
+      officialResources += 1;
+      const center = workCenters.get(resource.workCenterId);
+      const officialDescription = center?.name || resource.sector || resource.description || "Descrição não informada no Nomus";
+      if (resource.officialDescription !== officialDescription) { resource.officialDescription = officialDescription; changed = true; }
+      continue;
+    }
+    if (!LEGACY_SEED_RESOURCE_IDS.has(resource.id)) continue;
+    retiredLegacyResources += 1;
+    if (resource.status !== "Inativo") { resource.status = "Inativo"; changed = true; }
+    if (resource.activeInAnalysis !== false) { resource.activeInAnalysis = false; changed = true; }
+    if (resource.sourceStatus !== "Substituído pelo cadastro oficial Nomus") { resource.sourceStatus = "Substituído pelo cadastro oficial Nomus"; changed = true; }
+  }
+
+  const summary = {
+    policyId: RESOURCE_POLICY_ID,
+    officialResources,
+    retiredLegacyResources,
+    criterion: "Nome e descrição oficiais do Nomus; recursos genéricos preservados apenas no histórico",
+  };
+  if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
+    state.integrations.resourcePolicy = { ...summary, appliedAt: new Date().toISOString() };
+    changed = true;
+  }
+  return { changed, summary, initial: beforePolicy?.policyId !== RESOURCE_POLICY_ID };
+}
+
 async function loadState(env) {
   if (!env.DB) throw new Error("Banco D1 indisponível");
   const row = await env.DB.prepare("SELECT data, version, updated_at, updated_by FROM app_state WHERE id = ?").bind("main").first();
@@ -525,6 +570,8 @@ async function loadState(env) {
     if (operatorPolicyResult.changed) changed = true;
     const productPolicyResult = applyProductPolicy(state);
     if (productPolicyResult.changed) changed = true;
+    const resourcePolicyResult = applyResourcePolicy(state);
+    if (resourcePolicyResult.changed) changed = true;
     if (changed) {
       const nextVersion = Number(row.version) + 1, now = new Date().toISOString();
       const updated = await env.DB.prepare("UPDATE app_state SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?")
@@ -543,6 +590,8 @@ async function loadState(env) {
           .bind("system", "system@eap", "operator_policy", "operator", OPERATOR_POLICY_ID, "Cadastro operacional padronizado: " + operatorPolicyResult.summary.activeOperators + " operadores ativos de ES, VRA e FAM, todos classificados como OPERADOR. Registros inativos foram preservados.", JSON.stringify(operatorPolicyResult.summary), now));
         if (productPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "product_policy", "product", PRODUCT_POLICY_ID, "Base produtiva filtrada: " + productPolicyResult.summary.eligibleProducts + " produtos fabricados elegíveis, " + productPolicyResult.summary.reviewProducts + " em revisão e " + productPolicyResult.summary.excludedProducts + " preservados fora das análises.", JSON.stringify(productPolicyResult.summary), now));
+        if (resourcePolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "datahub@eap", "resource_policy", "resource", RESOURCE_POLICY_ID, "Recursos oficiais do Nomus aplicados. Códigos genéricos VRA-Rxx, FAM-Rxx e ES-Rxx foram retirados das análises e preservados somente para rastreabilidade histórica.", JSON.stringify(resourcePolicyResult.summary), now));
         if (audits.length) await env.DB.batch(audits);
         return { state, version: nextVersion, updatedAt: now, updatedBy: importResult.changed ? "datahub@eap" : "system-policy" };
       }
@@ -666,7 +715,7 @@ async function recentAudit(env, limit = 100) {
 }
 
 function requiredMutationPermission(entityType, action) {
-  if (entityType === "appearance") return null;
+  if (entityType === "appearance" || entityType === "workspace") return null;
   if (entityType === "user") return "manage_users";
   if (entityType === "settings") return "manage_settings";
   if (entityType === "database") return "backup_restore";
@@ -719,6 +768,9 @@ async function handleApi(request, env, pathname) {
     if (entityType === "appearance") {
       const currentOthers = currentUsers.filter(item=>item.id!==profile.id), nextOthers = nextUsers.filter(item=>item.id!==profile.id);
       if (!sameUsers(currentUsers,nextUsers,false) || !sameUsers(currentOthers,nextOthers,true)) return json({ error: "A preferência visual só pode alterar o perfil da sessão atual." }, 403);
+    } else if (entityType === "workspace") {
+      const currentOthers = currentUsers.filter(item=>item.id!==profile.id), nextOthers = nextUsers.filter(item=>item.id!==profile.id);
+      if (!sameUsersExcept(currentUsers,nextUsers,["workspace"]) || !sameUsers(currentOthers,nextOthers,true)) return json({ error: "As preferências de navegação só podem alterar o perfil da sessão atual." }, 403);
     } else if (usersChanged) {
       if (entityType !== "user" || !hasPermission(profile,"manage_users")) return json({ error: "Alterações de usuários exigem a permissão Gerenciar usuários." }, 403);
       if (changedOwner(currentUsers,nextUsers) && !profile.isOwner) return json({ error: "A proprietária principal não pode ser alterada por outro administrador." }, 403);
