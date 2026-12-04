@@ -118,17 +118,18 @@
     if(offline&&state)toast("Conexão perdida: o EAP permanece em modo consulta e bloqueia gravações.","error");
   }
   async function installEapApp(){
-    if(deferredInstallPrompt){deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$$('[data-install-app]').forEach(button=>button.hidden=true);if(choice.outcome==="accepted")toast("Instalação do EAP iniciada.","success");return;}
-    const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
-    openModal('<h2>Instalar o aplicativo EAP</h2><div class="callout"><span>▣</span><div><strong>'+(ios?'Instalação no iPhone ou iPad':'Instalação neste dispositivo')+'</strong><p>'+(ios?'No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.':'Abra o menu do navegador e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.')+'</p></div></div><div class="detail-section"><h3>O que permanece integrado</h3><div class="mini-stat"><span>Dados e usuários</span><strong>D1 central</strong></div><div class="mini-stat"><span>Atualizações</span><strong>Automáticas</strong></div><div class="mini-stat"><span>Segurança</span><strong>Mesma sessão EAP</strong></div></div><div class="modal-actions"><button class="btn secondary" data-close-modal>Entendido</button></div>');
+    if(deferredInstallPrompt){deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;if(choice.outcome==="accepted"){$$('[data-install-app].top-install').forEach(button=>button.hidden=true);toast("Instalação do EAP iniciada.","success");}return;}
+    const agent=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(agent),android=/android/i.test(agent);
+    const instruction=ios?'No Safari, toque no botão Compartilhar e escolha “Adicionar à Tela de Início”.':android?'No Chrome, abra o menu ⋮, toque em “Adicionar à tela inicial” e confirme em “Instalar”.':'No Chrome ou Edge, abra o menu ⋮, entre em “Apps” e escolha “Instalar EAP – Capacidade Produtiva”. Você também pode usar o ícone de instalação na barra de endereço.';
+    openModal('<h2>Instalar o aplicativo EAP</h2><div class="callout"><span>▣</span><div><strong>Instalação neste dispositivo</strong><p>'+instruction+'</p></div></div><div class="detail-section"><h3>O que permanece integrado</h3><div class="mini-stat"><span>Dados e usuários</span><strong>D1 central</strong></div><div class="mini-stat"><span>Atualizações</span><strong>Automáticas</strong></div><div class="mini-stat"><span>Segurança</span><strong>Mesma sessão EAP</strong></div></div><div class="modal-actions"><button class="btn secondary" data-close-modal>Entendido</button></div>');
   }
   function setupPwa(){
     updateConnectionState();addEventListener("online",()=>{updateConnectionState();toast("Conexão restabelecida. Recarregando dados oficiais…","success");setTimeout(()=>location.reload(),700);});addEventListener("offline",updateConnectionState);
     if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{scope:"/"}).then(registration=>registration.update()).catch(()=>{}));
-    const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
-    if(ios&&!standalone)$$('[data-install-app]').forEach(button=>button.hidden=false);
-    addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;$$('[data-install-app]').forEach(button=>button.hidden=false);});
-    addEventListener("appinstalled",()=>{$$('[data-install-app]').forEach(button=>button.hidden=true);toast("EAP instalado. As próximas versões serão atualizadas automaticamente.","success");});
+    const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,installButtons=()=>$$('[data-install-app].top-install');
+    installButtons().forEach(button=>button.hidden=standalone);
+    addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButtons().forEach(button=>button.hidden=false);});
+    addEventListener("appinstalled",()=>{installButtons().forEach(button=>button.hidden=true);toast("EAP instalado. As próximas versões serão atualizadas automaticamente.","success");});
     document.addEventListener("click",event=>{if(event.target.closest("[data-install-app]"))installEapApp();});
   }
 
@@ -145,9 +146,16 @@
     }
   }
 
+  function setAssistantAvailability(available){
+    const button=$("#ai-assistant-button"),assistant=$("#ai-assistant");
+    if(button)button.hidden=!available;
+    if(assistant){assistant.hidden=!available;if(!available)assistant.classList.remove("open");}
+  }
+
   function showEntry(auth) {
     const entry = $("#entry");
     const params = new URLSearchParams(location.search), invite = params.get("convite") || "", invitedEmail = params.get("usuario") || "", setup = Boolean(invite) && !auth.authenticated;
+    setAssistantAvailability(false);
     entry.hidden = false;
     $("#login-email").value = auth.user?.email || invitedEmail;
     $("#login-form").dataset.mode = setup ? "setup" : "login";
@@ -211,7 +219,7 @@
       loadAppearance();
       const profile=appearanceProfile(),preferred=launchView||profile?.workspace?.startView;
       if (preferred && NAV.some(item=>item[0]===preferred)) ui.view=preferred;
-      particleStop?.(); entryBeamStop?.(); $("#entry").hidden = true; $("#app").hidden = false;
+      particleStop?.(); entryBeamStop?.(); $("#entry").hidden = true; $("#app").hidden = false; setAssistantAvailability(true);
       setupShell(); initAssistant(); render();
     } catch (error) {
       $("#entry-welcome").hidden = true; $("#login-error").textContent = error.message; $("#login-error").hidden = false;

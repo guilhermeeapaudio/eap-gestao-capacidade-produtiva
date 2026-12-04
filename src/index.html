@@ -78,7 +78,7 @@
           <label class="search"><span>⌕</span><input id="global-search" placeholder="Pesquisar em toda a plataforma" autocomplete="off"><kbd>⌘ K</kbd></label>
           <label class="company-select"><span>Empresa</span><select id="company-filter"><option value="all">Visão geral do Grupo EAP</option></select></label>
           <button class="top-icon" id="notifications" aria-label="Alertas"><span>3</span>◌</button>
-          <button class="pwa-install top-install" type="button" data-install-app hidden title="Instalar aplicativo EAP">▣ <span>INSTALAR</span></button>
+          <button class="pwa-install top-install" type="button" data-install-app title="Instalar aplicativo EAP" aria-label="Instalar aplicativo EAP">▣ <span>INSTALAR APP</span></button>
           <button class="user-chip" id="user-chip" type="button"><span class="avatar" id="user-avatar">JR</span><span class="user-copy"><strong id="user-name">Usuário EAP</strong><small>Administrador do grupo</small></span></button>
           <button class="session-exit" id="logout-button" type="button" title="Encerrar sessão">SAIR</button>
         </div>
@@ -91,11 +91,11 @@
   <div id="modal" class="modal-backdrop" hidden><div class="modal" role="dialog" aria-modal="true"><button class="modal-close" data-close-modal>×</button><div id="modal-content"></div></div></div>
   <div id="toast-stack" class="toast-stack"></div>
   <div id="offline-banner" class="offline-banner" hidden><span>SEM CONEXÃO</span><strong>Modo consulta ativo</strong><small>Alterações ficam bloqueadas até a sincronização.</small></div>
-  <button id="ai-assistant-button" class="ai-assistant-button" type="button" aria-label="Abrir Atlas Quantum">
+  <button id="ai-assistant-button" class="ai-assistant-button" type="button" aria-label="Abrir Atlas Quantum" hidden>
     <span class="eap-bot bot-mini" data-bot data-state="waiting" aria-hidden="true"><span class="bot-antenna"><i></i></span><span class="bot-head"><i class="bot-ear left"></i><i class="bot-ear right"></i><span class="bot-visor"><i class="bot-eye left"></i><i class="bot-eye right"></i><i class="bot-mouth"></i></span></span><span class="bot-neck"></span><span class="bot-body"><i class="bot-core"></i><i class="bot-arm left"></i><i class="bot-arm right"></i></span></span>
     <strong>Atlas Quantum</strong>
   </button>
-  <aside id="ai-assistant" class="ai-assistant" aria-label="Atlas Quantum">
+  <aside id="ai-assistant" class="ai-assistant" aria-label="Atlas Quantum" hidden>
     <header><div><span class="eap-bot bot-panel" data-bot data-state="waiting" aria-hidden="true"><span class="bot-antenna"><i></i></span><span class="bot-head"><i class="bot-ear left"></i><i class="bot-ear right"></i><span class="bot-visor"><i class="bot-eye left"></i><i class="bot-eye right"></i><i class="bot-mouth"></i></span></span><span class="bot-neck"></span><span class="bot-body"><i class="bot-core"></i><i class="bot-arm left"></i><i class="bot-arm right"></i></span></span><div><strong>Atlas Quantum</strong><small>Avatar 3D · dados produtivos oficiais</small></div></div><button id="ai-assistant-close" type="button" aria-label="Fechar Atlas Quantum">×</button></header>
     <div id="ai-assistant-status" class="ai-assistant-status"><i></i><span>Aguardando sua pergunta</span></div>
     <div class="ai-assistant-suggestions"><button data-assistant-suggestion="Faça um resumo executivo">Resumo executivo</button><button data-assistant-suggestion="Quais produtos têm gargalo?">Gargalos</button><button data-assistant-suggestion="Quais operações precisam de atenção?">Pendências</button></div>
