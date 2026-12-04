@@ -13,10 +13,11 @@
   "theme_color": "#111214",
   "categories": ["business", "productivity"],
   "icons": [
-    { "src": "/eap-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/eap-app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/eap-app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ],
   "shortcuts": [
-    { "name": "Painel executivo", "short_name": "Painel", "url": "/?view=dashboard", "icons": [{ "src": "/eap-icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
-    { "name": "Chamados", "short_name": "Chamados", "url": "/?view=tickets", "icons": [{ "src": "/eap-icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+    { "name": "Painel executivo", "short_name": "Painel", "url": "/?view=dashboard", "icons": [{ "src": "/eap-app-icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Chamados", "short_name": "Chamados", "url": "/?view=tickets", "icons": [{ "src": "/eap-app-icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

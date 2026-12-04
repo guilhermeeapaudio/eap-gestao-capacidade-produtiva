@@ -8,6 +8,8 @@ const files = {
   "/manifest.webmanifest": ["application/manifest+json; charset=utf-8", readFileSync("src/manifest.webmanifest")],
   "/sw.js": ["text/javascript; charset=utf-8", readFileSync("src/sw.js")],
   "/eap-icon.svg": ["image/svg+xml; charset=utf-8", readFileSync("src/eap-icon.svg")],
+  "/eap-app-icon-192.png": ["image/png", readFileSync("src/eap-app-icon-192.png")],
+  "/eap-app-icon-512.png": ["image/png", readFileSync("src/eap-app-icon-512.png")],
   "/offline.html": ["text/html; charset=utf-8", readFileSync("src/offline.html")],
 };
 let state = JSON.parse(readFileSync("src/seed.json", "utf8"));
