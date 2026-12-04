@@ -118,7 +118,7 @@
     if(offline&&state)toast("Conexão perdida: o EAP permanece em modo consulta e bloqueia gravações.","error");
   }
   async function installEapApp(){
-    if(deferredInstallPrompt){deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;if(choice.outcome==="accepted"){$$('[data-install-app].top-install').forEach(button=>button.hidden=true);toast("Instalação do EAP iniciada.","success");}return;}
+    if(deferredInstallPrompt){deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;if(choice.outcome==="accepted"){$$('[data-install-app]').forEach(button=>button.hidden=true);toast("Instalação do EAP iniciada.","success");}return;}
     const agent=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(agent),android=/android/i.test(agent);
     const instruction=ios?'No Safari, toque no botão Compartilhar e escolha “Adicionar à Tela de Início”.':android?'No Chrome, abra o menu ⋮, toque em “Adicionar à tela inicial” e confirme em “Instalar”.':'No Chrome ou Edge, abra o menu ⋮, entre em “Apps” e escolha “Instalar EAP – Capacidade Produtiva”. Você também pode usar o ícone de instalação na barra de endereço.';
     openModal('<h2>Instalar o aplicativo EAP</h2><div class="callout"><span>▣</span><div><strong>Instalação neste dispositivo</strong><p>'+instruction+'</p></div></div><div class="detail-section"><h3>O que permanece integrado</h3><div class="mini-stat"><span>Dados e usuários</span><strong>D1 central</strong></div><div class="mini-stat"><span>Atualizações</span><strong>Automáticas</strong></div><div class="mini-stat"><span>Segurança</span><strong>Mesma sessão EAP</strong></div></div><div class="modal-actions"><button class="btn secondary" data-close-modal>Entendido</button></div>');
@@ -126,7 +126,7 @@
   function setupPwa(){
     updateConnectionState();addEventListener("online",()=>{updateConnectionState();toast("Conexão restabelecida. Recarregando dados oficiais…","success");setTimeout(()=>location.reload(),700);});addEventListener("offline",updateConnectionState);
     if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{scope:"/"}).then(registration=>registration.update()).catch(()=>{}));
-    const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,installButtons=()=>$$('[data-install-app].top-install');
+    const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,installButtons=()=>$$('[data-install-app]');
     installButtons().forEach(button=>button.hidden=standalone);
     addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButtons().forEach(button=>button.hidden=false);});
     addEventListener("appinstalled",()=>{installButtons().forEach(button=>button.hidden=true);toast("EAP instalado. As próximas versões serão atualizadas automaticamente.","success");});

@@ -1,0 +1,2427 @@
+{
+  "auditId": "auditoria-produtos-empresas-datahub-2026-12-04-v1",
+  "generatedAt": "2026-12-04T20:45:00.000Z",
+  "source": "EAP DataHub / Nomus",
+  "scope": {
+    "eapProductsAudited": 4201,
+    "dataHubProductsRead": 4718,
+    "activeProductsInBoth": 3990,
+    "inactiveProductsPreservedInEap": 211,
+    "activeDataHubProductsMissingFromEap": 0
+  },
+  "evidenceRule": {
+    "high": "empresa única do centro de custo do roteiro padrão/operacional ativo",
+    "medium": "único grupo empresarial operacional habilitado no cadastro do produto",
+    "note": "empresasSetoresEstoque representa habilitação/estoque, não um campo explícito de empresa proprietária"
+  },
+  "productUpdates": [
+    {
+      "sourceId": "1068",
+      "name": "(INATIVO) FITA NOGAL AMENDOADO 64 ALL",
+      "description": "(INATIVO) FITA NOGAL AMENDOADO 64 ALL",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "108",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1080",
+      "name": "(INATIVO) JOGO CHAVE DE FENDA IMANTADO  6 unidade",
+      "description": "(INATIVO) JOGO CHAVE DE FENDA IMANTADO  6 unidade",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1149",
+      "name": "PORTA FTA TORNEAMENTO EXTERNO WWLNL-2020K-08 ( INATIVO )",
+      "description": "PORTA FTA TORNEAMENTO EXTERNO WWLNL-2020K-08 ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1160",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1162",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1167",
+      "name": "PORCA SEXTAVADA 1/4 ( INATIVO )",
+      "description": "PORCA SEXTAVADA 1/4 ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1198",
+      "name": "(INATIVO) DISCO LIXA GRÃO 80",
+      "description": "(INATIVO) DISCO LIXA GRÃO 80",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1349",
+      "name": "Bota Baf Nobuck Bico Pvc Bracol",
+      "description": "Bota Baf Nobuck Bico Pvc Bracol",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "135",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1365",
+      "name": "(INATIVO) FOLHA DE LIXA AGUA CP38",
+      "description": "(INATIVO) FOLHA DE LIXA AGUA CP38",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1369",
+      "name": "(INATIVO) DISPENSADOR SERINGA PONTA DE AGULHA",
+      "description": "(INATIVO) DISPENSADOR SERINGA PONTA DE AGULHA",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1375",
+      "name": "(INATIVO) MEDIDOR ESPESSURA PINTURA",
+      "description": "(INATIVO) MEDIDOR ESPESSURA PINTURA",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1376",
+      "code": "7816034",
+      "name": "(INATIVO) MICROMETRO EXTERNO",
+      "description": "(INATIVO) MICROMETRO EXTERNO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1379",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "1381",
+      "code": "7616032",
+      "name": "(INATIVO) LIXA CARBOMAPEL G40",
+      "description": "(INATIVO) LIXA CARBOMAPEL G40",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1423",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1430",
+      "name": "CLIP 4/0 ( INATIVO )",
+      "description": "CLIP 4/0 ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1449",
+      "name": "IMÃ FERRITE 200X86X24MM Y35 (INATIVO)",
+      "description": "IMÃ FERRITE 200X86X24MM Y35 (INATIVO)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1455",
+      "name": "(INATIVO) 25mm 50mm 75mm Caliper Micrômetro Diâmetro Interno Bloco de Calibração Rod Bar Medidor Bar Medidor Anel",
+      "description": "(INATIVO) 25mm 50mm 75mm Caliper Micrômetro Diâmetro Interno Bloco de Calibração Rod Bar Medidor Bar Medidor Anel",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1457",
+      "name": "(INATIVO) Ferramenta de medição, diâmetro do furo 0.01mm, 6-10-18, 18-35-50-160mm",
+      "description": "(INATIVO) Ferramenta de medição, diâmetro do furo 0.01mm, 6-10-18, 18-35-50-160mm",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1466",
+      "name": "IMÃ FERRITE 200X108X24MM Y35 (INATIVO)",
+      "description": "IMÃ FERRITE 200X108X24MM Y35 (INATIVO)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "151",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1521",
+      "name": "(INATIVO) CHAVE COMBINADA 24MM NOLL",
+      "description": "(INATIVO) CHAVE COMBINADA 24MM NOLL",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1530",
+      "name": "P450 - T-YOKE USINADO 108MM - INATIVO",
+      "description": "P450 - T-YOKE USINADO 108MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "154",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1655",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1665",
+      "name": "(INATIVO)  índice medidor de radiação ultravioleta digtial portátil",
+      "description": "(INATIVO)  índice medidor de radiação ultravioleta digtial portátil",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "167",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1686",
+      "name": "P900 - T-YOKE USINADO 187MM - INATIVO",
+      "description": "P900 - T-YOKE USINADO 187MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1732",
+      "name": "(INATIVO) Regulador de Tensão Fonte De Alimentação 30V 10A 60V 5A Lab USB",
+      "description": "(INATIVO) Regulador de Tensão Fonte De Alimentação 30V 10A 60V 5A Lab USB",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1794",
+      "name": "(INATIVO) Termômetro Digital Infravermelho Mira Laser -50° A 380°c",
+      "description": "(INATIVO) Termômetro Digital Infravermelho Mira Laser -50° A 380°c",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1802",
+      "name": "TE-25MM PPR AZ ( INATIVO )",
+      "description": "TE-25MM PPR AZ ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1821",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1832",
+      "name": "DISCO AÇO 195X98MM (1/2) - INATIVO",
+      "description": "DISCO AÇO 195X98MM (1/2) - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1864",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1865",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1875",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1876",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1901",
+      "name": "P450PRO - ARRUELA USINADA 108MM - INATIVO",
+      "description": "P450PRO - ARRUELA USINADA 108MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "192",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1921",
+      "name": "CONJUNTO MAGNÉTICO DRIVER P435 EAP C435 ( INATIVO )",
+      "description": "CONJUNTO MAGNÉTICO DRIVER P435 EAP C435 ( INATIVO )",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3417"
+    },
+    {
+      "sourceId": "195",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1973",
+      "name": "P900 - ARRUELA USINADA 187MM - INATIVO",
+      "description": "P900 - ARRUELA USINADA 187MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "1996",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2023",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2024",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3217"
+    },
+    {
+      "sourceId": "2041",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2063",
+      "name": "(INATIVO) Posicionador a laser",
+      "description": "(INATIVO) Posicionador a laser",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2065",
+      "name": "(INATIVO) MICROMETRO INTERNO",
+      "description": "(INATIVO) MICROMETRO INTERNO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "212",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2145",
+      "name": "(INATIVO) KIT MEDIÇÃO MICROFONE",
+      "description": "(INATIVO) KIT MEDIÇÃO MICROFONE",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2160",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2175",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2215",
+      "name": "POLIAMIDA 6 REPROCESSADO PRETO GRANULADO ( INATIVO )",
+      "description": "POLIAMIDA 6 REPROCESSADO PRETO GRANULADO ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "234",
+      "name": "JUNTA DE EVA AUTOCOLANTE PARA ADP-FEMEA ( INATIVO )",
+      "description": "JUNTA DE EVA AUTOCOLANTE PARA ADP-FEMEA ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2346",
+      "name": "(INATIVO) PONTA C115 ESTAÇÃO DE SOLDA SUGON AINFEN A9 PRO RETRABALHO",
+      "description": "(INATIVO) PONTA C115 ESTAÇÃO DE SOLDA SUGON AINFEN A9 PRO RETRABALHO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2350",
+      "companyId": "es"
+    },
+    {
+      "sourceId": "237",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "238",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "2473",
+      "name": "(INATIVO) LIXA VERMELHA 120",
+      "description": "(INATIVO) LIXA VERMELHA 120",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2553",
+      "name": "(INATIVO) MEDIDOR KWH",
+      "description": "(INATIVO) MEDIDOR KWH",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2581",
+      "name": "Conj. magnético ( INATIVO )",
+      "description": "Conj. magnético ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2608",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2645",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "2646",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2662",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "2673",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2697",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2735",
+      "name": "(INATIVO) MEDIDOR TEMPERATURA INFRAVERMELHO",
+      "description": "(INATIVO) MEDIDOR TEMPERATURA INFRAVERMELHO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2795",
+      "name": "(INATIVO) LCR-T4 ESR Medidor Transistor Tester",
+      "description": "(INATIVO) LCR-T4 ESR Medidor Transistor Tester",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2823",
+      "name": "TORNEIRA ( INATIVO )",
+      "description": "TORNEIRA ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2842",
+      "name": "(INATIVO) PINÇA CERAMICA",
+      "description": "(INATIVO) PINÇA CERAMICA",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2850",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2858",
+      "name": "(INATIVO) TERMODETECTOR INFRAVERMELHO",
+      "description": "(INATIVO) TERMODETECTOR INFRAVERMELHO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2861",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2891",
+      "name": "(INATIVO) LCR-T4 ESR Medidor Transistor Tester, Diodo Triode Capacitância, SCR Indutância",
+      "description": "(INATIVO) LCR-T4 ESR Medidor Transistor Tester, Diodo Triode Capacitância, SCR Indutância",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2894",
+      "name": "(INATIVO) BICO MISTURADOR COLA - VERMELHO (32/0.52/0.25MM)",
+      "description": "(INATIVO) BICO MISTURADOR COLA - VERMELHO (32/0.52/0.25MM)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2895",
+      "name": "(INATIVO) DISPENSADOR COLA MANUAL",
+      "description": "(INATIVO) DISPENSADOR COLA MANUAL",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "2963",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3060",
+      "name": "(INATIVO) CHAVE TESTE 41900/110",
+      "description": "(INATIVO) CHAVE TESTE 41900/110",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3111",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3141",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3313",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3361",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "337",
+      "name": "ARRUELA LISA 3/16 (930 und / Kg)",
+      "description": "ARRUELA LISA 3/16 (930 und / Kg)"
+    },
+    {
+      "sourceId": "3411",
+      "name": "P400FE - ARRUELA USINADA 108MM - 0.02 - INATIVO",
+      "description": "P400FE - ARRUELA USINADA 108MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3412",
+      "name": "P400L -  ARRUELA USINADA 86MM - 0.02 - INATIVO",
+      "description": "P400L -  ARRUELA USINADA 86MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3413",
+      "name": "P400ND - ARRUELA USINADA 85MM - 0.02 - INATIVO",
+      "description": "P400ND - ARRUELA USINADA 85MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3414",
+      "code": "1102091",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3415",
+      "code": "1202091",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3416",
+      "code": "1202089",
+      "name": "P400L - ARRUELA SUPERIOR PINTADA 86MM - 0.02 (mão-de-obra e insumos aplicados)",
+      "description": "P400L - ARRUELA SUPERIOR PINTADA 86MM - 0.02 (mão-de-obra e insumos aplicados)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3418",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3419",
+      "name": "MO PINTURA - P400L - T-YOKE - 0.02 - INATIVO",
+      "description": "MO PINTURA - P400L - T-YOKE - 0.02 - INATIVO",
+      "status": "Inativo",
+      "companyId": "es"
+    },
+    {
+      "sourceId": "3420",
+      "name": "MO PINTURA - P400FE - ARRUELA SUPERIOR 108MM  - 0.02 - INATIVO",
+      "description": "MO PINTURA - P400FE - ARRUELA SUPERIOR 108MM  - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3421",
+      "status": "Inativo",
+      "companyId": "es"
+    },
+    {
+      "sourceId": "3422",
+      "name": "MO PINTURA - P400ND- ARRUELA SUPERIOR 85MM - 0.02 - INATIVO",
+      "description": "MO PINTURA - P400ND- ARRUELA SUPERIOR 85MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3424",
+      "name": "(INATIVO) MACHO MANUAL DIN 352 M5X0,80MM",
+      "description": "(INATIVO) MACHO MANUAL DIN 352 M5X0,80MM",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3444",
+      "name": "ELEMENTO FILTRO DE AR ( INATIVO )",
+      "description": "ELEMENTO FILTRO DE AR ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3475",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3299"
+    },
+    {
+      "sourceId": "3489",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3486"
+    },
+    {
+      "sourceId": "3490",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3302"
+    },
+    {
+      "sourceId": "3491",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3210"
+    },
+    {
+      "sourceId": "351",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3546",
+      "name": "PARAFUSO MDF 4,0X14 CRUZ ( INATIVO)",
+      "description": "PARAFUSO MDF 4,0X14 CRUZ ( INATIVO)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "357",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "360",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3603",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3611",
+      "name": "(INATIVO) CHAVE DE FENDA 1/4X5 AMARELA",
+      "description": "(INATIVO) CHAVE DE FENDA 1/4X5 AMARELA",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3615",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3628",
+      "name": "COMUTADORA PLASTICA 2 POSICOES FIXAS 1NA+1NF 22MM ( INATIVO )",
+      "description": "COMUTADORA PLASTICA 2 POSICOES FIXAS 1NA+1NF 22MM ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3641",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3660",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3664",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3672",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "3673",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "3689",
+      "name": "PARAFUSO MDF 5,0X45 ( INATIVO )",
+      "description": "PARAFUSO MDF 5,0X45 ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3706",
+      "name": "(INATIVO) NÍVEL ALUMÍNIO",
+      "description": "(INATIVO) NÍVEL ALUMÍNIO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3709",
+      "name": "parafuso sextavado ( INATIVO )",
+      "description": "parafuso sextavado ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3710",
+      "name": "PARAFUSO - MDF - 4,0X35 ( INATIVO )",
+      "description": "PARAFUSO - MDF - 4,0X35 ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3712",
+      "name": "CABO FLEX 1,50MM ( INATIVO )",
+      "description": "CABO FLEX 1,50MM ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3732",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3740",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3749",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3750",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3759",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3769",
+      "name": "BARRA AÇO H-13 50.80 X 80.00 9 INATIVO )",
+      "description": "BARRA AÇO H-13 50.80 X 80.00 9 INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3786",
+      "name": "BARRA AÇO H-13 -  50.80 x 80.00 ( INATIVO )",
+      "description": "BARRA AÇO H-13 -  50.80 x 80.00 ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3821",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3888",
+      "code": "5606345",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3907",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3914",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3928",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3945",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3961",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3965",
+      "name": "P900 ARRUELA USINADA 193MM - INATIVO",
+      "description": "P900 ARRUELA USINADA 193MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3968",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3972",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "3975",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3289"
+    },
+    {
+      "sourceId": "4057",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "4178",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "4225",
+      "name": "MP - CABO FLEXIVEL 0,75MM PRETO ( inativo)",
+      "description": "MP - CABO FLEXIVEL 0,75MM PRETO ( inativo)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4238",
+      "name": "PARAFUSO ( INATIVO )",
+      "description": "PARAFUSO ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "425",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4360",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4361",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4380",
+      "name": "IMÃ FERRITE 200X108X20MM Y35 - SG (INATIVO)",
+      "description": "IMÃ FERRITE 200X108X20MM Y35 - SG (INATIVO)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4387",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4407",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "445",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4456",
+      "standardRouteId": "nomus-route-3745"
+    },
+    {
+      "sourceId": "4469",
+      "name": "(INATIVO) DISCO DE LIXA COM VELCRO",
+      "description": "(INATIVO) DISCO DE LIXA COM VELCRO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4471",
+      "name": "(INATIVO) BICO MISTURADOR DE COLA 16G",
+      "description": "(INATIVO) BICO MISTURADOR DE COLA 16G",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "449",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "450",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4509",
+      "name": "FITA ADESIVA TRANSP 48X1200MT ( INATIVO )",
+      "description": "FITA ADESIVA TRANSP 48X1200MT ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4543",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "455",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "4553",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "4595",
+      "name": "(INATIVO) BICO MISTURADOR DE COLA 14G",
+      "description": "(INATIVO) BICO MISTURADOR DE COLA 14G",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "461",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4623",
+      "name": "TESTE DE CAMISETAS ( INATIVO )",
+      "description": "TESTE DE CAMISETAS ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4624",
+      "name": "TESTE DE CAMISETAS ( INATIVO )",
+      "description": "TESTE DE CAMISETAS ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4625",
+      "name": "TESTE DE CAMISETAS ( INATIVO )",
+      "description": "TESTE DE CAMISETAS ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4626",
+      "name": "TESTE DE CAMISETAS ( INATIVO )",
+      "description": "TESTE DE CAMISETAS ( INATIVO )",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4641",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4661",
+      "code": "PIN-AS400L-0.03",
+      "name": "P400L -  ARRUELA SUPERIOR 86MM - 0.03 (mão-de-obra e insumos aplicados) - INATIVO",
+      "description": "P400L -  ARRUELA SUPERIOR 86MM - 0.03 (mão-de-obra e insumos aplicados) - INATIVO",
+      "status": "Inativo",
+      "companyId": "es"
+    },
+    {
+      "sourceId": "4662",
+      "code": "1202086",
+      "name": "P400ND - ARRUELA SUPERIOR PINTADA 85MM - 0.03 (mão-de-obra e insumos aplicados)",
+      "description": "P400ND - ARRUELA SUPERIOR PINTADA 85MM - 0.03 (mão-de-obra e insumos aplicados)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4663",
+      "name": "P900 - ARRUELA SUPERIOR PINTADA 193MM - 0.02 (mão-de-obra e insumos aplicados)",
+      "description": "P900 - ARRUELA SUPERIOR PINTADA 193MM - 0.02 (mão-de-obra e insumos aplicados)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4664",
+      "name": "MO PINTURA - P400FE - ARRUELA SUPERIOR 108MM  - 0.03 - INATIVO",
+      "description": "MO PINTURA - P400FE - ARRUELA SUPERIOR 108MM  - 0.03 - INATIVO",
+      "status": "Inativo",
+      "companyId": "es"
+    },
+    {
+      "sourceId": "4665",
+      "name": "MO PINTURA - P400L- ARRUELA SUPERIOR 86MM - 0.03 - INATIVO",
+      "description": "MO PINTURA - P400L- ARRUELA SUPERIOR 86MM - 0.03 - INATIVO",
+      "status": "Inativo",
+      "companyId": "es"
+    },
+    {
+      "sourceId": "4666",
+      "name": "MO PINTURA - P400ND- ARRUELA SUPERIOR 85MM - 0.03 - INATIVO",
+      "description": "MO PINTURA - P400ND- ARRUELA SUPERIOR 85MM - 0.03 - INATIVO",
+      "status": "Inativo",
+      "companyId": "es"
+    },
+    {
+      "sourceId": "4667",
+      "name": "MO PINTURA - P900 - ARRUELA SUPERIOR 193MM - 0.02 - INATIVO",
+      "description": "MO PINTURA - P900 - ARRUELA SUPERIOR 193MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4678",
+      "code": "6212016",
+      "name": "MO USINAGEM - P400FE - T-YOKE 108MM - 0.02 - INATIVO",
+      "description": "MO USINAGEM - P400FE - T-YOKE 108MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4679",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4682",
+      "code": "1102090",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4683",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4684",
+      "status": "Inativo",
+      "companyId": "es"
+    },
+    {
+      "sourceId": "4685",
+      "name": "MO PINTURA - P400FE - T-YOKE 108MM - 0.02 - INATIVO",
+      "description": "MO PINTURA - P400FE - T-YOKE 108MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4686",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4687",
+      "name": "MO PINTURA - P450 - T-YOKE 108MM - 0.02 - INATIVO",
+      "description": "MO PINTURA - P450 - T-YOKE 108MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4689",
+      "name": "T-YOKE - LINHA 450 - 108MM - 0.02 - INATIVO",
+      "description": "T-YOKE - LINHA 450 - 108MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4690",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4691",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4693",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4694",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4695",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3490"
+    },
+    {
+      "sourceId": "4705",
+      "name": "( INATIVO )\r\nMEMBRANA FABRICADA E COLADA À BOBINA PARA O P900",
+      "description": "( INATIVO )\r\nMEMBRANA FABRICADA E COLADA À BOBINA PARA O P900",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "471",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4710",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4713",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "475",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4772",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4801",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4803",
+      "name": "T-YOKE - LINHA 900 - 193MM - 0.02 - INATIVO",
+      "description": "T-YOKE - LINHA 900 - 193MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4807",
+      "name": "MO PINTURA - P900 - T-YOKE 193MM - 0.02 - INATIVO",
+      "description": "MO PINTURA - P900 - T-YOKE 193MM - 0.02 - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4827",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4830",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4832",
+      "name": "( INATIVO ) ALUMAX 5L DESINCRUSTANTE",
+      "description": "( INATIVO ) ALUMAX 5L DESINCRUSTANTE",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4833",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4836",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4845",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "4847",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "4859",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3655"
+    },
+    {
+      "sourceId": "4860",
+      "status": "Inativo",
+      "standardRouteId": "nomus-route-3664"
+    },
+    {
+      "sourceId": "4881",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "4896",
+      "name": "( INATIVO ) Broca Especial MD B1-04595 (Ø 4,5x5,5x60xH6.0) TD180 2 PONTAS",
+      "description": "( INATIVO ) Broca Especial MD B1-04595 (Ø 4,5x5,5x60xH6.0) TD180 2 PONTAS",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "507",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "524",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "549",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "588",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "616",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "617",
+      "companyId": "fam"
+    },
+    {
+      "sourceId": "618",
+      "name": "(INATIVO) BICO MISTURADOR DE COLA  A1 - 62MM",
+      "description": "(INATIVO) BICO MISTURADOR DE COLA  A1 - 62MM",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "619",
+      "name": "(INATIVO) BICO MISTURADOR DE COLA AB - 83MM",
+      "description": "(INATIVO) BICO MISTURADOR DE COLA AB - 83MM",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "634",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "731",
+      "name": "(INATIVO) LAMINA (15 UN30º)  (15 UN45º)  (20UN60º)",
+      "description": "(INATIVO) LAMINA (15 UN30º)  (15 UN45º)  (20UN60º)",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "785",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "807",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "849",
+      "name": "P400FE - ARRUELA USINADA 108MM - INATIVO",
+      "description": "P400FE - ARRUELA USINADA 108MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "854",
+      "name": "P400L -  ARRUELA USINADA 86MM - INATIVO",
+      "description": "P400L -  ARRUELA USINADA 86MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "856",
+      "name": "P400ND - ARRUELA USINADA 85MM - INATIVO",
+      "description": "P400ND - ARRUELA USINADA 85MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "871",
+      "name": "P400FE - T-YOKE USINADO 108MM - INATIVO",
+      "description": "P400FE - T-YOKE USINADO 108MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "872",
+      "name": "P400L -  T-YOKE USINADO 86MM - INATIVO",
+      "description": "P400L -  T-YOKE USINADO 86MM - INATIVO",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "875",
+      "name": "ARRUELA LISA 1/4 18X7 mm (410 und / kg)",
+      "description": "ARRUELA LISA 1/4 18X7 mm (410 und / kg)"
+    },
+    {
+      "sourceId": "921",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "930",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "970",
+      "status": "Inativo"
+    },
+    {
+      "sourceId": "996",
+      "name": "(INATIVO) MICRÔMETRO DIGITAL 25MM",
+      "description": "(INATIVO) MICRÔMETRO DIGITAL 25MM",
+      "status": "Inativo"
+    }
+  ],
+  "companyCorrections": [
+    {
+      "id": 1379,
+      "code": "RPL220-8 GARANTIA",
+      "description": "REPARO POLIIMIDA EAP RPL220 8 OHMS - GARANTIA",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3731",
+      "confidence": "alta",
+      "routeId": 3731,
+      "routeName": "Padrão 11/26."
+    },
+    {
+      "id": 2350,
+      "code": "P450-8-AE",
+      "description": "DRIVER POLIIMIDA EAP P450 8 OHMS AE",
+      "current": "vra",
+      "expected": "es",
+      "basis": "roteiro 3184",
+      "confidence": "alta",
+      "routeId": 3184,
+      "routeName": "Padrão 08/25"
+    },
+    {
+      "id": 238,
+      "code": "RPL220-8",
+      "description": "REPARO POLIIMIDA EAP RPL220 8 OHMS",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3621",
+      "confidence": "alta",
+      "routeId": 3621,
+      "routeName": "Padrão reparo fabricado"
+    },
+    {
+      "id": 2645,
+      "code": "1602035",
+      "description": "MEMBRANA RPL COLADA",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3447",
+      "confidence": "alta",
+      "routeId": 3447,
+      "routeName": "Padrão 04/26.2"
+    },
+    {
+      "id": 2662,
+      "code": "3603079",
+      "description": "FRAME 220 TI",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 2637",
+      "confidence": "alta",
+      "routeId": 2637,
+      "routeName": "Padrão retrabalho"
+    },
+    {
+      "id": 3419,
+      "code": "MO-PIN-TY400L-0.02",
+      "description": "MO PINTURA - P400L - T-YOKE - 0.02 - INATIVO",
+      "current": "vra",
+      "expected": "es",
+      "basis": "vínculo empresarial exclusivo",
+      "confidence": "média",
+      "routeId": null,
+      "routeName": null
+    },
+    {
+      "id": 3421,
+      "code": "MO-PIN-AS400L-0.02",
+      "description": "MO PINTURA - P400L- ARRUELA SUPERIOR 86MM - 0.02",
+      "current": "fam",
+      "expected": "es",
+      "basis": "vínculo empresarial exclusivo",
+      "confidence": "média",
+      "routeId": null,
+      "routeName": null
+    },
+    {
+      "id": 3672,
+      "code": "1602032",
+      "description": "MEMBRANA FABRICADA COM ANEL DE ALUMINIO",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3362",
+      "confidence": "alta",
+      "routeId": 3362,
+      "routeName": "Padrão 04/26"
+    },
+    {
+      "id": 3673,
+      "code": "1802031",
+      "description": "FRAME COM BORNE DE PRESSAO - TERMINAL",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3426",
+      "confidence": "alta",
+      "routeId": 3426,
+      "routeName": "Padrão 04/26 "
+    },
+    {
+      "id": 4057,
+      "code": "M6S",
+      "description": "MICROFONE EAP M6S",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3243",
+      "confidence": "alta",
+      "routeId": 3243,
+      "routeName": "Padrão 11/25"
+    },
+    {
+      "id": 4178,
+      "code": "3215002",
+      "description": "BOBINA 44.4MM - 0,05X0,25 - 16 OHMS",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3597",
+      "confidence": "alta",
+      "routeId": 3597,
+      "routeName": "Padrão Revisão - 02/09"
+    },
+    {
+      "id": 455,
+      "code": "2703129",
+      "description": "PLACA DE SOLDAGEM - RPL220",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 2919",
+      "confidence": "alta",
+      "routeId": 2919,
+      "routeName": "Padrão"
+    },
+    {
+      "id": 4553,
+      "code": "1502069",
+      "description": "REPARO POLIIMIDA PARA  NEODIMIO  8 OHMS FABRICADO",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3373",
+      "confidence": "alta",
+      "routeId": 3373,
+      "routeName": "Padrão - 03/26"
+    },
+    {
+      "id": 4661,
+      "code": "PIN-AS400L-0.03",
+      "description": "P400L -  ARRUELA SUPERIOR 86MM - 0.03 (mão-de-obra e insumos aplicados) - INATIVO",
+      "current": "vra",
+      "expected": "es",
+      "basis": "vínculo empresarial exclusivo",
+      "confidence": "média",
+      "routeId": null,
+      "routeName": null
+    },
+    {
+      "id": 4664,
+      "code": "MO-PIN-AS400-0.03",
+      "description": "MO PINTURA - P400FE - ARRUELA SUPERIOR 108MM  - 0.03 - INATIVO",
+      "current": "vra",
+      "expected": "es",
+      "basis": "vínculo empresarial exclusivo",
+      "confidence": "média",
+      "routeId": null,
+      "routeName": null
+    },
+    {
+      "id": 4665,
+      "code": "MO-PIN-AS400L-0.03",
+      "description": "MO PINTURA - P400L- ARRUELA SUPERIOR 86MM - 0.03 - INATIVO",
+      "current": "vra",
+      "expected": "es",
+      "basis": "vínculo empresarial exclusivo",
+      "confidence": "média",
+      "routeId": null,
+      "routeName": null
+    },
+    {
+      "id": 4666,
+      "code": "MO-PIN-AS400ND-0.03",
+      "description": "MO PINTURA - P400ND- ARRUELA SUPERIOR 85MM - 0.03 - INATIVO",
+      "current": "vra",
+      "expected": "es",
+      "basis": "vínculo empresarial exclusivo",
+      "confidence": "média",
+      "routeId": null,
+      "routeName": null
+    },
+    {
+      "id": 4684,
+      "code": "1102092",
+      "description": "P450 - T-YOKE 108MM - 0.02 (mão-de-obra e insumos aplicados)",
+      "current": "fam",
+      "expected": "es",
+      "basis": "vínculo empresarial exclusivo",
+      "confidence": "média",
+      "routeId": null,
+      "routeName": null
+    },
+    {
+      "id": 4845,
+      "code": "RPL220-ND GARANTIA",
+      "description": "REPARO POLIIMIDA PARA NEODIMIO 8 OHMS GARANTIA",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3730",
+      "confidence": "alta",
+      "routeId": 3730,
+      "routeName": "Padrão 11/26"
+    },
+    {
+      "id": 4881,
+      "code": "RPL220-ND",
+      "description": "REPARO POLIIMIDA EAP RPL220  PARA NEODIMIO 8 OHMS",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3729",
+      "confidence": "alta",
+      "routeId": 3729,
+      "routeName": "Padrão 11/26"
+    },
+    {
+      "id": 507,
+      "code": "1502030",
+      "description": "REPARO POLIIMIDA 8 OHMS FABRICADO",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3672",
+      "confidence": "alta",
+      "routeId": 3672,
+      "routeName": "Padrão 10/26"
+    },
+    {
+      "id": 617,
+      "code": "RPL220-16",
+      "description": "REPARO POLIIMIDA EAP RPL220 16 OHMS",
+      "current": "es",
+      "expected": "fam",
+      "basis": "roteiro 3594",
+      "confidence": "alta",
+      "routeId": 3594,
+      "routeName": "Padrão - 04/26"
+    }
+  ],
+  "legacyMergeCorrections": [
+    {
+      "sourceId": "226",
+      "code": "P400-8",
+      "legacyCompanyId": "vra",
+      "officialCompanyId": "es"
+    },
+    {
+      "sourceId": "691",
+      "code": "0802036",
+      "legacyCompanyId": "fam",
+      "officialCompanyId": "es"
+    },
+    {
+      "sourceId": "1607",
+      "code": "1902017",
+      "legacyCompanyId": "fam",
+      "officialCompanyId": "es"
+    }
+  ],
+  "inactiveSourceIds": {
+    "products": [
+      "1068",
+      "108",
+      "1080",
+      "1149",
+      "1160",
+      "1162",
+      "1167",
+      "1198",
+      "1349",
+      "135",
+      "1365",
+      "1369",
+      "1375",
+      "1376",
+      "1381",
+      "1423",
+      "1430",
+      "1449",
+      "1455",
+      "1457",
+      "1466",
+      "151",
+      "1521",
+      "1530",
+      "154",
+      "1655",
+      "1665",
+      "167",
+      "1686",
+      "1732",
+      "1794",
+      "1802",
+      "1821",
+      "1832",
+      "1864",
+      "1865",
+      "1875",
+      "1876",
+      "1901",
+      "192",
+      "1921",
+      "195",
+      "1973",
+      "1996",
+      "2023",
+      "2024",
+      "2041",
+      "2063",
+      "2065",
+      "212",
+      "2145",
+      "2160",
+      "2175",
+      "2215",
+      "234",
+      "2346",
+      "237",
+      "2473",
+      "2553",
+      "2581",
+      "2608",
+      "2646",
+      "2673",
+      "2697",
+      "2735",
+      "2795",
+      "2823",
+      "2842",
+      "2850",
+      "2858",
+      "2861",
+      "2891",
+      "2894",
+      "2895",
+      "2963",
+      "3060",
+      "3111",
+      "3141",
+      "3313",
+      "3361",
+      "3411",
+      "3412",
+      "3413",
+      "3414",
+      "3415",
+      "3416",
+      "3418",
+      "3419",
+      "3420",
+      "3421",
+      "3422",
+      "3424",
+      "3444",
+      "3475",
+      "3489",
+      "3490",
+      "3491",
+      "351",
+      "3546",
+      "357",
+      "360",
+      "3603",
+      "3611",
+      "3615",
+      "3628",
+      "3641",
+      "3660",
+      "3664",
+      "3689",
+      "3706",
+      "3709",
+      "3710",
+      "3712",
+      "3732",
+      "3740",
+      "3749",
+      "3750",
+      "3759",
+      "3769",
+      "3786",
+      "3821",
+      "3888",
+      "3907",
+      "3914",
+      "3928",
+      "3945",
+      "3961",
+      "3965",
+      "3968",
+      "3972",
+      "3975",
+      "4225",
+      "4238",
+      "425",
+      "4360",
+      "4361",
+      "4380",
+      "4387",
+      "4407",
+      "445",
+      "4469",
+      "4471",
+      "449",
+      "450",
+      "4509",
+      "4543",
+      "4595",
+      "461",
+      "4623",
+      "4624",
+      "4625",
+      "4626",
+      "4641",
+      "4661",
+      "4662",
+      "4663",
+      "4664",
+      "4665",
+      "4666",
+      "4667",
+      "4678",
+      "4679",
+      "4682",
+      "4683",
+      "4684",
+      "4685",
+      "4686",
+      "4687",
+      "4689",
+      "4690",
+      "4691",
+      "4693",
+      "4694",
+      "4695",
+      "4705",
+      "471",
+      "4710",
+      "4713",
+      "475",
+      "4772",
+      "4801",
+      "4803",
+      "4807",
+      "4827",
+      "4830",
+      "4832",
+      "4833",
+      "4836",
+      "4847",
+      "4859",
+      "4860",
+      "4896",
+      "524",
+      "549",
+      "588",
+      "616",
+      "618",
+      "619",
+      "634",
+      "731",
+      "785",
+      "807",
+      "849",
+      "854",
+      "856",
+      "871",
+      "872",
+      "921",
+      "930",
+      "970",
+      "996"
+    ],
+    "routes": [
+      "1288",
+      "1397",
+      "1534",
+      "1535",
+      "1545",
+      "1549",
+      "1604",
+      "1612",
+      "1616",
+      "1617",
+      "1618",
+      "1619",
+      "1620",
+      "1621",
+      "1622",
+      "1623",
+      "1626",
+      "1629",
+      "1631",
+      "1632",
+      "2567",
+      "2676",
+      "2907",
+      "2909",
+      "2921",
+      "2922",
+      "2934",
+      "2940",
+      "2949",
+      "2952",
+      "2957",
+      "2961",
+      "2988",
+      "3002",
+      "3011",
+      "3012",
+      "3013",
+      "3032",
+      "3035",
+      "3037",
+      "3038",
+      "3039",
+      "3040",
+      "3041",
+      "3043",
+      "3063",
+      "3067",
+      "3186",
+      "3221",
+      "3233",
+      "3240",
+      "3251",
+      "3258",
+      "3278",
+      "3283",
+      "3294",
+      "3307",
+      "3310",
+      "3311",
+      "3312",
+      "3315",
+      "3345",
+      "3346",
+      "3352",
+      "3354",
+      "3357",
+      "3359",
+      "3366",
+      "3367",
+      "3368",
+      "3369",
+      "3374",
+      "3381",
+      "3412",
+      "3427",
+      "3431",
+      "3432",
+      "3436",
+      "3446",
+      "3540",
+      "3542",
+      "3543",
+      "3583",
+      "3585",
+      "3586",
+      "3587",
+      "3591",
+      "3604",
+      "3605",
+      "3613",
+      "3632",
+      "3642",
+      "3646",
+      "3683",
+      "3691",
+      "3693",
+      "3716",
+      "3717",
+      "3724",
+      "3728",
+      "3733",
+      "488",
+      "551"
+    ],
+    "resources": [
+      "116",
+      "117",
+      "118",
+      "119",
+      "127",
+      "165",
+      "167",
+      "170",
+      "24",
+      "243",
+      "244",
+      "245",
+      "246",
+      "25"
+    ]
+  },
+  "newActiveRoutes": [
+    {
+      "ativo": true,
+      "descricao": "Padrão Revisão - 02/12",
+      "id": 3742,
+      "operacoes": [
+        {
+          "centroTrabalhoPlanejado": "FA -  inspeção",
+          "codigoProduto": "3215002",
+          "codigoRoteiro": "02",
+          "componentes": [],
+          "descricao": "Inspecionar a bobina ",
+          "descricaoProduto": "BOBINA 44.4MM - 0,05X0,25 - 16 OHMS",
+          "descricaoRoteiro": "Padrão Revisão - 02/12",
+          "especialidade": "INSPETOR",
+          "id": 10177,
+          "idCentroTrabalhoPlanejado": 130,
+          "idEspecialidade": 4,
+          "idProduto": 4178,
+          "idRoteiroProduto": 3742,
+          "operacao": "1",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 269,
+              "recurso": "BDI-05",
+              "tempoMOD": 0,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 0,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 0,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 0,
+          "tempoSetup": 0,
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        }
+      ],
+      "produto": {
+        "codigo": "3215002",
+        "id": 4178
+      }
+    },
+    {
+      "ativo": true,
+      "descricao": "Padrão 04/26 - VRA",
+      "id": 3743,
+      "operacoes": [
+        {
+          "centroTrabalhoPlanejado": "VRA- Apoio",
+          "codigoProduto": "1902043",
+          "codigoRoteiro": "06",
+          "componentes": [],
+          "descricao": "Montar o kit de parafusos",
+          "descricaoProduto": "KIT PARAFUSOS DRIVER - P450/P435 E P900",
+          "descricaoRoteiro": "Padrão 04/26 - VRA",
+          "especialidade": "Auxiliar de produção",
+          "id": 10178,
+          "idCentroTrabalhoPlanejado": 101,
+          "idEspecialidade": 13,
+          "idProduto": 1730,
+          "idRoteiroProduto": 3743,
+          "operacao": "1",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 186,
+              "recurso": "APO-01",
+              "tempoMOD": 37,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 37,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            },
+            {
+              "id": 235,
+              "recurso": "APO-02",
+              "tempoMOD": 37,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 37,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 37,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 37,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        }
+      ],
+      "produto": {
+        "codigo": "1902043",
+        "id": 1730
+      }
+    },
+    {
+      "ativo": true,
+      "descricao": "Padrão 12/26",
+      "id": 3744,
+      "operacoes": [
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900",
+          "codigoRoteiro": "04",
+          "componentes": [],
+          "descricao": "Gravar e identificar",
+          "descricaoProduto": "REPARO 8 OHMS RPL900",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10179,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4403,
+          "idRoteiroProduto": 3744,
+          "operacao": "1",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 129,
+              "recurso": "LGR-01",
+              "tempoMOD": 6,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 6,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 6,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 6,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        },
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900",
+          "codigoRoteiro": "04",
+          "componentes": [],
+          "descricao": "Montar a embalagem",
+          "descricaoProduto": "REPARO 8 OHMS RPL900",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10180,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4403,
+          "idRoteiroProduto": 3744,
+          "operacao": "2",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 193,
+              "recurso": "EMB-01",
+              "tempoMOD": 53,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 53,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 53,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 53,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        },
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900",
+          "codigoRoteiro": "04",
+          "componentes": [],
+          "descricao": "Aplicar etiquetas na embalagem",
+          "descricaoProduto": "REPARO 8 OHMS RPL900",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10181,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4403,
+          "idRoteiroProduto": 3744,
+          "operacao": "3",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 193,
+              "recurso": "EMB-01",
+              "tempoMOD": 0,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 0,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 0,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 0,
+          "tempoSetup": 0,
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        },
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900",
+          "codigoRoteiro": "04",
+          "componentes": [],
+          "descricao": "Armazenar a ampola na embalagem",
+          "descricaoProduto": "REPARO 8 OHMS RPL900",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10182,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4403,
+          "idRoteiroProduto": 3744,
+          "operacao": "4",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 193,
+              "recurso": "EMB-01",
+              "tempoMOD": 15,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 15,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 15,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 15,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        },
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900",
+          "codigoRoteiro": "04",
+          "componentes": [],
+          "descricao": "Limpar e posicionar o reparo na embalagem",
+          "descricaoProduto": "REPARO 8 OHMS RPL900",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10183,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4403,
+          "idRoteiroProduto": 3744,
+          "operacao": "5",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 193,
+              "recurso": "EMB-01",
+              "tempoMOD": 63,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 63,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 63,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 63,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        },
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900",
+          "codigoRoteiro": "04",
+          "componentes": [],
+          "descricao": "Embalar o reparo na caixa master",
+          "descricaoProduto": "REPARO 8 OHMS RPL900",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10184,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4403,
+          "idRoteiroProduto": 3744,
+          "operacao": "6",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 193,
+              "recurso": "EMB-01",
+              "tempoMOD": 41,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 41,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 41,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 41,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        }
+      ],
+      "produto": {
+        "codigo": "RPL900",
+        "id": 4403
+      }
+    },
+    {
+      "ativo": true,
+      "descricao": "Padrão 12/26",
+      "id": 3745,
+      "operacoes": [
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900 GARANTIA",
+          "codigoRoteiro": "03",
+          "componentes": [],
+          "descricao": "Gravar e identificar",
+          "descricaoProduto": "REPARO 8 OHMS RPL900 - GARANTIA",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10185,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4456,
+          "idRoteiroProduto": 3745,
+          "operacao": "1",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 129,
+              "recurso": "LGR-01",
+              "tempoMOD": 6,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 6,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 6,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 6,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        },
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900 GARANTIA",
+          "codigoRoteiro": "03",
+          "componentes": [],
+          "descricao": "Montar a embalagem",
+          "descricaoProduto": "REPARO 8 OHMS RPL900 - GARANTIA",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10186,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4456,
+          "idRoteiroProduto": 3745,
+          "operacao": "2",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 193,
+              "recurso": "EMB-01",
+              "tempoMOD": 53,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 53,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 53,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 53,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        },
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900 GARANTIA",
+          "codigoRoteiro": "03",
+          "componentes": [],
+          "descricao": "Aplicar etiquetas na embalagem",
+          "descricaoProduto": "REPARO 8 OHMS RPL900 - GARANTIA",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10187,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4456,
+          "idRoteiroProduto": 3745,
+          "operacao": "3",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 193,
+              "recurso": "EMB-01",
+              "tempoMOD": 0,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 0,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 0,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 0,
+          "tempoSetup": 0,
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        },
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900 GARANTIA",
+          "codigoRoteiro": "03",
+          "componentes": [],
+          "descricao": "Armazenar a ampola na embalagem",
+          "descricaoProduto": "REPARO 8 OHMS RPL900 - GARANTIA",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10188,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4456,
+          "idRoteiroProduto": 3745,
+          "operacao": "4",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 193,
+              "recurso": "EMB-01",
+              "tempoMOD": 15,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 15,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 15,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 15,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        },
+        {
+          "centroTrabalhoPlanejado": "VRA - Embalagem",
+          "codigoProduto": "RPL900 GARANTIA",
+          "codigoRoteiro": "03",
+          "componentes": [],
+          "descricao": "Limpar e posicionar o reparo na embalagem",
+          "descricaoProduto": "REPARO 8 OHMS RPL900 - GARANTIA",
+          "descricaoRoteiro": "Padrão 12/26",
+          "especialidade": "Auxiliar de produção",
+          "id": 10189,
+          "idCentroTrabalhoPlanejado": 105,
+          "idEspecialidade": 13,
+          "idProduto": 4456,
+          "idRoteiroProduto": 3745,
+          "operacao": "5",
+          "quantidadePlanejadaMaximaPercentual": "100.000000000000000000000000000000",
+          "quantidadePlanejadaMinimaPercentual": "100.000000000000000000000000000000",
+          "recursosPlanejados": [
+            {
+              "id": 193,
+              "recurso": "EMB-01",
+              "tempoMOD": 63,
+              "tempoMODSetup": 0,
+              "tempoOperacao": 63,
+              "tempoSetup": 0,
+              "tipoTempoOperacao": "2"
+            }
+          ],
+          "tempoMOD": 63,
+          "tempoMODSetup": 0,
+          "tempoOperacao": 63,
+          "tempoSetup": 0,
+          "tipoOperacao": "MONTAGEM",
+          "tipoTempoOperacao": "2",
+          "unidadeMedidaOperacaoDiferenteProduto": false
+        }
+      ],
+      "produto": {
+        "codigo": "RPL900 GARANTIA",
+        "id": 4456
+      }
+    }
+  ],
+  "duplicateCodes": [
+    {
+      "code": "cgr5/16-1200x3000-1008",
+      "records": [
+        {
+          "sourceId": "1423",
+          "code": "CGR5/16-1200X3000-1008",
+          "description": "CHAPA COMERCIAL 08,00 X 1200 X 3000 SAE 1008",
+          "active": false
+        },
+        {
+          "sourceId": "4870",
+          "code": "CGR5/16-1200X3000-1008",
+          "description": "CHAPA COMERCIAL 08,00 X 1200 X 3000 SAE 1008",
+          "active": true
+        }
+      ]
+    },
+    {
+      "code": "3903158",
+      "records": [
+        {
+          "sourceId": "4424",
+          "code": "3903158",
+          "description": "DISCO DE AÇO (200X0,05) 64MM DIAMETRO",
+          "active": true
+        },
+        {
+          "sourceId": "4914",
+          "code": "3903158",
+          "description": "DISCO  DE PROTEÇÃO AÇO 64 mm",
+          "active": true
+        }
+      ]
+    },
+    {
+      "code": "1202078",
+      "records": [
+        {
+          "sourceId": "4695",
+          "code": "1202078",
+          "description": "ARRUELA SUPERIOR - LINHA 400 - 108MM - 0.03",
+          "active": false
+        },
+        {
+          "sourceId": "4839",
+          "code": "1202078",
+          "description": "ARRUELA SUPERIOR - LINHA 400 - 108MM - 0.03",
+          "active": true
+        }
+      ]
+    },
+    {
+      "code": "5706347",
+      "records": [
+        {
+          "sourceId": "4827",
+          "code": "5706347",
+          "description": "OLEO LUBRIFICANTE PARA COMPRESSOR 4L",
+          "active": false
+        },
+        {
+          "sourceId": "4830",
+          "code": "5706347",
+          "description": "OLEO LUBRIFICANTE PARA COMPRESSOR 4L",
+          "active": false
+        },
+        {
+          "sourceId": "4831",
+          "code": "5706347",
+          "description": "OLEO LUBRIFICANTE PARA COMPRESSOR 4L",
+          "active": true
+        }
+      ]
+    },
+    {
+      "code": "teste de requisição eap",
+      "records": [
+        {
+          "sourceId": "4833",
+          "code": "TESTE DE REQUISIÇÃO EAP",
+          "description": "TESTE DE REQUIISÇÃO EAP",
+          "active": false
+        },
+        {
+          "sourceId": "4836",
+          "code": "TESTE DE REQUISIÇÃO EAP",
+          "description": "TESTE DE REQUIISÇÃO VRA",
+          "active": false
+        },
+        {
+          "sourceId": "4847",
+          "code": "TESTE DE REQUISIÇÃO EAP",
+          "description": "TESTE DE REQUIISÇÃO EAP",
+          "active": false
+        }
+      ]
+    }
+  ],
+  "unresolved": {
+    "multiCompanyWithoutUniqueRouteEvidence": 1175,
+    "activeDuplicateCodes": [
+      {
+        "code": "3903158",
+        "records": [
+          {
+            "sourceId": "4424",
+            "code": "3903158",
+            "description": "DISCO DE AÇO (200X0,05) 64MM DIAMETRO",
+            "active": true
+          },
+          {
+            "sourceId": "4914",
+            "code": "3903158",
+            "description": "DISCO  DE PROTEÇÃO AÇO 64 mm",
+            "active": true
+          }
+        ]
+      }
+    ]
+  },
+  "freshness": {
+    "products": {
+      "resource": "products",
+      "last_synced_at": "2026-12-04T20:29:33.033579Z",
+      "age_seconds": 16,
+      "expected_max_age_seconds": 600,
+      "status": "fresh",
+      "edits_checked_at": "2026-12-04T05:39:15.188917Z",
+      "edits_status": "fresh",
+      "deletions": "index"
+    },
+    "routes": {
+      "status": "fresh",
+      "editsStatus": "stale",
+      "editsCheckedAt": "2026-11-13T04:20:31.873764Z",
+      "deletions": "none"
+    },
+    "caveat": "Novos roteiros são atuais; edições e exclusões de roteiros existentes não têm releitura completa recente."
+  }
+}
+

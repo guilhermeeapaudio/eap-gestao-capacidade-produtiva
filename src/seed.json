@@ -32,9 +32,9 @@
     { "id": "res-teste", "code": "VRA-R04", "name": "Estação eletroacústica", "companyId": "vra", "sector": "Qualidade", "line": "Drivers", "type": "Equipamento", "quantity": 1, "availableMinutes": 480, "status": "Manutenção", "efficiency": 75 }
   ],
   "products": [
-    { "id": "prod-p400", "code": "P400-8", "name": "Driver P400", "description": "Driver de alta performance", "companyId": "vra", "family": "Drivers", "type": "Acabado", "demandDaily": 400, "demandWeekly": 2000, "demandMonthly": 8800, "unit": "un.", "status": "Ativo", "semiFinishedIds": ["prod-tampa", "prod-mag"] },
-    { "id": "prod-tampa", "code": "0802036", "name": "Tampa Driver P400", "description": "Tampa preparada com adesivo e oring", "companyId": "fam", "family": "Componentes P400", "type": "Semiacabado", "demandDaily": 800, "demandWeekly": 4000, "demandMonthly": 17600, "unit": "un.", "status": "Ativo", "semiFinishedIds": [] },
-    { "id": "prod-kit", "code": "1902017", "name": "Kit parafusos", "description": "Kit de fixação do conjunto", "companyId": "fam", "family": "Acessórios", "type": "Semiacabado", "demandDaily": 1500, "demandWeekly": 7500, "demandMonthly": 33000, "unit": "kit", "status": "Ativo", "semiFinishedIds": [] },
+    { "id": "prod-p400", "code": "P400-8", "name": "Driver P400", "description": "Driver de alta performance", "companyId": "es", "family": "Drivers", "type": "Acabado", "demandDaily": 400, "demandWeekly": 2000, "demandMonthly": 8800, "unit": "un.", "status": "Ativo", "semiFinishedIds": ["prod-tampa", "prod-mag"] },
+    { "id": "prod-tampa", "code": "0802036", "name": "Tampa Driver P400", "description": "Tampa preparada com adesivo e oring", "companyId": "es", "family": "Componentes P400", "type": "Semiacabado", "demandDaily": 800, "demandWeekly": 4000, "demandMonthly": 17600, "unit": "un.", "status": "Ativo", "semiFinishedIds": [] },
+    { "id": "prod-kit", "code": "1902017", "name": "Kit parafusos", "description": "Kit de fixação do conjunto", "companyId": "es", "family": "Acessórios", "type": "Semiacabado", "demandDaily": 1500, "demandWeekly": 7500, "demandMonthly": 33000, "unit": "kit", "status": "Ativo", "semiFinishedIds": [] },
     { "id": "prod-mag", "code": "1002019", "name": "Conjunto magnético", "description": "Conjunto magnetizado para driver P400", "companyId": "es", "family": "Magnéticos", "type": "Semiacabado", "demandDaily": 384, "demandWeekly": 1920, "demandMonthly": 8448, "unit": "un.", "status": "Ativo", "semiFinishedIds": [] }
   ],
   "operations": [
@@ -74,10 +74,10 @@
     { "id": "sc-p400-b", "name": "Cenário B — Dois postos", "productId": "prod-p400", "status": "Simulação", "assignments": [{ "operatorId": "op-assis", "operationIds": ["o9"] }, { "operatorId": "op-jailton", "operationIds": ["o6", "o7", "o8", "o10"] }] }
   ],
   "production": [
-    { "date": "2026-11-24", "companyId": "vra", "productId": "prod-p400", "planned": 400, "realized": 362 },
-    { "date": "2026-11-25", "companyId": "vra", "productId": "prod-p400", "planned": 400, "realized": 374 },
-    { "date": "2026-11-26", "companyId": "fam", "productId": "prod-tampa", "planned": 800, "realized": 812 },
-    { "date": "2026-11-27", "companyId": "fam", "productId": "prod-kit", "planned": 1500, "realized": 1420 },
+    { "date": "2026-11-24", "companyId": "es", "productId": "prod-p400", "planned": 400, "realized": 362 },
+    { "date": "2026-11-25", "companyId": "es", "productId": "prod-p400", "planned": 400, "realized": 374 },
+    { "date": "2026-11-26", "companyId": "es", "productId": "prod-tampa", "planned": 800, "realized": 812 },
+    { "date": "2026-11-27", "companyId": "es", "productId": "prod-kit", "planned": 1500, "realized": 1420 },
     { "date": "2026-11-28", "companyId": "es", "productId": "prod-mag", "planned": 384, "realized": 401 }
   ],
   "users": [

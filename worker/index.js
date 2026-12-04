@@ -177,9 +177,9 @@ function mergeNomusImport(state) {
 
   for (const item of incoming.products || []) {
     let existing = state.products.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
-    existing ||= state.products.find(row => normalizedKey(row.code) === normalizedKey(item.code));
+    existing ||= state.products.find(row => row.source !== "Nomus" && normalizedKey(row.code) === normalizedKey(item.code));
     if (existing) {
-      const preserved = { id: existing.id, companyId: existing.companyId || item.companyId, demandDaily: Number(existing.demandDaily || 0), demandWeekly: Number(existing.demandWeekly || 0), demandMonthly: Number(existing.demandMonthly || 0), semiFinishedIds: existing.semiFinishedIds || [] };
+      const preserved = { id: existing.id, companyId: item.companyId || existing.companyId, demandDaily: Number(existing.demandDaily || 0), demandWeekly: Number(existing.demandWeekly || 0), demandMonthly: Number(existing.demandMonthly || 0), semiFinishedIds: existing.semiFinishedIds || [] };
       Object.assign(existing, item, preserved);
       productIds.set(item.id, existing.id); counts.productsUpdated += 1;
     } else {
@@ -325,10 +325,50 @@ function applyConsistencyPolicy(state) {
   retire("activities", "activities");
   retire("operators", "operators");
 
+  const activeSourceIds = {
+    products: new Set((NOMUS_IMPORT.data?.products || []).filter(item => !isInactiveStatus(item.status)).map(item => String(item.sourceId))),
+    routes: new Set((NOMUS_IMPORT.data?.routes || []).filter(item => !isInactiveStatus(item.status)).map(item => String(item.sourceId))),
+    resources: new Set((NOMUS_IMPORT.data?.resources || []).filter(item => !isInactiveStatus(item.status)).map(item => String(item.sourceId))),
+    workCenters: new Set((NOMUS_IMPORT.data?.workCenters || []).filter(item => !isInactiveStatus(item.status)).map(item => String(item.sourceId))),
+  };
+  const reactivate = (collection, setKey) => {
+    for (const item of state[collection] || []) {
+      if (item.source !== "Nomus" || !activeSourceIds[setKey]?.has(String(item.sourceId))) continue;
+      if (sets[setKey]?.has(String(item.sourceId))) continue;
+      if (item.sourceStatus === "Inativo") { item.sourceStatus = "Ativo"; changed = true; }
+      if (item.activeInAnalysis === false) { item.activeInAnalysis = true; changed = true; }
+    }
+  };
+  reactivate("products", "products");
+  reactivate("routes", "routes");
+  reactivate("resources", "resources");
+  reactivate("workCenters", "workCenters");
+
+  let retiredLegacyRoutes = 0;
+  const officialProductIds = new Set((state.products || []).filter(item => item.source === "Nomus").map(item => item.id));
+  const officialRoutesByProduct = new Set((state.routes || []).filter(item => item.source === "Nomus").map(item => item.productId));
+  for (const route of state.routes || []) {
+    if (route.source === "Nomus" || !officialProductIds.has(route.productId) || !officialRoutesByProduct.has(route.productId)) continue;
+    retiredLegacyRoutes += 1;
+    if (route.status !== "Inativo") { route.status = "Inativo"; changed = true; }
+    if (route.activeInAnalysis !== false) { route.activeInAnalysis = false; changed = true; }
+    if (route.isStandard !== false) { route.isStandard = false; changed = true; }
+    if (route.isCapacityRoute !== false) { route.isCapacityRoute = false; changed = true; }
+    if (route.sourceStatus !== "Substituído pelo DataHub") { route.sourceStatus = "Substituído pelo DataHub"; changed = true; }
+  }
+
   const products = new Map((state.products || []).map(item => [item.id, item]));
   const routes = new Map((state.routes || []).map(item => [item.id, item]));
   const resources = new Map((state.resources || []).map(item => [item.id, item]));
   const workCenters = new Map((state.workCenters || []).map(item => [item.id, item]));
+  let normalizedProductionRows = 0;
+  for (const row of state.production || []) {
+    const product = products.get(row.productId);
+    if (!product || row.companyId === product.companyId) continue;
+    row.companyId = product.companyId;
+    normalizedProductionRows += 1;
+    changed = true;
+  }
   const operationIssues = { inactiveParent: 0, missingActiveResource: 0, missingActiveWorkCenter: 0, zeroCycle: 0, active: 0 };
 
   for (const operation of state.operations || []) {
@@ -366,6 +406,8 @@ function applyConsistencyPolicy(state) {
     rule: NOMUS_CONSISTENCY_POLICY.rule,
     retiredCounts,
     operationIssues,
+    retiredLegacyRoutes,
+    normalizedProductionRows,
     sourceFreshness: NOMUS_CONSISTENCY_POLICY.freshness,
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {

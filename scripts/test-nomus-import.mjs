@@ -44,16 +44,16 @@ const request = new Request("https://eap.example/api/auth/status");
 const response = await context.__worker.fetch(request, { DB });
 assert.equal(response.status, 200);
 const imported = JSON.parse(row.data);
-assert.equal(imported.integrations.nomus.importId, "nomus-estrutura-ativa-2026-12-01-v2");
+assert.equal(imported.integrations.nomus.importId, "nomus-estrutura-auditada-2026-12-04-v3");
 assert.equal(imported.integrations.nomus.sourceStats.productsSelected, 4201);
-assert.equal(imported.integrations.nomus.sourceStats.routesSelected, 1403);
-assert.equal(imported.integrations.nomus.sourceStats.operationsSelected, 4206);
+assert.equal(imported.integrations.nomus.sourceStats.routesSelected, 1407);
+assert.equal(imported.integrations.nomus.sourceStats.operationsSelected, 4219);
 assert.equal(imported.integrations.nomus.sourceStats.operatorsSelected, 92);
 assert.equal(imported.integrations.nomus.appliedStats.productsCreated + imported.integrations.nomus.appliedStats.productsUpdated, 4201);
-assert.equal(imported.integrations.nomus.appliedStats.routesCreated + imported.integrations.nomus.appliedStats.routesUpdated, 1403);
-assert.equal(imported.integrations.nomus.appliedStats.operationsCreated + imported.integrations.nomus.appliedStats.operationsUpdated, 4206);
+assert.equal(imported.integrations.nomus.appliedStats.routesCreated + imported.integrations.nomus.appliedStats.routesUpdated, 1407);
+assert.equal(imported.integrations.nomus.appliedStats.operationsCreated + imported.integrations.nomus.appliedStats.operationsUpdated, 4219);
 assert.equal(imported.integrations.nomus.appliedStats.workCentersCreated + imported.integrations.nomus.appliedStats.workCentersUpdated, 52);
-assert.equal(imported.routes.filter(route => route.source === "Nomus").length, 1403);
+assert.equal(imported.routes.filter(route => route.source === "Nomus").length, 1407);
 assert.equal(imported.workCenters.filter(center => center.source === "Nomus").length, 52);
 assert.equal(imported.integrations.operatorPolicy.policyId, "operadores-es-vra-fam-operador-v1");
 assert.equal(imported.integrations.operatorPolicy.activeOperators, 92);
@@ -64,22 +64,28 @@ assert.ok(imported.operators.filter(operator => operator.isOperational).every(op
 ));
 assert.equal(imported.integrations.operatorPolicy.duplicateCodes, 0);
 assert.equal(imported.integrations.productPolicy.policyId, "produtos-fabricados-roteiro-operacoes-v1");
-assert.equal(imported.integrations.productPolicy.eligibleProducts, 355);
-assert.equal(imported.integrations.productPolicy.reviewProducts, 160);
+assert.equal(imported.integrations.productPolicy.eligibleProducts, 362);
+assert.equal(imported.integrations.productPolicy.reviewProducts, 163);
 assert.ok(imported.products.filter(product => product.isManufactured).every(product =>
   ["Acabado", "Semiacabado"].includes(product.type) &&
   product.manufacturingRouteCount > 0 &&
   product.manufacturingOperationCount > 0
 ));
-assert.equal(imported.integrations.consistencyPolicy.policyId, "nomus-consistency-active-only-2026-12-02-v1");
+assert.equal(imported.integrations.consistencyPolicy.policyId, "nomus-consistency-active-only-2026-12-04-v2");
 assert.deepEqual(imported.integrations.consistencyPolicy.retiredCounts, {
-  products: 230, routes: 104, resources: 20, workCenters: 0, activities: 0, operators: 0,
+  products: 211, routes: 103, resources: 14, workCenters: 0, activities: 0, operators: 0,
 });
+assert.equal(imported.products.find(product => product.code === "P400-8")?.companyId, "es");
+assert.equal(imported.products.find(product => product.code === "0802036")?.companyId, "es");
+assert.equal(imported.products.find(product => product.code === "1902017")?.companyId, "es");
+assert.ok(imported.production.every(row => imported.products.find(product => product.id === row.productId)?.companyId === row.companyId));
+assert.equal(imported.operations.find(operation => operation.id === "o1")?.status, "Inativa");
 assert.equal(imported.operators.filter(operator => operator.isOperational).length, 92);
 assert.ok(imported.operations.some(operation => operation.status === "Tempo a validar" && operation.isCapacityOperation === false));
 assert.ok(imported.operations.some(operation => operation.status === "Inativa" && operation.isCapacityOperation === false));
 const activeProducts = imported.products.filter(product => product.isManufactured);
-assert.equal(new Set(activeProducts.map(product => String(product.code).trim().toUpperCase())).size, activeProducts.length);
+assert.ok(activeProducts.every(product => product.sourceId));
+assert.equal(imported.integrations.nomus.sourceStats.companyCorrections, 25);
 const productIds = new Set(imported.products.map(product => product.id));
 const routeIds = new Set(imported.routes.map(route => route.id));
 const resourceIds = new Set(imported.resources.filter(resource => resource.status !== "Inativo").map(resource => resource.id));
