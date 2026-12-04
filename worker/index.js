@@ -1,6 +1,10 @@
 const HTML = __EAP_HTML__;
 const CSS = __EAP_CSS__;
 const CLIENT_JS = __EAP_JS__;
+const MANIFEST = __EAP_MANIFEST__;
+const SERVICE_WORKER = __EAP_SERVICE_WORKER__;
+const ICON_SVG = __EAP_ICON_SVG__;
+const OFFLINE_HTML = __EAP_OFFLINE_HTML__;
 const INITIAL_STATE = __EAP_SEED__;
 const NOMUS_IMPORT = __EAP_NOMUS_IMPORT__;
 const NOMUS_CONSISTENCY_POLICY = __EAP_NOMUS_CONSISTENCY__;
@@ -1010,6 +1014,10 @@ export default {
       if (url.pathname.startsWith("/api/")) return await handleApi(request, env, url.pathname);
       if (url.pathname === "/app.css") return new Response(CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "no-store" } });
       if (url.pathname === "/app.js") return new Response(CLIENT_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } });
+      if (url.pathname === "/manifest.webmanifest") return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=3600" } });
+      if (url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache", "service-worker-allowed": "/" } });
+      if (url.pathname === "/eap-icon.svg") return new Response(ICON_SVG, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
+      if (url.pathname === "/offline.html") return new Response(OFFLINE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
       if (url.pathname === "/" || url.pathname === "/index.html") return new Response(HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       return new Response("Não encontrado", { status: 404 });
     } catch (error) {

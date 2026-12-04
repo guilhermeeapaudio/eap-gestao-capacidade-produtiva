@@ -5,6 +5,10 @@ const files = {
   "/": ["text/html; charset=utf-8", readFileSync("src/index.html")],
   "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css")])],
   "/app.js": ["text/javascript; charset=utf-8", readFileSync("src/app.js")],
+  "/manifest.webmanifest": ["application/manifest+json; charset=utf-8", readFileSync("src/manifest.webmanifest")],
+  "/sw.js": ["text/javascript; charset=utf-8", readFileSync("src/sw.js")],
+  "/eap-icon.svg": ["image/svg+xml; charset=utf-8", readFileSync("src/eap-icon.svg")],
+  "/offline.html": ["text/html; charset=utf-8", readFileSync("src/offline.html")],
 };
 let state = JSON.parse(readFileSync("src/seed.json", "utf8"));
 const previewImport = JSON.parse(readFileSync("src/nomus-import-v2.json", "utf8"));

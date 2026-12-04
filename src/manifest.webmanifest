@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "EAP – Capacidade Produtiva",
+  "short_name": "EAP Capacidade",
+  "description": "Gestão industrial de capacidade produtiva da Estranho Audio Parts.",
+  "lang": "pt-BR",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#111214",
+  "theme_color": "#111214",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/eap-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Painel executivo", "short_name": "Painel", "url": "/?view=dashboard", "icons": [{ "src": "/eap-icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "Chamados", "short_name": "Chamados", "url": "/?view=tickets", "icons": [{ "src": "/eap-icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+  ]
+}

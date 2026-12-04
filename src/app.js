@@ -106,10 +106,31 @@
   ];
   const DEFAULT_APPEARANCE = {theme:"dark-graphite",style:"modern-glass",custom:{primary:"",accent:"",button:"",menu:"",panel:""},border:48,transparency:28,radius:16,shadow:54,density:"balanced",fontScale:100};
 
-  let state, version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, modalReturnFocus, appearance = clone(DEFAULT_APPEARANCE);
+  let state, lastSyncedState, version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, modalReturnFocus, deferredInstallPrompt, appearance = clone(DEFAULT_APPEARANCE);
+  const launchView = new URLSearchParams(location.search).get("view");
   const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light", treeQuery: "", treeDemand: null, treeRoute: "all", treeResource: "all", treeOperator: "all", treeMode: "detail", operationQuery: "", operationPage: 1, productQuery: "", capacityQuery: "", capacityPage: 1, planningQuery:"", planningPage:1, studyQuery:"", studyTab:"overview", studyId:null, ticketTab:"mine", ticketQuery:"", ticketStatus:"all", ticketCategory:"all", ticketSector:"all", ticketPriority:"all", ticketResponsible:"all" };
   const assistantContext = { productId: null, operationId: null };
   let assistantHistory = [];
+
+  function updateConnectionState(){
+    const offline=!navigator.onLine,banner=$("#offline-banner");if(banner)banner.hidden=!offline;
+    document.documentElement.classList.toggle("is-offline",offline);
+    if(offline&&state)toast("Conexão perdida: o EAP permanece em modo consulta e bloqueia gravações.","error");
+  }
+  async function installEapApp(){
+    if(deferredInstallPrompt){deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$$('[data-install-app]').forEach(button=>button.hidden=true);if(choice.outcome==="accepted")toast("Instalação do EAP iniciada.","success");return;}
+    const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+    openModal('<h2>Instalar o aplicativo EAP</h2><div class="callout"><span>▣</span><div><strong>'+(ios?'Instalação no iPhone ou iPad':'Instalação neste dispositivo')+'</strong><p>'+(ios?'No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.':'Abra o menu do navegador e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.')+'</p></div></div><div class="detail-section"><h3>O que permanece integrado</h3><div class="mini-stat"><span>Dados e usuários</span><strong>D1 central</strong></div><div class="mini-stat"><span>Atualizações</span><strong>Automáticas</strong></div><div class="mini-stat"><span>Segurança</span><strong>Mesma sessão EAP</strong></div></div><div class="modal-actions"><button class="btn secondary" data-close-modal>Entendido</button></div>');
+  }
+  function setupPwa(){
+    updateConnectionState();addEventListener("online",()=>{updateConnectionState();toast("Conexão restabelecida. Recarregando dados oficiais…","success");setTimeout(()=>location.reload(),700);});addEventListener("offline",updateConnectionState);
+    if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{scope:"/"}).then(registration=>registration.update()).catch(()=>{}));
+    const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+    if(ios&&!standalone)$$('[data-install-app]').forEach(button=>button.hidden=false);
+    addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;$$('[data-install-app]').forEach(button=>button.hidden=false);});
+    addEventListener("appinstalled",()=>{$$('[data-install-app]').forEach(button=>button.hidden=true);toast("EAP instalado. As próximas versões serão atualizadas automaticamente.","success");});
+    document.addEventListener("click",event=>{if(event.target.closest("[data-install-app]"))installEapApp();});
+  }
 
   async function startEntry() {
     try {
@@ -184,11 +205,11 @@
       if (response.status === 401) throw new Error("Sua sessão expirou. Entre novamente.");
       if (!response.ok) throw new Error("A base corporativa não pôde ser carregada.");
       const data = await response.json();
-      state = data.state; version = data.version; audit = data.audit || []; currentUser = data.user || {};
+      state = data.state; lastSyncedState=clone(state); version = data.version; audit = data.audit || []; currentUser = data.user || {};
       state.studies ||= [];
       state.tickets ||= []; state.ticketCategories ||= []; state.ticketTags ||= []; state.ticketNotifications ||= [];
       loadAppearance();
-      const profile=appearanceProfile(),preferred=profile?.workspace?.startView;
+      const profile=appearanceProfile(),preferred=launchView||profile?.workspace?.startView;
       if (preferred && NAV.some(item=>item[0]===preferred)) ui.view=preferred;
       particleStop?.(); entryBeamStop?.(); $("#entry").hidden = true; $("#app").hidden = false;
       setupShell(); initAssistant(); render();
@@ -466,16 +487,17 @@
   }
 
   async function persist(summary, meta = {}) {
+    if(!navigator.onLine){if(lastSyncedState)state=clone(lastSyncedState);setSaveState("error","Sem conexão · alterações bloqueadas");toast("A alteração não foi aplicada. Reconecte-se para gravar no D1.","error");render();return;}
     clearTimeout(saveTimer); setSaveState("saving", "Salvando no D1…");
     try {
       const response = await fetch("/api/state", {method:"PUT", headers:{"content-type":"application/json"}, body:JSON.stringify({state, version, summary, ...meta})});
       const data = await response.json();
       if (response.status === 401) return sessionExpired();
-      if (response.status === 409) { state = data.current.state; version = data.current.version; toast("Os dados foram atualizados por outra sessão. A versão mais recente foi carregada.", "error"); render(); return; }
+      if (response.status === 409) { state = data.current.state; lastSyncedState=clone(state); version = data.current.version; toast("Os dados foram atualizados por outra sessão. A versão mais recente foi carregada.", "error"); render(); return; }
       if (!response.ok) throw new Error(data.error || "Falha ao salvar");
-      version = data.version; setSaveState("", "Sincronizado · versão " + version); if(!meta.silent)toast(summary, "success");
+      version = data.version; lastSyncedState=clone(state); setSaveState("", "Sincronizado · versão " + version); if(!meta.silent)toast(summary, "success");
       saveTimer = setTimeout(() => setSaveState("", "Sincronizado"), 3500);
-    } catch (error) { setSaveState("error", "Falha na sincronização"); toast(error.message, "error"); }
+    } catch (error) { if(lastSyncedState)state=clone(lastSyncedState);setSaveState("error", "Falha na sincronização"); toast(error.message, "error");render(); }
   }
 
   async function logout() {
@@ -611,6 +633,7 @@
     const count = $("#nav-alerts"); if (count) count.textContent = alertCount;
     const ticketCount=$("#nav-tickets");if(ticketCount)ticketCount.textContent=unreadTickets;
     const topCount=$("#notifications span");if(topCount)topCount.textContent=alertCount+unreadTickets;
+    if("setAppBadge" in navigator){const badge=alertCount+unreadTickets;badge?navigator.setAppBadge(badge).catch(()=>{}):navigator.clearAppBadge?.().catch(()=>{});}
     const renderer = RENDERERS[ui.view] || renderDashboard; $("#workspace").innerHTML = renderer();
     enhanceTables();
     if (ui.view === "dashboard") dashboardVisualStop = startDashboardVisuals();
@@ -1208,24 +1231,29 @@
     container.innerHTML=assistantHistory.map(message=>'<article class="assistant-message '+message.role+'"><span>'+(message.role==="user"?"VOCÊ":"EAP")+'</span><div>'+message.html+'</div>'+(message.role==="assistant"?'<button data-copy-assistant="'+message.id+'">Copiar</button>':'')+'</article>').join('');
     container.scrollTop=container.scrollHeight;
   }
-  function askAssistant(question) {
+  function setAssistantState(next,label){
+    const assistant=$("#ai-assistant"),status=$("#ai-assistant-status span");if(assistant)assistant.dataset.state=next;if(status)status.textContent=label||({waiting:"Aguardando sua pergunta",analyzing:"Analisando o contexto produtivo",thinking:"Processando dados e relações",responding:"Preparando a resposta",concluded:"Análise concluída",error:"Não foi possível concluir a análise"}[next]||next);
+    $$('[data-bot]').forEach(bot=>bot.dataset.state=next);
+  }
+  const assistantDelay=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
+  async function askAssistant(question) {
     if(!question.trim())return;
-    assistantHistory.push({id:uid("msg"),role:"user",html:'<p>'+esc(question)+'</p>'});
-    const answer=assistantAnswer(question);
-    assistantHistory.push({id:uid("msg"),role:"assistant",html:answer});
-    assistantHistory=assistantHistory.slice(-30);
-    sessionStorage.setItem("eap-assistant-history",JSON.stringify(assistantHistory));
-    renderAssistantHistory();
+    try{
+      setAssistantState("analyzing");assistantHistory.push({id:uid("msg"),role:"user",html:'<p>'+esc(question)+'</p>'});renderAssistantHistory();await assistantDelay(220);
+      setAssistantState("thinking");const answer=assistantAnswer(question);await assistantDelay(420);
+      setAssistantState("responding");assistantHistory.push({id:uid("msg"),role:"assistant",html:answer});assistantHistory=assistantHistory.slice(-30);sessionStorage.setItem("eap-assistant-history",JSON.stringify(assistantHistory));renderAssistantHistory();await assistantDelay(360);
+      setAssistantState("concluded");setTimeout(()=>setAssistantState("waiting"),1100);
+    }catch(error){setAssistantState("error");assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Não consegui concluir esta análise.</strong><p>"+esc(error.message||"Revise os dados e tente novamente.")+"</p>"});renderAssistantHistory();setTimeout(()=>setAssistantState("waiting"),1800);}
   }
   function initAssistant() {
     if ($("#ai-assistant")?.dataset.bound) return;
     if ($("#ai-assistant")) $("#ai-assistant").dataset.bound = "true";
     try{assistantHistory=JSON.parse(sessionStorage.getItem("eap-assistant-history")||"[]");}catch{assistantHistory=[];}
-    $("#ai-assistant-button")?.addEventListener("click",()=>{$("#ai-assistant").classList.toggle("open");renderAssistantHistory();});
-    $("#ai-assistant-close")?.addEventListener("click",()=>$("#ai-assistant").classList.remove("open"));
+    $("#ai-assistant-button")?.addEventListener("click",()=>{const assistant=$("#ai-assistant"),opening=!assistant.classList.contains("open");assistant.classList.toggle("open");renderAssistantHistory();if(opening){setAssistantState("analyzing","Reconhecendo o ambiente atual");setTimeout(()=>setAssistantState("waiting"),650);}});
+    $("#ai-assistant-close")?.addEventListener("click",()=>{$("#ai-assistant").classList.remove("open");setAssistantState("waiting");});
     $("#ai-assistant-form")?.addEventListener("submit",event=>{event.preventDefault();const input=$("#ai-assistant-input"),value=input.value;input.value="";askAssistant(value);});
     document.addEventListener("click",event=>{const suggestion=event.target.closest("[data-assistant-suggestion]");if(suggestion)askAssistant(suggestion.dataset.assistantSuggestion);const copy=event.target.closest("[data-copy-assistant]");if(copy){const message=assistantHistory.find(item=>item.id===copy.dataset.copyAssistant);navigator.clipboard?.writeText(message?message.html.replace(/<[^>]+>/g," "):"");toast("Resposta copiada.","success");}});
-    if(!assistantHistory.length)assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Olá! Sou a Assistente Analítica EAP.</strong><p>Consulto a estrutura produtiva carregada e respondo em português, sem inventar dados.</p>"});
+    if(!assistantHistory.length)assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Olá! Sou a Assistente Analítica EAP.</strong><p>Consulto a estrutura produtiva carregada e respondo em português, sem inventar dados.</p>"});setAssistantState("waiting");
   }
 
   function tablePreferenceKey(id){return "eap-table:"+String(currentUser.email||"guest").toLowerCase()+":"+id;}
@@ -1258,10 +1286,11 @@
   function ticketDate(value){return value?new Date(value).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"—";}
   function replaceTicket(ticket){const index=(state.tickets||[]).findIndex(item=>item.id===ticket.id);if(index>=0)state.tickets[index]=ticket;else state.tickets.unshift(ticket);}
   async function ticketRequest(path,options={}){
+    if(!navigator.onLine)throw new Error("Sem conexão. O modo offline é somente para consulta; reconecte-se para continuar.");
     const response=await fetch(path,options),contentType=response.headers.get("content-type")||"",data=contentType.includes("application/json")?await response.json():null;
     if(response.status===401){sessionExpired();throw new Error("Sua sessão expirou.");}
     if(!response.ok)throw new Error(data?.error||"Não foi possível concluir a solicitação.");
-    if(data?.version)version=data.version;if(data?.notifications)state.ticketNotifications=data.notifications;if(data?.ticket)replaceTicket(data.ticket);
+    if(data?.version)version=data.version;if(data?.notifications)state.ticketNotifications=data.notifications;if(data?.ticket)replaceTicket(data.ticket);lastSyncedState=clone(state);
     return data;
   }
   function filteredTickets(){
@@ -1561,5 +1590,6 @@
   function enableMapDragging(){const canvas=$('#map-canvas');if(!canvas)return;let active,dx,dy;canvas.addEventListener('pointerdown',e=>{const node=e.target.closest('[data-node]');if(!node)return;active=node;const rect=node.getBoundingClientRect();dx=e.clientX-rect.left;dy=e.clientY-rect.top;node.setPointerCapture(e.pointerId);});canvas.addEventListener('pointermove',e=>{if(!active)return;const rect=canvas.getBoundingClientRect();active.style.left=((e.clientX-rect.left)/ui.mapZoom-dx)+'px';active.style.top=((e.clientY-rect.top)/ui.mapZoom-dy)+'px';});canvas.addEventListener('pointerup',()=>active=null);}
 
   document.addEventListener('click',e=>{if(e.target.id==='refresh-audit')refreshAudit();});
+  setupPwa();
   startEntry();
 })();
