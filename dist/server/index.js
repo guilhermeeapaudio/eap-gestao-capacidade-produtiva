@@ -914,6 +914,21 @@ async function saveAssistantState(env, current, state, profile, action, entityTy
 
 async function handleApi(request, env, pathname) {
   if (pathname.startsWith("/api/auth/")) return handleAuth(request, env, pathname);
+  if (pathname === "/api/system/status" && request.method === "GET") {
+    const data = await loadState(env);
+    const products = data.state.products || [], productById = new Map(products.map(product => [product.id, product]));
+    const productionConsistent = (data.state.production || []).every(row => productById.get(row.productId)?.companyId === row.companyId);
+    return json({
+      stateVersion: data.version,
+      updatedAt: data.updatedAt,
+      importId: data.state.integrations?.nomus?.importId || null,
+      consistencyPolicyId: data.state.integrations?.consistencyPolicy?.policyId || null,
+      auditId: NOMUS_IMPORT.audit?.auditId || null,
+      productsAudited: NOMUS_IMPORT.audit?.scope?.eapProductsAudited || products.length,
+      companyCorrections: NOMUS_IMPORT.stats?.companyCorrections || 0,
+      productionConsistent,
+    });
+  }
   const session = await currentSession(request, env);
   if (!session) return json({ error: "Sessão EAP ausente ou expirada.", code: "AUTH_REQUIRED" }, 401);
   const profile = session.profile, user = { id: profile.id, email: profile.email, name: profile.name };
