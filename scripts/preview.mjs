@@ -41,6 +41,14 @@ const audit = [{ id: 1, actor_email: "preview@eap.local", action: "seed", entity
 const previewEmail = String(process.env.EAP_PREVIEW_USER_EMAIL || "guilhermeeap.audio@gmail.com").toLowerCase();
 const previewProfile = state.users.find(user => String(user.email || "").toLowerCase() === previewEmail) || state.users[0];
 const previewUser = { id: previewProfile.id, email: previewProfile.email, name: previewProfile.name, role: previewProfile.role, permissionIds: previewProfile.permissionIds || [], isOwner: Boolean(previewProfile.isOwner) };
+const ticketManager = () => String(previewUser.email || "").toLowerCase() === "guilhermeeap.audio@gmail.com";
+const ticketVisible = ticket => ticketManager() || String(ticket?.requester?.email || "").toLowerCase() === String(previewUser.email || "").toLowerCase();
+const visibleState = () => {
+  const copy = JSON.parse(JSON.stringify(state));
+  if (!ticketManager()) copy.tickets = (copy.tickets || []).filter(ticketVisible);
+  copy.ticketNotifications = (copy.ticketNotifications || []).filter(notification => String(notification.recipientEmail || "").toLowerCase() === String(previewUser.email || "").toLowerCase());
+  return copy;
+};
 
 const sendJson = (response, data, status = 200, headers = {}) => {
   response.writeHead(status, {"content-type":"application/json; charset=utf-8","cache-control":"no-store",...headers});
@@ -67,17 +75,17 @@ http.createServer(async (request, response) => {
   }
   if (pathname === "/api/auth/logout" && request.method === "POST") { sessions.clear(); return sendJson(response,{ok:true},200,{"set-cookie":"eap_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"}); }
   if (pathname.startsWith("/api/") && !hasSession(request)) return sendJson(response,{error:"Sessão EAP ausente ou expirada.",code:"AUTH_REQUIRED"},401);
-  if (pathname === "/api/bootstrap") return sendJson(response, { state, version, audit, user: previewUser });
+  if (pathname === "/api/bootstrap") return sendJson(response, { state: visibleState(), version, audit, user: previewUser });
   if (pathname === "/api/audit") return sendJson(response, { audit });
   if (pathname === "/api/tickets" && request.method === "POST") {
     const body=await readBody(request),now=new Date().toISOString(),counter=Number(state.ticketCounter||0)+1;state.ticketCounter=counter;
-    const ticket={id:"ticket-preview-"+counter,number:`EAP-${new Date().getFullYear()}-${String(counter).padStart(5,"0")}`,title:body.title,description:body.description,categoryId:body.categoryId,sector:body.sector,priority:body.priority||"Normal",status:"Aberto",requester:{id:previewUser.id,email:previewUser.email,name:previewUser.name},responsibleEmail:null,responsibleName:null,tags:body.tags||[],createdAt:now,updatedAt:now,concludedAt:null,solution:"",attachments:[],comments:[],history:[{id:"th-"+Date.now(),actor:previewUser,action:"Abertura",description:"Chamado aberto pelo solicitante.",createdAt:now}]};
+    const ticket={id:"ticket-preview-"+counter,number:`EAP-${new Date().getFullYear()}-${String(counter).padStart(5,"0")}`,title:body.title,description:body.description,categoryId:body.categoryId,sector:body.sector,priority:body.priority||"Normal",status:"Aberto",requester:{id:previewUser.id,email:previewUser.email,name:previewUser.name},responsibleEmail:"guilhermeeap.audio@gmail.com",responsibleName:"Guilherme Muniz",tags:body.tags||[],createdAt:now,updatedAt:now,concludedAt:null,solution:"",attachments:[],comments:[],history:[{id:"th-"+Date.now(),actor:previewUser,action:"Abertura",description:"Chamado aberto pelo solicitante e direcionado para Guilherme Muniz.",createdAt:now}]};
     state.tickets.unshift(ticket);version+=1;return sendJson(response,{ok:true,ticket,version,notifications:state.ticketNotifications||[]},201);
   }
   const ticketUpdate=pathname.match(/^\/api\/tickets\/([^/]+)$/);
-  if(ticketUpdate&&request.method==="PATCH"){const body=await readBody(request),ticket=state.tickets.find(item=>item.id===ticketUpdate[1]);if(!ticket)return sendJson(response,{error:"Chamado não encontrado."},404);Object.assign(ticket,{status:body.status,priority:body.priority,sector:body.sector,responsibleEmail:body.responsibleEmail||null,responsibleName:state.users.find(user=>user.email===body.responsibleEmail)?.name||null,solution:body.solution||"",updatedAt:new Date().toISOString()});if(ticket.status==="Concluído"&&ticket.solution.length<10)return sendJson(response,{error:"Registre a solução aplicada antes de concluir o chamado."},400);version+=1;return sendJson(response,{ok:true,ticket,version,notifications:state.ticketNotifications||[]});}
+  if(ticketUpdate&&request.method==="PATCH"){if(!ticketManager())return sendJson(response,{error:"Somente Guilherme Muniz pode gerenciar chamados."},403);const body=await readBody(request),ticket=state.tickets.find(item=>item.id===ticketUpdate[1]);if(!ticket)return sendJson(response,{error:"Chamado não encontrado."},404);Object.assign(ticket,{status:body.status,priority:body.priority,sector:body.sector,responsibleEmail:"guilhermeeap.audio@gmail.com",responsibleName:"Guilherme Muniz",solution:body.solution||"",updatedAt:new Date().toISOString()});if(["Resolvido","Concluído"].includes(ticket.status)&&ticket.solution.length<10)return sendJson(response,{error:"Registre a solução aplicada antes de resolver o chamado."},400);version+=1;return sendJson(response,{ok:true,ticket,version,notifications:state.ticketNotifications||[]});}
   const ticketComments=pathname.match(/^\/api\/tickets\/([^/]+)\/comments$/);
-  if(ticketComments&&request.method==="POST"){const body=await readBody(request),ticket=state.tickets.find(item=>item.id===ticketComments[1]),comment={id:"tc-"+Date.now(),author:previewUser,body:body.body,type:body.type||"Comentário",createdAt:new Date().toISOString()};ticket.comments.push(comment);ticket.updatedAt=comment.createdAt;if(comment.type==="Solicitação de informação")ticket.status="Aguardando informações";version+=1;return sendJson(response,{ok:true,ticket,comment,version,notifications:state.ticketNotifications||[]},201);}
+  if(ticketComments&&request.method==="POST"){const body=await readBody(request),ticket=state.tickets.find(item=>item.id===ticketComments[1]);if(!ticket||!ticketVisible(ticket))return sendJson(response,{error:"Chamado não encontrado."},404);const comment={id:"tc-"+Date.now(),author:previewUser,body:body.body,type:body.type||"Comentário",createdAt:new Date().toISOString()};ticket.comments.push(comment);ticket.updatedAt=comment.createdAt;if(comment.type==="Solicitação de informação"&&ticketManager())ticket.status="Aguardando informações";version+=1;return sendJson(response,{ok:true,ticket,comment,version,notifications:state.ticketNotifications||[]},201);}
   if(/^\/api\/tickets\/[^/]+\/notifications\/read$/.test(pathname)&&request.method==="POST")return sendJson(response,{ok:true,version});
   if((pathname==="/api/ticket-categories"||pathname==="/api/ticket-tags")&&request.method==="POST"){const body=await readBody(request),item={id:"custom-"+Date.now(),label:body.label,color:body.color,active:true,system:false};state[pathname.endsWith("categories")?"ticketCategories":"ticketTags"].push(item);version+=1;return sendJson(response,{ok:true,item,version},201);}
   if(/^\/api\/tickets\/[^/]+\/attachments$/.test(pathname)&&request.method==="POST")return sendJson(response,{error:"Anexos são validados no ambiente publicado."},503);
@@ -86,7 +94,7 @@ http.createServer(async (request, response) => {
     audit.unshift({ id: audit.length + 1, actor_email: previewUser.email, action: data.action || "update", entity_type: data.entityType || "system", summary: data.summary, created_at: new Date().toISOString() });
     return sendJson(response,{ok:true,version,updatedAt:new Date().toISOString(),updatedBy:"preview"});
   }
-  if (pathname === "/api/backup") return sendJson(response,{exportedAt:new Date().toISOString(),state,version});
+  if (pathname === "/api/backup") return sendJson(response,{exportedAt:new Date().toISOString(),state:visibleState(),version});
   if (files[pathname]) { response.setHeader("content-type", files[pathname][0]); return response.end(files[pathname][1]); }
   response.statusCode = 404; response.end("Not found");
 }).listen(Number(process.env.EAP_PREVIEW_PORT || 4175), "127.0.0.1", () => console.log("http://127.0.0.1:" + Number(process.env.EAP_PREVIEW_PORT || 4175)));

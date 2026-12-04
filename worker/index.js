@@ -19,7 +19,9 @@ const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-roteiro-operacoes-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
-const TICKET_POLICY_ID = "chamados-eap-v1";
+const TICKET_POLICY_ID = "chamados-central-guilherme-v2";
+const TICKET_ADMIN_EMAIL = "guilhermeeap.audio@gmail.com";
+const TICKET_ADMIN_NAME = "Guilherme Muniz";
 const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
 const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","op-assis","op-maria","op-leidiane","op-roberto","op-lucas","op-leonardo","op-emerson"]);
 const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
@@ -27,11 +29,11 @@ const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","
 const ROLE_PERMISSIONS = {
   "Direção": ALL_PERMISSION_IDS,
   "Administrador geral": ALL_PERMISSION_IDS,
-  "Gerente Geral": ["manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"],
-  "Gestor empresarial": ["manage_operations","approve_reallocation","manage_settings","view_audit","view_all_companies","manage_tickets"],
-  "Gestor de produção": ["manage_operations","approve_reallocation","view_audit","view_all_companies","manage_tickets"],
+  "Gerente Geral": ["manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"],
+  "Gestor empresarial": ["manage_operations","approve_reallocation","manage_settings","view_audit","view_all_companies"],
+  "Gestor de produção": ["manage_operations","approve_reallocation","view_audit","view_all_companies"],
   "Assistente administrativo": ["manage_operations","view_all_companies"],
-  "T.I": ["manage_operations","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"],
+  "T.I": ["manage_operations","manage_settings","view_audit","backup_restore","view_all_companies"],
   "Consulta": ["view_all_companies"],
 };
 const MANAGED_PROFILES = [
@@ -552,7 +554,7 @@ const DEFAULT_TICKET_TAGS = [
   { id: "producao", label: "Produção", color: "#86A995", active: true, system: true },
   { id: "seguranca", label: "Segurança", color: "#D6A65D", active: true, system: true },
 ];
-const TICKET_STATUSES = new Set(["Aberto","Em análise","Em andamento","Aguardando informações","Concluído","Cancelado"]);
+const TICKET_STATUSES = new Set(["Aberto","Em análise","Em andamento","Aguardando informações","Resolvido","Concluído","Cancelado"]);
 const TICKET_PRIORITIES = new Set(["Baixa","Normal","Alta","Crítica"]);
 
 function applyTicketPolicy(state) {
@@ -566,10 +568,17 @@ function applyTicketPolicy(state) {
   if (!Number.isFinite(Number(state.ticketCounter))) { state.ticketCounter = 0; changed = true; }
   if (initial) {
     for (const profile of state.users || []) {
-      if (!["Direção","Administrador geral","Gerente Geral","Gestor empresarial","Gestor de produção","T.I"].includes(profile.role)) continue;
-      profile.permissionIds = [...new Set([...(profile.permissionIds || []), "manage_tickets"])];
+      const isGuilherme = String(profile.email || "").toLowerCase() === TICKET_ADMIN_EMAIL;
+      const permissions = new Set(profile.permissionIds || []);
+      if (isGuilherme) permissions.add("manage_tickets"); else permissions.delete("manage_tickets");
+      profile.permissionIds = [...permissions];
     }
-    state.integrations.ticketPolicy = { policyId: TICKET_POLICY_ID, storage: "D1 + R2 privado", appliedAt: new Date().toISOString() };
+    for (const ticket of state.tickets) {
+      ticket.responsibleEmail = TICKET_ADMIN_EMAIL;
+      ticket.responsibleName = TICKET_ADMIN_NAME;
+      if (ticket.status === "Concluído") ticket.status = "Resolvido";
+    }
+    state.integrations.ticketPolicy = { policyId: TICKET_POLICY_ID, administratorEmail: TICKET_ADMIN_EMAIL, visibility: "solicitante-ou-guilherme", storage: "D1 + R2 privado", appliedAt: new Date().toISOString() };
     changed = true;
   }
   return { changed, initial, summary: { tickets: state.tickets.length, categories: state.ticketCategories.length, tags: state.ticketTags.length } };
@@ -637,7 +646,7 @@ async function loadState(env) {
         if (resourcePolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "resource_policy", "resource", RESOURCE_POLICY_ID, "Recursos oficiais do Nomus aplicados. Códigos genéricos VRA-Rxx, FAM-Rxx e ES-Rxx foram retirados das análises e preservados somente para rastreabilidade histórica.", JSON.stringify(resourcePolicyResult.summary), now));
         if (ticketPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind("system", "system@eap", "ticket_policy", "ticket", TICKET_POLICY_ID, "Módulo de chamados ativado com histórico, notificações internas, permissões e anexos privados.", JSON.stringify(ticketPolicyResult.summary), now));
+          .bind("system", "system@eap", "ticket_policy", "ticket", TICKET_POLICY_ID, "Chamados centralizados em Guilherme Muniz. Todos os usuários podem abrir e consultar apenas solicitações próprias; somente Guilherme administra a fila completa.", JSON.stringify(ticketPolicyResult.summary), now));
         if (audits.length) await env.DB.batch(audits);
         return { state, version: nextVersion, updatedAt: now, updatedBy: importResult.changed ? "datahub@eap" : "system-policy" };
       }
@@ -785,10 +794,10 @@ function grantsAdministration(currentUsers, nextUsers) {
   });
 }
 
-function ticketManager(profile) { return hasPermission(profile, "manage_tickets"); }
+function ticketManager(profile) { return String(profile?.email || "").toLowerCase() === TICKET_ADMIN_EMAIL && profile?.status !== "Inativo"; }
 function ticketVisibleTo(profile, ticket) {
   const email = String(profile?.email || "").toLowerCase();
-  return ticketManager(profile) || String(ticket?.requester?.email || "").toLowerCase() === email || String(ticket?.responsibleEmail || "").toLowerCase() === email;
+  return ticketManager(profile) || String(ticket?.requester?.email || "").toLowerCase() === email;
 }
 function safeTicketState(state, profile) {
   const copy = JSON.parse(JSON.stringify(state));
@@ -796,10 +805,15 @@ function safeTicketState(state, profile) {
   copy.ticketNotifications = (copy.ticketNotifications || []).filter(item => String(item.recipientEmail || "").toLowerCase() === String(profile.email || "").toLowerCase());
   return copy;
 }
+function safeTicketAudit(rows, state, profile) {
+  if (ticketManager(profile)) return rows;
+  const visibleTicketIds = new Set((state.tickets || []).filter(ticket => ticketVisibleTo(profile,ticket)).map(ticket => ticket.id));
+  return (rows || []).filter(row => row.entity_type !== "ticket" || visibleTicketIds.has(row.entity_id));
+}
 function ticketActor(profile) { return { id: profile.id, email: profile.email, name: profile.name }; }
 function ticketId(prefix) { return `${prefix}-${Date.now().toString(36)}-${crypto.randomUUID().slice(0,8)}`; }
 function activeTicketManagers(state) {
-  return (state.users || []).filter(user => user.status !== "Inativo" && hasPermission(user,"manage_tickets"));
+  return (state.users || []).filter(ticketManager);
 }
 function addTicketNotifications(state, recipients, ticket, type, message, actorEmail) {
   const now = new Date().toISOString(), seen = new Set();
@@ -836,12 +850,13 @@ async function handleApi(request, env, pathname) {
 
   if (pathname === "/api/bootstrap" && request.method === "GET") {
     const data = await loadState(env);
-    const audit = hasPermission(profile,"view_audit") ? await recentAudit(env, 120) : [];
+    const audit = hasPermission(profile,"view_audit") ? safeTicketAudit(await recentAudit(env, 120),data.state,profile) : [];
     return json({ ...data, state: safeTicketState(data.state, profile), audit, user: { ...user, role: profile.role, permissionIds: permissionIdsFor(profile), isOwner: Boolean(profile.isOwner) } });
   }
   if (pathname === "/api/audit" && request.method === "GET") {
     if (!hasPermission(profile,"view_audit")) return json({ error: "Seu perfil não possui permissão para consultar a auditoria." }, 403);
-    return json({ audit: await recentAudit(env, 300), user });
+    const data = await loadState(env);
+    return json({ audit: safeTicketAudit(await recentAudit(env, 300),data.state,profile), user });
   }
   if (pathname === "/api/tickets" && request.method === "POST") {
     const body = await request.json(), current = await loadState(env), state = current.state;
@@ -855,7 +870,7 @@ async function handleApi(request, env, pathname) {
     const ticket = {
       id: ticketId("ticket"), number: `EAP-${new Date().getFullYear()}-${String(counter).padStart(5,"0")}`,
       title, description, categoryId: category.id, sector, priority, status: "Aberto", requester: ticketActor(profile),
-      responsibleEmail: null, responsibleName: null, tags: [...new Set((Array.isArray(body.tags) ? body.tags : []).filter(id => (state.ticketTags || []).some(tag => tag.id === id && tag.active !== false)))],
+      responsibleEmail: TICKET_ADMIN_EMAIL, responsibleName: TICKET_ADMIN_NAME, tags: [...new Set((Array.isArray(body.tags) ? body.tags : []).filter(id => (state.ticketTags || []).some(tag => tag.id === id && tag.active !== false)))],
       createdAt: now, updatedAt: now, concludedAt: null, solution: "", attachments: [], comments: [],
       history: [{ id: ticketId("th"), actor: ticketActor(profile), action: "Abertura", description: "Chamado aberto pelo solicitante.", createdAt: now }],
     };
@@ -875,18 +890,14 @@ async function handleApi(request, env, pathname) {
     if (body.sector != null && cleanText(body.sector,100) && cleanText(body.sector,100) !== ticket.sector) { changes.push(`Setor: ${ticket.sector} → ${cleanText(body.sector,100)}`); ticket.sector = cleanText(body.sector,100); }
     if (body.categoryId != null && (state.ticketCategories || []).some(item => item.id === body.categoryId && item.active !== false) && body.categoryId !== ticket.categoryId) { changes.push("Categoria alterada"); ticket.categoryId = body.categoryId; }
     if (Array.isArray(body.tags)) ticket.tags = [...new Set(body.tags.filter(id => (state.ticketTags || []).some(tag => tag.id === id && tag.active !== false)))];
-    if (body.responsibleEmail !== undefined) {
-      const responsible = body.responsibleEmail ? userByEmail(state,body.responsibleEmail) : null;
-      if (body.responsibleEmail && !responsible) return json({ error: "Responsável inválido ou inativo." },400);
-      if ((responsible?.email || null) !== ticket.responsibleEmail) { changes.push(`Responsável: ${ticket.responsibleName || "Não atribuído"} → ${responsible?.name || "Não atribuído"}`); ticket.responsibleEmail = responsible?.email || null; ticket.responsibleName = responsible?.name || null; }
-    }
+    if (ticket.responsibleEmail !== TICKET_ADMIN_EMAIL || ticket.responsibleName !== TICKET_ADMIN_NAME) { ticket.responsibleEmail = TICKET_ADMIN_EMAIL; ticket.responsibleName = TICKET_ADMIN_NAME; changes.push("Responsável centralizado em Guilherme Muniz"); }
     if (body.solution !== undefined) ticket.solution = cleanText(body.solution,5000);
-    if (ticket.status === "Concluído" && ticket.solution.length < 10) return json({ error: "Registre a solução aplicada antes de concluir o chamado." },400);
+    if (["Resolvido","Concluído"].includes(ticket.status) && ticket.solution.length < 10) return json({ error: "Registre a solução aplicada antes de resolver o chamado." },400);
     if (!changes.length && ticket.solution === before.solution && JSON.stringify(ticket.tags) === JSON.stringify(before.tags)) return json({ error: "Nenhuma alteração foi informada." },400);
-    ticket.updatedAt = now; ticket.concludedAt = ticket.status === "Concluído" ? (ticket.concludedAt || now) : null;
-    ticket.history.unshift({ id: ticketId("th"), actor: ticketActor(profile), action: ticket.status === "Concluído" ? "Conclusão" : "Atualização", description: changes.join(" · ") || "Solução ou etiquetas atualizadas.", createdAt: now });
+    ticket.updatedAt = now; ticket.concludedAt = ["Resolvido","Concluído"].includes(ticket.status) ? (ticket.concludedAt || now) : null;
+    ticket.history.unshift({ id: ticketId("th"), actor: ticketActor(profile), action: ["Resolvido","Concluído"].includes(ticket.status) ? "Resolução" : "Atualização", description: changes.join(" · ") || "Solução ou etiquetas atualizadas.", createdAt: now });
     const recipients = [ticket.requester, ticket.responsibleEmail && {email:ticket.responsibleEmail}, ...activeTicketManagers(state)];
-    addTicketNotifications(state,recipients,ticket,ticket.status === "Concluído" ? "Conclusão" : "Atualização",`${ticket.number}: ${changes.join(" · ") || "informações atualizadas"}.`,profile.email);
+    addTicketNotifications(state,recipients,ticket,["Resolvido","Concluído"].includes(ticket.status) ? "Resolução" : "Atualização",`${ticket.number}: ${changes.join(" · ") || "informações atualizadas"}.`,profile.email);
     const saved = await saveTicketState(env,current,state,profile,"update",ticket,`Chamado ${ticket.number} atualizado.`,before);
     return json(ticketResponse(state,profile,ticket,saved));
   }
@@ -982,6 +993,7 @@ async function handleApi(request, env, pathname) {
       if (changedOwner(currentUsers,nextUsers) && !profile.isOwner) return json({ error: "A proprietária principal não pode ser alterada por outro administrador." }, 403);
       if (grantsAdministration(currentUsers,nextUsers) && !hasPermission(profile,"manage_admins")) return json({ error: "Seu perfil não pode conceder ou revogar administração." }, 403);
       if (nextUsers.some(item=>!Array.isArray(item.permissionIds)||item.permissionIds.some(id=>!ALL_PERMISSION_IDS.includes(id)))) return json({ error: "A matriz de permissões contém valores inválidos." }, 400);
+      if (nextUsers.some(item=>String(item.email||"").toLowerCase()!==TICKET_ADMIN_EMAIL&&(item.permissionIds||[]).includes("manage_tickets"))) return json({ error: "A gestão geral de chamados é exclusiva de Guilherme Muniz." }, 400);
     }
     for (const key of ["tickets","ticketCategories","ticketTags","ticketNotifications","ticketCounter"]) body.state[key] = current.state[key];
     const nextVersion = current.version + 1;
@@ -1000,7 +1012,7 @@ async function handleApi(request, env, pathname) {
   if (pathname === "/api/backup" && request.method === "GET") {
     if (!hasPermission(profile,"backup_restore")) return json({ error: "Seu perfil não possui permissão para exportar backups." }, 403);
     const data = await loadState(env);
-    return new Response(JSON.stringify({ exportedAt: new Date().toISOString(), ...data }, null, 2), {
+    return new Response(JSON.stringify({ exportedAt: new Date().toISOString(), ...data, state: safeTicketState(data.state,profile) }, null, 2), {
       headers: { "content-type": "application/json", "content-disposition": "attachment; filename=eap-capacidade-backup.json", "cache-control": "no-store" },
     });
   }
