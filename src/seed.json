@@ -81,11 +81,28 @@
     { "date": "2026-11-28", "companyId": "es", "productId": "prod-mag", "planned": 384, "realized": 401 }
   ],
   "users": [
-    { "id": "owner", "email": "jessica@estranhoaudioparts.com.br", "name": "Jessica Rodrigues", "role": "Direção", "companyIds": ["vra", "fam", "es"], "status": "Ativo", "isOwner": true, "permissionIds": ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"] },
-    { "id": "user-guilherme", "email": "guilhermeeap.audio@gmail.com", "name": "Guilherme Muniz", "role": "Administrador geral", "companyIds": ["vra", "fam", "es"], "status": "Ativo", "isSystemAdmin": true, "permissionIds": ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"] },
-    { "id": "user-carla", "email": "carla@estranhoaudioparts.com.br", "name": "Carla Santana", "role": "Gerente Geral", "companyIds": ["vra", "fam", "es"], "status": "Ativo", "permissionIds": ["manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"] },
+    { "id": "owner", "email": "jessica@estranhoaudioparts.com.br", "name": "Jessica Rodrigues", "role": "Direção", "companyIds": ["vra", "fam", "es"], "status": "Ativo", "isOwner": true, "permissionIds": ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"] },
+    { "id": "user-guilherme", "email": "guilhermeeap.audio@gmail.com", "name": "Guilherme Muniz", "role": "Administrador geral", "companyIds": ["vra", "fam", "es"], "status": "Ativo", "isSystemAdmin": true, "permissionIds": ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"] },
+    { "id": "user-carla", "email": "carla@estranhoaudioparts.com.br", "name": "Carla Santana", "role": "Gerente Geral", "companyIds": ["vra", "fam", "es"], "status": "Ativo", "permissionIds": ["manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"] },
     { "id": "user-luciano", "email": "lucianoeapalmoxarifado@gmail.com", "name": "Luciano Jefferson", "role": "Assistente administrativo", "companyIds": ["vra", "fam", "es"], "status": "Ativo", "permissionIds": ["manage_operations","view_all_companies"] },
-    { "id": "user-igor", "email": "igor@chamactive.com", "name": "Igor Pierre", "role": "T.I", "companyIds": ["vra", "fam", "es"], "status": "Ativo", "permissionIds": ["manage_operations","manage_settings","view_audit","backup_restore","view_all_companies"] }
+    { "id": "user-igor", "email": "igor@chamactive.com", "name": "Igor Pierre", "role": "T.I", "companyIds": ["vra", "fam", "es"], "status": "Ativo", "permissionIds": ["manage_operations","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"] }
+  ],
+  "tickets": [],
+  "ticketCounter": 0,
+  "ticketNotifications": [],
+  "ticketCategories": [
+    { "id": "problema", "label": "Problema", "color": "#C97878", "active": true, "system": true },
+    { "id": "solicitacao", "label": "Solicitação", "color": "#A1A1AA", "active": true, "system": true },
+    { "id": "melhoria", "label": "Melhoria", "color": "#86A995", "active": true, "system": true },
+    { "id": "acesso", "label": "Acesso", "color": "#D6A65D", "active": true, "system": true },
+    { "id": "duvida", "label": "Dúvida", "color": "#D4D4D8", "active": true, "system": true },
+    { "id": "manutencao", "label": "Manutenção", "color": "#8F949D", "active": true, "system": true }
+  ],
+  "ticketTags": [
+    { "id": "urgente", "label": "Urgente", "color": "#C97878", "active": true, "system": true },
+    { "id": "sistema", "label": "Sistema", "color": "#A1A1AA", "active": true, "system": true },
+    { "id": "producao", "label": "Produção", "color": "#86A995", "active": true, "system": true },
+    { "id": "seguranca", "label": "Segurança", "color": "#D6A65D", "active": true, "system": true }
   ],
   "settings": {
     "defaultMinutes": 508,

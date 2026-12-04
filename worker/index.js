@@ -15,18 +15,19 @@ const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-roteiro-operacoes-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
+const TICKET_POLICY_ID = "chamados-eap-v1";
 const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
 const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","op-assis","op-maria","op-leidiane","op-roberto","op-lucas","op-leonardo","op-emerson"]);
 const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
-const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"];
+const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"];
 const ROLE_PERMISSIONS = {
   "Direção": ALL_PERMISSION_IDS,
   "Administrador geral": ALL_PERMISSION_IDS,
-  "Gerente Geral": ["manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"],
-  "Gestor empresarial": ["manage_operations","approve_reallocation","manage_settings","view_audit","view_all_companies"],
-  "Gestor de produção": ["manage_operations","approve_reallocation","view_audit","view_all_companies"],
+  "Gerente Geral": ["manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"],
+  "Gestor empresarial": ["manage_operations","approve_reallocation","manage_settings","view_audit","view_all_companies","manage_tickets"],
+  "Gestor de produção": ["manage_operations","approve_reallocation","view_audit","view_all_companies","manage_tickets"],
   "Assistente administrativo": ["manage_operations","view_all_companies"],
-  "T.I": ["manage_operations","manage_settings","view_audit","backup_restore","view_all_companies"],
+  "T.I": ["manage_operations","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"],
   "Consulta": ["view_all_companies"],
 };
 const MANAGED_PROFILES = [
@@ -533,6 +534,43 @@ function applyResourcePolicy(state) {
   return { changed, summary, initial: beforePolicy?.policyId !== RESOURCE_POLICY_ID };
 }
 
+const DEFAULT_TICKET_CATEGORIES = [
+  { id: "problema", label: "Problema", color: "#C97878", active: true, system: true },
+  { id: "solicitacao", label: "Solicitação", color: "#A1A1AA", active: true, system: true },
+  { id: "melhoria", label: "Melhoria", color: "#86A995", active: true, system: true },
+  { id: "acesso", label: "Acesso", color: "#D6A65D", active: true, system: true },
+  { id: "duvida", label: "Dúvida", color: "#D4D4D8", active: true, system: true },
+  { id: "manutencao", label: "Manutenção", color: "#8F949D", active: true, system: true },
+];
+const DEFAULT_TICKET_TAGS = [
+  { id: "urgente", label: "Urgente", color: "#C97878", active: true, system: true },
+  { id: "sistema", label: "Sistema", color: "#A1A1AA", active: true, system: true },
+  { id: "producao", label: "Produção", color: "#86A995", active: true, system: true },
+  { id: "seguranca", label: "Segurança", color: "#D6A65D", active: true, system: true },
+];
+const TICKET_STATUSES = new Set(["Aberto","Em análise","Em andamento","Aguardando informações","Concluído","Cancelado"]);
+const TICKET_PRIORITIES = new Set(["Baixa","Normal","Alta","Crítica"]);
+
+function applyTicketPolicy(state) {
+  state.integrations ||= {};
+  const initial = state.integrations.ticketPolicy?.policyId !== TICKET_POLICY_ID;
+  let changed = false;
+  if (!Array.isArray(state.tickets)) { state.tickets = []; changed = true; }
+  if (!Array.isArray(state.ticketCategories)) { state.ticketCategories = DEFAULT_TICKET_CATEGORIES.map(item => ({ ...item })); changed = true; }
+  if (!Array.isArray(state.ticketTags)) { state.ticketTags = DEFAULT_TICKET_TAGS.map(item => ({ ...item })); changed = true; }
+  if (!Array.isArray(state.ticketNotifications)) { state.ticketNotifications = []; changed = true; }
+  if (!Number.isFinite(Number(state.ticketCounter))) { state.ticketCounter = 0; changed = true; }
+  if (initial) {
+    for (const profile of state.users || []) {
+      if (!["Direção","Administrador geral","Gerente Geral","Gestor empresarial","Gestor de produção","T.I"].includes(profile.role)) continue;
+      profile.permissionIds = [...new Set([...(profile.permissionIds || []), "manage_tickets"])];
+    }
+    state.integrations.ticketPolicy = { policyId: TICKET_POLICY_ID, storage: "D1 + R2 privado", appliedAt: new Date().toISOString() };
+    changed = true;
+  }
+  return { changed, initial, summary: { tickets: state.tickets.length, categories: state.ticketCategories.length, tags: state.ticketTags.length } };
+}
+
 async function loadState(env) {
   if (!env.DB) throw new Error("Banco D1 indisponível");
   const row = await env.DB.prepare("SELECT data, version, updated_at, updated_by FROM app_state WHERE id = ?").bind("main").first();
@@ -572,6 +610,8 @@ async function loadState(env) {
     if (productPolicyResult.changed) changed = true;
     const resourcePolicyResult = applyResourcePolicy(state);
     if (resourcePolicyResult.changed) changed = true;
+    const ticketPolicyResult = applyTicketPolicy(state);
+    if (ticketPolicyResult.changed) changed = true;
     if (changed) {
       const nextVersion = Number(row.version) + 1, now = new Date().toISOString();
       const updated = await env.DB.prepare("UPDATE app_state SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?")
@@ -592,6 +632,8 @@ async function loadState(env) {
           .bind("system", "system@eap", "product_policy", "product", PRODUCT_POLICY_ID, "Base produtiva filtrada: " + productPolicyResult.summary.eligibleProducts + " produtos fabricados elegíveis, " + productPolicyResult.summary.reviewProducts + " em revisão e " + productPolicyResult.summary.excludedProducts + " preservados fora das análises.", JSON.stringify(productPolicyResult.summary), now));
         if (resourcePolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "resource_policy", "resource", RESOURCE_POLICY_ID, "Recursos oficiais do Nomus aplicados. Códigos genéricos VRA-Rxx, FAM-Rxx e ES-Rxx foram retirados das análises e preservados somente para rastreabilidade histórica.", JSON.stringify(resourcePolicyResult.summary), now));
+        if (ticketPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "system@eap", "ticket_policy", "ticket", TICKET_POLICY_ID, "Módulo de chamados ativado com histórico, notificações internas, permissões e anexos privados.", JSON.stringify(ticketPolicyResult.summary), now));
         if (audits.length) await env.DB.batch(audits);
         return { state, version: nextVersion, updatedAt: now, updatedBy: importResult.changed ? "datahub@eap" : "system-policy" };
       }
@@ -599,6 +641,7 @@ async function loadState(env) {
     }
     return { state, version: row.version, updatedAt: row.updated_at, updatedBy: row.updated_by };
   }
+  applyTicketPolicy(INITIAL_STATE);
   const now = new Date().toISOString();
   await env.DB.prepare("INSERT INTO app_state (id, version, data, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)")
     .bind("main", 1, JSON.stringify(INITIAL_STATE), now, "system").run();
@@ -738,6 +781,48 @@ function grantsAdministration(currentUsers, nextUsers) {
   });
 }
 
+function ticketManager(profile) { return hasPermission(profile, "manage_tickets"); }
+function ticketVisibleTo(profile, ticket) {
+  const email = String(profile?.email || "").toLowerCase();
+  return ticketManager(profile) || String(ticket?.requester?.email || "").toLowerCase() === email || String(ticket?.responsibleEmail || "").toLowerCase() === email;
+}
+function safeTicketState(state, profile) {
+  const copy = JSON.parse(JSON.stringify(state));
+  copy.tickets = (copy.tickets || []).filter(ticket => ticketVisibleTo(profile, ticket));
+  copy.ticketNotifications = (copy.ticketNotifications || []).filter(item => String(item.recipientEmail || "").toLowerCase() === String(profile.email || "").toLowerCase());
+  return copy;
+}
+function ticketActor(profile) { return { id: profile.id, email: profile.email, name: profile.name }; }
+function ticketId(prefix) { return `${prefix}-${Date.now().toString(36)}-${crypto.randomUUID().slice(0,8)}`; }
+function activeTicketManagers(state) {
+  return (state.users || []).filter(user => user.status !== "Inativo" && hasPermission(user,"manage_tickets"));
+}
+function addTicketNotifications(state, recipients, ticket, type, message, actorEmail) {
+  const now = new Date().toISOString(), seen = new Set();
+  for (const recipient of recipients || []) {
+    const email = String(recipient?.email || recipient || "").toLowerCase();
+    if (!email || email === String(actorEmail || "").toLowerCase() || seen.has(email)) continue;
+    seen.add(email);
+    state.ticketNotifications.unshift({ id: ticketId("tn"), ticketId: ticket.id, ticketNumber: ticket.number, recipientEmail: email, type, message, createdAt: now, readAt: null });
+  }
+  state.ticketNotifications = state.ticketNotifications.slice(0, 2000);
+}
+async function saveTicketState(env, current, state, profile, action, ticket, summary, before = null) {
+  const nextVersion = Number(current.version) + 1, now = new Date().toISOString();
+  const updated = await env.DB.prepare("UPDATE app_state SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?")
+    .bind(nextVersion, JSON.stringify(state), now, profile.email, "main", current.version).run();
+  if (!updated.meta?.changes) throw new Error("TICKET_CONFLICT");
+  await env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, before_value, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(profile.id, profile.email, action, "ticket", ticket?.id || "notifications", String(summary).slice(0,500), before ? JSON.stringify(before).slice(0,5000) : null, ticket ? JSON.stringify(ticket).slice(0,5000) : null, now).run();
+  return { version: nextVersion, updatedAt: now };
+}
+function ticketResponse(state, profile, ticket, saved) {
+  return { ok: true, ticket, ...saved, notifications: (state.ticketNotifications || []).filter(item => item.recipientEmail === profile.email) };
+}
+function cleanText(value, max) { return String(value || "").trim().slice(0,max); }
+function safeFilename(value) { return String(value || "arquivo").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120) || "arquivo"; }
+function userByEmail(state, email) { return (state.users || []).find(user => String(user.email || "").toLowerCase() === String(email || "").toLowerCase() && user.status !== "Inativo"); }
+
 async function handleApi(request, env, pathname) {
   if (pathname.startsWith("/api/auth/")) return handleAuth(request, env, pathname);
   const session = await currentSession(request, env);
@@ -748,17 +833,134 @@ async function handleApi(request, env, pathname) {
   if (pathname === "/api/bootstrap" && request.method === "GET") {
     const data = await loadState(env);
     const audit = hasPermission(profile,"view_audit") ? await recentAudit(env, 120) : [];
-    return json({ ...data, audit, user: { ...user, role: profile.role, permissionIds: permissionIdsFor(profile), isOwner: Boolean(profile.isOwner) } });
+    return json({ ...data, state: safeTicketState(data.state, profile), audit, user: { ...user, role: profile.role, permissionIds: permissionIdsFor(profile), isOwner: Boolean(profile.isOwner) } });
   }
   if (pathname === "/api/audit" && request.method === "GET") {
     if (!hasPermission(profile,"view_audit")) return json({ error: "Seu perfil não possui permissão para consultar a auditoria." }, 403);
     return json({ audit: await recentAudit(env, 300), user });
   }
+  if (pathname === "/api/tickets" && request.method === "POST") {
+    const body = await request.json(), current = await loadState(env), state = current.state;
+    applyTicketPolicy(state);
+    const title = cleanText(body.title,140), description = cleanText(body.description,5000), sector = cleanText(body.sector,100);
+    const category = (state.ticketCategories || []).find(item => item.id === body.categoryId && item.active !== false);
+    const priority = TICKET_PRIORITIES.has(body.priority) ? body.priority : "Normal";
+    if (title.length < 5 || description.length < 10 || !sector || !category) return json({ error: "Preencha título, descrição, categoria e setor responsável." },400);
+    const now = new Date().toISOString(), counter = Number(state.ticketCounter || 0) + 1;
+    state.ticketCounter = counter;
+    const ticket = {
+      id: ticketId("ticket"), number: `EAP-${new Date().getFullYear()}-${String(counter).padStart(5,"0")}`,
+      title, description, categoryId: category.id, sector, priority, status: "Aberto", requester: ticketActor(profile),
+      responsibleEmail: null, responsibleName: null, tags: [...new Set((Array.isArray(body.tags) ? body.tags : []).filter(id => (state.ticketTags || []).some(tag => tag.id === id && tag.active !== false)))],
+      createdAt: now, updatedAt: now, concludedAt: null, solution: "", attachments: [], comments: [],
+      history: [{ id: ticketId("th"), actor: ticketActor(profile), action: "Abertura", description: "Chamado aberto pelo solicitante.", createdAt: now }],
+    };
+    state.tickets.unshift(ticket);
+    addTicketNotifications(state, activeTicketManagers(state), ticket, "Abertura", `${ticket.number} foi aberto por ${profile.name}.`, profile.email);
+    const saved = await saveTicketState(env,current,state,profile,"create",ticket,`Chamado ${ticket.number} aberto: ${ticket.title}`);
+    return json(ticketResponse(state,profile,ticket,saved),201);
+  }
+  const ticketMatch = pathname.match(/^\/api\/tickets\/([^/]+)$/);
+  if (ticketMatch && request.method === "PATCH") {
+    if (!ticketManager(profile)) return json({ error: "Seu perfil não possui permissão para gerenciar chamados." },403);
+    const body = await request.json(), current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === ticketMatch[1]);
+    if (!ticket) return json({ error: "Chamado não encontrado." },404);
+    const before = JSON.parse(JSON.stringify(ticket)), changes = [], now = new Date().toISOString();
+    if (body.status != null && TICKET_STATUSES.has(body.status) && body.status !== ticket.status) { changes.push(`Status: ${ticket.status} → ${body.status}`); ticket.status = body.status; }
+    if (body.priority != null && TICKET_PRIORITIES.has(body.priority) && body.priority !== ticket.priority) { changes.push(`Prioridade: ${ticket.priority} → ${body.priority}`); ticket.priority = body.priority; }
+    if (body.sector != null && cleanText(body.sector,100) && cleanText(body.sector,100) !== ticket.sector) { changes.push(`Setor: ${ticket.sector} → ${cleanText(body.sector,100)}`); ticket.sector = cleanText(body.sector,100); }
+    if (body.categoryId != null && (state.ticketCategories || []).some(item => item.id === body.categoryId && item.active !== false) && body.categoryId !== ticket.categoryId) { changes.push("Categoria alterada"); ticket.categoryId = body.categoryId; }
+    if (Array.isArray(body.tags)) ticket.tags = [...new Set(body.tags.filter(id => (state.ticketTags || []).some(tag => tag.id === id && tag.active !== false)))];
+    if (body.responsibleEmail !== undefined) {
+      const responsible = body.responsibleEmail ? userByEmail(state,body.responsibleEmail) : null;
+      if (body.responsibleEmail && !responsible) return json({ error: "Responsável inválido ou inativo." },400);
+      if ((responsible?.email || null) !== ticket.responsibleEmail) { changes.push(`Responsável: ${ticket.responsibleName || "Não atribuído"} → ${responsible?.name || "Não atribuído"}`); ticket.responsibleEmail = responsible?.email || null; ticket.responsibleName = responsible?.name || null; }
+    }
+    if (body.solution !== undefined) ticket.solution = cleanText(body.solution,5000);
+    if (ticket.status === "Concluído" && ticket.solution.length < 10) return json({ error: "Registre a solução aplicada antes de concluir o chamado." },400);
+    if (!changes.length && ticket.solution === before.solution && JSON.stringify(ticket.tags) === JSON.stringify(before.tags)) return json({ error: "Nenhuma alteração foi informada." },400);
+    ticket.updatedAt = now; ticket.concludedAt = ticket.status === "Concluído" ? (ticket.concludedAt || now) : null;
+    ticket.history.unshift({ id: ticketId("th"), actor: ticketActor(profile), action: ticket.status === "Concluído" ? "Conclusão" : "Atualização", description: changes.join(" · ") || "Solução ou etiquetas atualizadas.", createdAt: now });
+    const recipients = [ticket.requester, ticket.responsibleEmail && {email:ticket.responsibleEmail}, ...activeTicketManagers(state)];
+    addTicketNotifications(state,recipients,ticket,ticket.status === "Concluído" ? "Conclusão" : "Atualização",`${ticket.number}: ${changes.join(" · ") || "informações atualizadas"}.`,profile.email);
+    const saved = await saveTicketState(env,current,state,profile,"update",ticket,`Chamado ${ticket.number} atualizado.`,before);
+    return json(ticketResponse(state,profile,ticket,saved));
+  }
+  const commentMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/comments$/);
+  if (commentMatch && request.method === "POST") {
+    const body = await request.json(), current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === commentMatch[1]);
+    if (!ticket || !ticketVisibleTo(profile,ticket)) return json({ error: "Chamado não encontrado ou sem acesso." },404);
+    const text = cleanText(body.body,3000), type = ["Comentário","Solicitação de informação","Resposta"].includes(body.type) ? body.type : "Comentário";
+    if (text.length < 2) return json({ error: "Escreva uma mensagem antes de enviar." },400);
+    if (type === "Solicitação de informação" && !ticketManager(profile)) return json({ error: "Apenas a gestão pode solicitar informações adicionais." },403);
+    const now = new Date().toISOString(), comment = { id: ticketId("tc"), author: ticketActor(profile), body: text, type, createdAt: now };
+    ticket.comments.push(comment); ticket.updatedAt = now;
+    if (type === "Solicitação de informação") { ticket.status = "Aguardando informações"; ticket.history.unshift({ id: ticketId("th"), actor: ticketActor(profile), action: type, description: text, createdAt: now }); }
+    addTicketNotifications(state,[ticket.requester,ticket.responsibleEmail&&{email:ticket.responsibleEmail},...activeTicketManagers(state)],ticket,type,`${ticket.number}: ${type.toLowerCase()} de ${profile.name}.`,profile.email);
+    const saved = await saveTicketState(env,current,state,profile,"comment",ticket,`${type} adicionada ao chamado ${ticket.number}.`);
+    return json({...ticketResponse(state,profile,ticket,saved),comment},201);
+  }
+  const readTicketNotifications = pathname.match(/^\/api\/tickets\/([^/]+)\/notifications\/read$/);
+  if (readTicketNotifications && request.method === "POST") {
+    const current = await loadState(env), state = current.state; let changed = false;
+    for (const item of state.ticketNotifications || []) if (item.ticketId === readTicketNotifications[1] && item.recipientEmail === profile.email && !item.readAt) { item.readAt = new Date().toISOString(); changed = true; }
+    if (!changed) return json({ok:true,version:current.version});
+    const ticket = (state.tickets || []).find(item=>item.id===readTicketNotifications[1]);
+    const saved = await saveTicketState(env,current,state,profile,"read_notifications",ticket,"Notificações do chamado visualizadas.");
+    return json({ok:true,...saved});
+  }
+  if ((pathname === "/api/ticket-categories" || pathname === "/api/ticket-tags") && request.method === "POST") {
+    if (!ticketManager(profile)) return json({ error: "Seu perfil não possui permissão para criar classificações." },403);
+    const body = await request.json(), current = await loadState(env), state = current.state, key = pathname.endsWith("categories") ? "ticketCategories" : "ticketTags";
+    const label = cleanText(body.label,60), id = normalizedKey(label).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+    if (label.length < 2 || !id) return json({ error: "Informe um nome válido." },400);
+    if ((state[key] || []).some(item => normalizedKey(item.label) === normalizedKey(label))) return json({ error: "Esta classificação já existe." },409);
+    const item = { id: `${id}-${crypto.randomUUID().slice(0,5)}`, label, color: /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : "#A1A1AA", active: true, system: false };
+    state[key].push(item);
+    const saved = await saveTicketState(env,current,state,profile,"create_classification",null,`${key === "ticketCategories" ? "Categoria" : "Etiqueta"} de chamados criada: ${label}.`);
+    return json({ok:true,item,...saved},201);
+  }
+  const attachmentMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/attachments$/);
+  if (attachmentMatch && request.method === "POST") {
+    if (!env.BUCKET) return json({ error: "Armazenamento de anexos indisponível." },503);
+    const current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === attachmentMatch[1]);
+    if (!ticket || !ticketVisibleTo(profile,ticket)) return json({ error: "Chamado não encontrado ou sem acesso." },404);
+    const form = await request.formData(), files = form.getAll("files").filter(file => file && typeof file.arrayBuffer === "function");
+    const allowed = new Set(["image/png","image/jpeg","image/webp","image/gif","application/pdf","text/plain","text/csv","application/zip","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation"]);
+    if (!files.length || files.length > 5 || (ticket.attachments || []).length + files.length > 10) return json({ error: "Envie de 1 a 5 arquivos por vez, respeitando o limite de 10 anexos por chamado." },400);
+    if (files.some(file => file.size > 10 * 1024 * 1024 || (!allowed.has(file.type) && file.type))) return json({ error: "Cada arquivo deve ter até 10 MB e usar um formato permitido." },400);
+    const stored = [], now = new Date().toISOString();
+    try {
+      for (const file of files) {
+        const name = safeFilename(file.name), key = `tickets/${ticket.id}/${crypto.randomUUID()}-${name}`;
+        await env.BUCKET.put(key,await file.arrayBuffer(),{httpMetadata:{contentType:file.type || "application/octet-stream"},customMetadata:{ticketId:ticket.id,uploadedBy:profile.email,originalName:name}});
+        const attachment = { id: ticketId("ta"), name, key, size: file.size, type: file.type || "application/octet-stream", uploadedAt: now, uploadedBy: profile.email };
+        ticket.attachments.push(attachment); stored.push(attachment);
+      }
+      ticket.updatedAt = now; ticket.history.unshift({ id: ticketId("th"), actor: ticketActor(profile), action: "Anexos", description: `${stored.length} arquivo(s) anexado(s).`, createdAt: now });
+      addTicketNotifications(state,[ticket.requester,ticket.responsibleEmail&&{email:ticket.responsibleEmail},...activeTicketManagers(state)],ticket,"Anexos",`${ticket.number} recebeu ${stored.length} novo(s) anexo(s).`,profile.email);
+      const saved = await saveTicketState(env,current,state,profile,"attachment",ticket,`${stored.length} anexo(s) incluído(s) no chamado ${ticket.number}.`);
+      return json({...ticketResponse(state,profile,ticket,saved),attachments:stored},201);
+    } catch (error) {
+      await Promise.all(stored.map(item => env.BUCKET.delete(item.key).catch(()=>null)));
+      throw error;
+    }
+  }
+  const attachmentDownload = pathname.match(/^\/api\/ticket-attachments\/([^/]+)$/);
+  if (attachmentDownload && request.method === "GET") {
+    if (!env.BUCKET) return json({ error: "Armazenamento de anexos indisponível." },503);
+    const current = await loadState(env); let ticket = null, attachment = null;
+    for (const candidate of current.state.tickets || []) { const found = (candidate.attachments || []).find(item => item.id === attachmentDownload[1]); if (found) { ticket = candidate; attachment = found; break; } }
+    if (!ticket || !attachment || !ticketVisibleTo(profile,ticket)) return json({ error: "Anexo não encontrado ou sem acesso." },404);
+    const object = await env.BUCKET.get(attachment.key); if (!object) return json({ error: "Arquivo não encontrado no armazenamento." },404);
+    const headers = new Headers({"content-type":attachment.type || "application/octet-stream","content-disposition":`attachment; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,"cache-control":"private, no-store","x-content-type-options":"nosniff"});
+    return new Response(object.body,{headers});
+  }
   if (pathname === "/api/state" && request.method === "PUT") {
     const body = await request.json();
     if (!body || typeof body.state !== "object" || Array.isArray(body.state)) return json({ error: "Estado inválido" }, 400);
     const current = await loadState(env);
-    if (Number(body.version) !== Number(current.version)) return json({ error: "CONFLICT", current }, 409);
+    if (Number(body.version) !== Number(current.version)) return json({ error: "CONFLICT", current: { ...current, state: safeTicketState(current.state, profile) } }, 409);
     const entityType = String(body.entityType || "system").slice(0, 80);
     const action = String(body.action || "update").slice(0, 40);
     const requiredPermission = requiredMutationPermission(entityType, action);
@@ -777,6 +979,7 @@ async function handleApi(request, env, pathname) {
       if (grantsAdministration(currentUsers,nextUsers) && !hasPermission(profile,"manage_admins")) return json({ error: "Seu perfil não pode conceder ou revogar administração." }, 403);
       if (nextUsers.some(item=>!Array.isArray(item.permissionIds)||item.permissionIds.some(id=>!ALL_PERMISSION_IDS.includes(id)))) return json({ error: "A matriz de permissões contém valores inválidos." }, 400);
     }
+    for (const key of ["tickets","ticketCategories","ticketTags","ticketNotifications","ticketCounter"]) body.state[key] = current.state[key];
     const nextVersion = current.version + 1;
     const now = new Date().toISOString();
     const summary = String(body.summary || "Dados produtivos atualizados").slice(0, 500);
@@ -810,6 +1013,7 @@ export default {
       if (url.pathname === "/" || url.pathname === "/index.html") return new Response(HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       return new Response("Não encontrado", { status: 404 });
     } catch (error) {
+      if (error?.message === "TICKET_CONFLICT") return json({ error: "O chamado foi atualizado em outra sessão. Recarregue os dados e tente novamente." }, 409);
       return json({ error: "Falha interna", detail: String(error?.message || error) }, 500);
     }
   },
