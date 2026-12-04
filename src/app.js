@@ -110,7 +110,7 @@
   const launchView = new URLSearchParams(location.search).get("view");
   const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light", treeQuery: "", treeDemand: null, treeRoute: "all", treeResource: "all", treeOperator: "all", treeMode: "detail", operationQuery: "", operationPage: 1, productQuery: "", capacityQuery: "", capacityPage: 1, planningQuery:"", planningPage:1, studyQuery:"", studyTab:"overview", studyId:null, ticketTab:"mine", ticketQuery:"", ticketStatus:"all", ticketCategory:"all", ticketSector:"all", ticketPriority:"all", ticketResponsible:"all" };
   const assistantContext = { productId: null, operationId: null };
-  let assistantHistory = [];
+  let assistantHistory = [], assistantPending = null;
 
   function updateConnectionState(){
     const offline=!navigator.onLine,banner=$("#offline-banner");if(banner)banner.hidden=!offline;
@@ -1161,7 +1161,7 @@
     ["Capacidade produtiva","Calcula capacidade teórica e real a partir do roteiro operacional e dos recursos.","Compare demanda, capacidade, atendimento, saldo e gargalo; abra a memória de cálculo.","Tempos zerados ou vínculos ausentes reduzem a confiabilidade do resultado."],
     ["Estudos de capacidade","Organiza casos separados por produto, objetivo, período e demanda de referência.","Escolha o produto, confira a prontidão, crie um estudo e navegue entre roteiro, capacidade, cenários e histórico.","Pendências ficam visíveis; criar um estudo não torna dados incompletos automaticamente confiáveis."],
     ["Simulador de cenários","Permite testar distribuições sem alterar a estrutura oficial.","Crie ou duplique um cenário, escolha operadores habilitados e salve a versão.","Simulações são hipóteses e devem ser confirmadas antes de qualquer ação operacional."],
-    ["Atlas Quantum","Responde consultas em português utilizando exclusivamente os dados carregados no sistema.","Pergunte sobre capacidade, gargalos, reservas, roteiros, tempos e produtos.","Atlas Quantum não grava alterações e informa quando os dados são insuficientes."]
+    ["Atlas Quantum","Analisa dados e executa ações operacionais autorizadas em linguagem natural.","Solicite análises, estudos, simulações, árvores derivadas, comparações e relatórios; o Atlas pede dados faltantes e confirma gravações.","Permissões são validadas no servidor. Alterações oficiais ou irreversíveis permanecem bloqueadas fora do catálogo seguro."]
   ];
 
   function renderPop() {
@@ -1184,7 +1184,7 @@
   function permissionLabel(permissionId){return PERMISSION_CATALOG.find(item=>item[0]===permissionId)?.[1]||permissionId;}
 
   function assistantAllowedProducts() {
-    const profile=currentProfile(),allowed=new Set(profile?.companyIds||state.companies.map(company=>company.id));
+    const profile=currentProfile(),allowed=new Set(Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:state.companies.map(company=>company.id));
     return manufacturingProducts().filter(product=>allowed.has(product.companyId));
   }
   function assistantFindProduct(text) {
@@ -1207,7 +1207,40 @@
     const humanBottleneck=metrics.currentRows.slice().sort((a,b)=>a.achievable-b.achievable)[0];
     return '<strong>'+esc(product.code+' · '+product.name)+'</strong><div class="assistant-kpis"><span><small>Sem reforço</small><b>'+fmt(metrics.currentCapacity)+' un./dia</b></span><span><small>Com reforço</small><b>'+fmt(metrics.simulatedCapacity)+' un./dia</b></span><span><small>Demanda</small><b>'+fmt(metrics.demand)+' un./dia</b></span><span><small>Saldo projetado</small><b>'+(metrics.simulatedBalance>0?'+':'')+fmt(metrics.simulatedBalance)+'</b></span></div><p><b>Gargalo atual:</b> '+esc(humanBottleneck?.operation.name||metrics.bottleneck.operation.name)+' · fator limitante: '+esc(humanBottleneck?.limitingFactor||"recurso")+'.</p><p><b>Redistribuições seguras identificadas:</b> '+fmt(metrics.suggestions.length)+'. O mesmo operador nunca é contabilizado em duas operações simultaneamente.</p><p class="assistant-source">Fonte: DataHub/Nomus, matriz de habilidades e parâmetros EAP · atualização '+assistantTimestamp()+'.</p>';
   }
+  function assistantSector(text) {
+    const query=normalizedKey(text),sectors=[...new Set(operationalOperators().flatMap(operator=>(operator.links||[]).filter(link=>link.status!=="Inativo"&&link.operational!==false).map(link=>link.sector)).filter(Boolean))].sort((a,b)=>b.length-a.length);
+    return sectors.find(sector=>query.includes(normalizedKey(sector)))||"";
+  }
+  function assistantOperationalRead(question) {
+    const query=normalizedKey(question),product=assistantFindProduct(question),products=assistantAllowedProducts();
+    if(query.includes("META")&&query.includes("PRODUT")&&(query.includes("SEM META")||query.includes("NAO CADASTR")||query.includes("NAO POSSU"))){
+      const missing=products.filter(item=>![item.demandDaily,item.demandWeekly,item.demandMonthly].some(value=>Number(value)>0));
+      return '<strong>Produtos sem meta de produção</strong><p>'+fmt(missing.length)+' de '+fmt(products.length)+' produtos elegíveis não possuem demanda diária, semanal ou mensal informada.</p>'+(missing.length?'<ol>'+missing.slice(0,15).map(item=>'<li>'+esc(item.code+' · '+item.name)+'</li>').join('')+'</ol><p>'+(missing.length>15?'Exibindo 15 registros. Use Planejamento e demanda para revisar a lista completa.':'')+'</p>':'<p>Todos os produtos do seu escopo possuem ao menos uma meta cadastrada.</p>');
+    }
+    if(query.includes("RECURS")&&query.includes("OCIOS")){
+      const profile=currentProfile(),allowedCompanies=new Set(Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:state.companies.map(item=>item.id)),ops=state.operations.filter(operation=>products.some(item=>item.id===operation.productId)&&activeOperation(operation));
+      const rows=visibleResources().filter(resource=>allowedCompanies.has(resource.companyId)&&resource.status!=="Inativo").map(resource=>{const linked=ops.filter(operation=>operation.resourceId===resource.id),available=Number(resource.availableMinutes||state.settings.defaultMinutes||0)*60*Math.max(1,Number(resource.quantity||1)),load=linked.reduce((sum,operation)=>{const item=products.find(candidate=>candidate.id===operation.productId);return sum+Number(operation.seconds||0)*Number(item?.demandDaily||0);},0);return{resource,linked:linked.length,utilization:available?load/available*100:0};}).filter(item=>item.linked===0||item.utilization<60).sort((a,b)=>a.utilization-b.utilization).slice(0,12);
+      return '<strong>Recursos com indício de ociosidade</strong><p>Classificação baseada na demanda diária informada e nas operações ativas; demanda ausente reduz a precisão.</p>'+(rows.length?'<ol>'+rows.map(item=>'<li>'+esc(item.resource.name||item.resource.code)+' — <b>'+pct(item.utilization)+'</b> de utilização estimada · '+item.linked+' operação(ões)</li>').join('')+'</ol>':'<p>Nenhum recurso abaixo de 60% foi confirmado no escopo atual.</p>');
+    }
+    if(query.includes("OPERADOR")&&(query.includes("DISPON")||query.includes("AUXILI"))){
+      const sector=assistantSector(question),profile=currentProfile(),allowed=new Set(Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:state.companies.map(item=>item.id));
+      const rows=operationalOperators().map(operator=>{const links=(operator.links||[]).filter(link=>allowed.has(link.companyId)&&link.status!=="Inativo"&&link.operational!==false&&(!sector||normalizedKey(link.sector).includes(normalizedKey(sector)))),minutes=links.reduce((sum,link)=>sum+Number(link.minutes||0),0),skills=(state.skills||[]).filter(skill=>skill.operatorId===operator.id&&Number(skill.level||0)>=2);return{operator,links,minutes,skills};}).filter(item=>item.links.length&&item.minutes<Number(state.settings.defaultMinutes||480)&&(product?item.skills.some(skill=>state.operations.some(operation=>operation.id===skill.operationId&&operation.productId===product.id)):true)).sort((a,b)=>a.minutes-b.minutes).slice(0,12);
+      return '<strong>Operadores disponíveis'+(sector?' · '+esc(sector):'')+'</strong>'+(rows.length?'<ol>'+rows.map(item=>'<li>'+esc(item.operator.name)+' — '+fmt(Number(state.settings.defaultMinutes||480)-item.minutes)+' min de reserva · '+item.skills.length+' habilidades validadas</li>').join('')+'</ol>':'<p>Nenhum operador com reserva e habilidade compatível foi confirmado.</p>');
+    }
+    if(query.includes("COMPARE")&&query.includes("SIMUL")){
+      const candidates=(state.scenarios||[]).filter(item=>!product||item.productId===product.id).slice(-2);
+      if(candidates.length<2)return '<strong>Comparação de simulações</strong><p>São necessários ao menos dois cenários'+(product?' para '+esc(product.code):'')+'. Crie ou selecione outro cenário antes de comparar.</p>';
+      const rows=candidates.map(item=>({item,result:scenarioResult(item)}));
+      return '<strong>Comparação de simulações</strong><div class="assistant-kpis">'+rows.map(row=>'<span><small>'+esc(row.item.name)+'</small><b>'+fmt(row.result.theoretical)+' un./dia</b></span>').join('')+'</div><p>Melhor capacidade: <b>'+esc(rows.sort((a,b)=>b.result.theoretical-a.result.theoretical)[0].item.name)+'</b>. Abra o Simulador para comparar distribuição por operação.</p>';
+    }
+    if(query.includes("RELATORIO")&&query.includes("EFICIENCIA")){
+      const productIds=new Set(products.map(item=>item.id)),rows=(state.production||[]).filter(item=>productIds.has(item.productId)),planned=rows.reduce((sum,item)=>sum+Number(item.planned||0),0),realized=rows.reduce((sum,item)=>sum+Number(item.realized||0),0),efficiency=planned?realized/planned*100:0;
+      return '<strong>Relatório de eficiência</strong><div class="assistant-kpis"><span><small>Registros</small><b>'+fmt(rows.length)+'</b></span><span><small>Planejado</small><b>'+fmt(planned)+'</b></span><span><small>Realizado</small><b>'+fmt(realized)+'</b></span><span><small>Eficiência</small><b>'+pct(efficiency)+'</b></span></div><p><button class="assistant-inline-button" data-assistant-download="efficiency">Baixar relatório CSV</button></p><p class="assistant-source">Base: apontamentos produtivos disponíveis no EAP. Não foram inventados valores ausentes.</p>';
+    }
+    return null;
+  }
   function assistantAnswer(question) {
+    const operational=assistantOperationalRead(question);if(operational)return operational;
     const query=normalizedKey(question),product=assistantFindProduct(question),products=assistantAllowedProducts();
     if(product&&(query.includes("CAPACIDADE")||query.includes("GARGALO")||query.includes("ROTEIRO")||query.includes("SALDO")||query.includes("RESERVA")))return assistantProductAnalysis(product);
     if(query.includes("MAIOR CAPACIDADE")){
@@ -1231,7 +1264,55 @@
       const pending=state.operations.filter(operation=>operation.status==="Tempo a validar").length;
       return '<strong>Resumo executivo da estrutura ativa</strong><div class="assistant-kpis"><span><small>Produtos</small><b>'+fmt(products.length)+'</b></span><span><small>Com roteiro</small><b>'+fmt(withRoutes)+'</b></span><span><small>Roteiros</small><b>'+fmt(activeRoutesFor().length)+'</b></span><span><small>Pendências</small><b>'+fmt(pending)+'</b></span></div><p>Prioridade recomendada: revisar produtos sem roteiro e operações sem tempo ou recurso ativo antes de utilizar os indicadores para compromissos de produção.</p><p class="assistant-source">Atualização da fonte: '+assistantTimestamp()+'.</p>';
     }
-    return '<strong>Posso analisar os dados reais do EAP.</strong><p>Experimente perguntar: “Qual é a capacidade do produto P400?”, “Quais produtos têm gargalo?”, “Quais operações precisam de atenção?” ou “Faça um resumo executivo”.</p><p>Quando um dado não estiver disponível, eu sinalizarei a limitação em vez de estimar.</p>';
+    return '<strong>Posso analisar e executar tarefas no EAP.</strong><p>Peça uma análise de capacidade, gargalos, operadores disponíveis, produtos sem meta, recursos ociosos, relatório de eficiência ou comparação de cenários.</p><p>Também posso criar estudos, simulações e árvores produtivas derivadas. Para gravações, solicito os dados faltantes, mostro o plano e aguardo sua confirmação.</p>';
+  }
+
+  function assistantMutationPlan(question, base=null) {
+    const query=normalizedKey(question);let action=base?.action||null;
+    if(!action&&((query.includes("CRI")&&query.includes("SIMUL"))||(query.includes("CRI")&&query.includes("CENARIO"))))action="create_scenario";
+    if(!action&&((query.includes("ADICION")&&query.includes("ANALISE"))||(query.includes("CRI")&&query.includes("ESTUDO"))))action="create_study";
+    if(!action&&query.includes("CRI")&&query.includes("ARVORE"))action="create_tree_snapshot";
+    if(!action)return null;
+    const product=assistantFindProduct(question)||state.products.find(item=>item.id===base?.productId),countMatch=question.match(/(\d{1,3})\s+operador/i),sectorMatch=question.match(/setor(?:\s+de)?\s+([A-Za-zÀ-ÿ0-9 _-]{2,60}?)(?=$|[,.]|\s+para\b|\s+com\b)/i),sector=assistantSector(question)||(sectorMatch?sectorMatch[1].trim():"")||base?.sector||"";
+    const plan={...(base||{}),action,productId:product?.id||null,productCode:product?.code||"",productName:product?.name||"",operatorCount:countMatch?Number(countMatch[1]):base?.operatorCount||0,sector};
+    plan.missing=[];if(!plan.productId)plan.missing.push("produto");if(action==="create_scenario"&&!plan.operatorCount)plan.missing.push("quantidade de operadores");if(action==="create_scenario"&&!plan.sector)plan.missing.push("setor");
+    return plan;
+  }
+  function assistantPlanHtml(plan) {
+    if(plan.missing.length)return '<strong>Preciso de mais informações</strong><p>Para continuar, informe: <b>'+esc(plan.missing.join(", "))+'</b>.</p><p>Você pode responder naturalmente, por exemplo: “produto P400, 5 operadores, setor Montagem”.</p>';
+    const labels={create_scenario:"Criar simulação produtiva",create_study:"Criar estudo de capacidade",create_tree_snapshot:"Criar árvore produtiva derivada"},details=[['Produto',plan.productCode+' · '+plan.productName]];
+    if(plan.action==="create_scenario")details.push(['Equipe',plan.operatorCount+' operadores'],['Setor',plan.sector]);
+    details.push(['Efeito',plan.action==="create_tree_snapshot"?'Cria uma fotografia rastreável; não altera o roteiro oficial':'Cria um registro novo; não altera estruturas oficiais']);
+    return '<section class="assistant-action-card"><strong>'+labels[plan.action]+'</strong>'+details.map(item=>'<p><span>'+esc(item[0])+'</span><b>'+esc(item[1])+'</b></p>').join('')+'<small>Será registrada autoria, data, origem Atlas Quantum e trilha de auditoria.</small><div class="assistant-action-buttons"><button data-assistant-confirm>Confirmar e executar</button><button data-assistant-cancel>Cancelar</button></div></section>';
+  }
+  async function assistantReloadState() {
+    const response=await fetch("/api/bootstrap",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível atualizar a base.");state=data.state;state.studies||=[];state.tickets||=[];state.ticketCategories||=[];state.ticketTags||=[];state.ticketNotifications||=[];lastSyncedState=clone(state);version=data.version;audit=data.audit||audit;currentUser=data.user||currentUser;
+  }
+  async function executeAssistantPending() {
+    const plan=assistantPending;if(!plan||plan.missing?.length)return assistantPlanHtml(plan||{missing:["ação"]});
+    if(!can("manage_operations")){assistantPending=null;return '<strong>Ação não executada</strong><p>Seu perfil pode consultar e analisar dados com o Atlas, mas não possui a permissão <b>Editar dados produtivos</b>.</p>';}
+    setAssistantState("thinking","Validando permissão e dados no servidor");
+    const response=await fetch("/api/assistant/action",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...plan,confirmed:true,version})}),data=await response.json();
+    if(response.status===401)return sessionExpired();
+    if(response.status===409){await assistantReloadState();throw new Error("A base mudou em outra sessão. Os dados foram recarregados; revise e confirme novamente.");}
+    if(!response.ok)throw new Error(data.error||"O servidor recusou a ação.");
+    assistantPending=null;await assistantReloadState();render();
+    const result=data.result||{},extra=result.type==="scenario"?'<p>'+result.assignedOperations+' operações alocadas; '+result.unassignedOperations+' permaneceram sem operador habilitado.</p>':result.type==="tree"?'<p>'+result.operations+' operações, '+result.resources+' recursos e '+result.operators+' operadores foram vinculados na fotografia derivada.</p>':'';
+    return '<strong>Ação concluída com segurança</strong><p>'+esc(result.name||"Registro criado")+' foi criado e sincronizado na versão '+fmt(data.version)+'.</p>'+extra+'<p class="assistant-source">Autoria: '+esc(currentUser.name||currentUser.email)+' · auditoria registrada pelo Atlas Quantum.</p>';
+  }
+  async function assistantCommand(question) {
+    const query=normalizedKey(question);
+    if(assistantPending){
+      if(query==="CONFIRMAR"||query==="CONFIRMO"||query.includes("PODE EXECUTAR"))return executeAssistantPending();
+      if(query==="CANCELAR"||query==="CANCELE"||query.includes("NAO EXECUTAR")){assistantPending=null;return '<strong>Ação cancelada</strong><p>Nenhum dado foi alterado.</p>';}
+      const revised=assistantMutationPlan(question,assistantPending);if(revised){assistantPending=revised;return assistantPlanHtml(revised);}
+    }
+    const plan=assistantMutationPlan(question);if(plan){assistantPending=plan;return assistantPlanHtml(plan);}
+    return assistantAnswer(question);
+  }
+  function downloadAssistantEfficiency() {
+    const productIds=new Set(assistantAllowedProducts().map(item=>item.id)),rows=(state.production||[]).filter(item=>productIds.has(item.productId)),header=["Data","Produto","Planejado","Realizado","Eficiência (%)"],data=rows.map(item=>{const product=state.products.find(candidate=>candidate.id===item.productId),planned=Number(item.planned||0),realized=Number(item.realized||0);return[item.date||"",product?.code||item.productId,planned,realized,planned?(realized/planned*100).toFixed(2):""];});
+    const csv='\ufeff'+[header,...data].map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(';')).join('\n'),link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download='EAP-relatorio-eficiencia-'+new Date().toISOString().slice(0,10)+'.csv';link.click();URL.revokeObjectURL(link.href);toast("Relatório de eficiência gerado.","success");
   }
 
   function renderAssistantHistory() {
@@ -1248,7 +1329,7 @@
     if(!question.trim())return;
     try{
       setAssistantState("analyzing");assistantHistory.push({id:uid("msg"),role:"user",html:'<p>'+esc(question)+'</p>'});renderAssistantHistory();await assistantDelay(220);
-      setAssistantState("thinking");const answer=assistantAnswer(question);await assistantDelay(420);
+      setAssistantState("thinking");const answer=await assistantCommand(question);await assistantDelay(420);
       setAssistantState("responding");assistantHistory.push({id:uid("msg"),role:"assistant",html:answer});assistantHistory=assistantHistory.slice(-30);sessionStorage.setItem("eap-assistant-history",JSON.stringify(assistantHistory));renderAssistantHistory();await assistantDelay(360);
       setAssistantState("concluded");setTimeout(()=>setAssistantState("waiting"),1100);
     }catch(error){setAssistantState("error");assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Não consegui concluir esta análise.</strong><p>"+esc(error.message||"Revise os dados e tente novamente.")+"</p>"});renderAssistantHistory();setTimeout(()=>setAssistantState("waiting"),1800);}
@@ -1260,8 +1341,8 @@
     $("#ai-assistant-button")?.addEventListener("click",()=>{const assistant=$("#ai-assistant"),opening=!assistant.classList.contains("open");assistant.classList.toggle("open");renderAssistantHistory();if(opening){setAssistantState("analyzing","Reconhecendo o ambiente atual");setTimeout(()=>setAssistantState("waiting"),650);}});
     $("#ai-assistant-close")?.addEventListener("click",()=>{$("#ai-assistant").classList.remove("open");setAssistantState("waiting");});
     $("#ai-assistant-form")?.addEventListener("submit",event=>{event.preventDefault();const input=$("#ai-assistant-input"),value=input.value;input.value="";askAssistant(value);});
-    document.addEventListener("click",event=>{const suggestion=event.target.closest("[data-assistant-suggestion]");if(suggestion)askAssistant(suggestion.dataset.assistantSuggestion);const copy=event.target.closest("[data-copy-assistant]");if(copy){const message=assistantHistory.find(item=>item.id===copy.dataset.copyAssistant);navigator.clipboard?.writeText(message?message.html.replace(/<[^>]+>/g," "):"");toast("Resposta copiada.","success");}});
-    if(!assistantHistory.length)assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Olá! Sou Atlas Quantum.</strong><p>Consulto a estrutura produtiva carregada e respondo em português, sem inventar dados.</p>"});setAssistantState("waiting");
+    document.addEventListener("click",event=>{const suggestion=event.target.closest("[data-assistant-suggestion]");if(suggestion)askAssistant(suggestion.dataset.assistantSuggestion);const copy=event.target.closest("[data-copy-assistant]");if(copy){const message=assistantHistory.find(item=>item.id===copy.dataset.copyAssistant);navigator.clipboard?.writeText(message?message.html.replace(/<[^>]+>/g," "):"");toast("Resposta copiada.","success");}if(event.target.closest("[data-assistant-confirm]"))askAssistant("CONFIRMAR");if(event.target.closest("[data-assistant-cancel]"))askAssistant("CANCELAR");if(event.target.closest("[data-assistant-download='efficiency']"))downloadAssistantEfficiency();});
+    if(!assistantHistory.length)assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Olá! Sou Atlas Quantum.</strong><p>Analiso a estrutura produtiva e executo ações autorizadas no EAP. Posso criar estudos, simulações e árvores derivadas, comparar cenários, localizar gargalos, operadores disponíveis, metas pendentes e recursos ociosos.</p><p>Antes de qualquer gravação, mostrarei o plano e pedirei sua confirmação.</p>"});setAssistantState("waiting");
   }
 
   function tablePreferenceKey(id){return "eap-table:"+String(currentUser.email||"guest").toLowerCase()+":"+id;}

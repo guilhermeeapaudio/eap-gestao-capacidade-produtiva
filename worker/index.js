@@ -6,6 +6,7 @@ const SERVICE_WORKER = __EAP_SERVICE_WORKER__;
 const ICON_SVG = __EAP_ICON_SVG__;
 const APP_ICON_192 = Uint8Array.from(atob(__EAP_APP_ICON_192__), char => char.charCodeAt(0));
 const APP_ICON_512 = Uint8Array.from(atob(__EAP_APP_ICON_512__), char => char.charCodeAt(0));
+const LOGIN_COSMIC_WAVES = Uint8Array.from(atob(__EAP_LOGIN_COSMIC_WAVES__), char => char.charCodeAt(0));
 const OFFLINE_HTML = __EAP_OFFLINE_HTML__;
 const INITIAL_STATE = __EAP_SEED__;
 const NOMUS_IMPORT = __EAP_NOMUS_IMPORT__;
@@ -843,6 +844,32 @@ function cleanText(value, max) { return String(value || "").trim().slice(0,max);
 function safeFilename(value) { return String(value || "arquivo").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120) || "arquivo"; }
 function userByEmail(state, email) { return (state.users || []).find(user => String(user.email || "").toLowerCase() === String(email || "").toLowerCase() && user.status !== "Inativo"); }
 
+function assistantProductAllowed(state, profile, product) {
+  const companyIds = new Set(Array.isArray(profile.companyIds) && profile.companyIds.length ? profile.companyIds : (state.companies || []).map(item => item.id));
+  return Boolean(product && companyIds.has(product.companyId) && product.status !== "Inativo" && product.isManufactured !== false && product.manufacturingEligibility !== "Não elegível");
+}
+function assistantActiveRoute(state, productId) {
+  const routes = (state.routes || []).filter(route => route.productId === productId && !["Inativo","Obsoleto"].includes(route.status));
+  return routes.find(route => route.isCapacityRoute) || routes[0] || null;
+}
+function assistantRouteOperations(state, route) {
+  if (!route) return [];
+  return (state.operations || []).filter(operation => operation.routeId === route.id && operation.productId === route.productId && !["Inativa","Inativo","Obsoleta"].includes(operation.status)).sort((a,b)=>Number(a.sequence||0)-Number(b.sequence||0));
+}
+function assistantOperationalOperators(state, product, sector) {
+  const sectorKey = normalizedKey(sector);
+  return (state.operators || []).filter(operator => operator.status !== "Inativo" && operator.isOperational !== false && (operator.links || []).some(link => link.companyId === product.companyId && link.status !== "Inativo" && link.operational !== false && (!sectorKey || normalizedKey(link.sector).includes(sectorKey))));
+}
+async function saveAssistantState(env, current, state, profile, action, entityType, entityId, summary, after) {
+  const nextVersion = Number(current.version) + 1, now = new Date().toISOString();
+  const updated = await env.DB.prepare("UPDATE app_state SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?")
+    .bind(nextVersion, JSON.stringify(state), now, profile.email, "main", current.version).run();
+  if (!updated.meta?.changes) throw new Error("ASSISTANT_CONFLICT");
+  await env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(profile.id, profile.email, action, entityType, entityId, String(summary).slice(0,500), JSON.stringify(after).slice(0,5000), "Executado por Atlas Quantum após confirmação explícita do usuário.", now).run();
+  return { version: nextVersion, updatedAt: now, updatedBy: profile.email };
+}
+
 async function handleApi(request, env, pathname) {
   if (pathname.startsWith("/api/auth/")) return handleAuth(request, env, pathname);
   const session = await currentSession(request, env);
@@ -973,6 +1000,53 @@ async function handleApi(request, env, pathname) {
     const headers = new Headers({"content-type":attachment.type || "application/octet-stream","content-disposition":`attachment; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,"cache-control":"private, no-store","x-content-type-options":"nosniff"});
     return new Response(object.body,{headers});
   }
+  if (pathname === "/api/assistant/action" && request.method === "POST") {
+    if (!hasPermission(profile,"manage_operations")) return json({ error: "Seu perfil pode consultar o Atlas, mas não possui permissão para criar estudos, cenários ou árvores." },403);
+    const body = await request.json();
+    if (body.confirmed !== true) return json({ error: "Esta ação exige confirmação explícita antes da execução." },400);
+    const action = cleanText(body.action,60), allowedActions = new Set(["create_scenario","create_study","create_tree_snapshot"]);
+    if (!allowedActions.has(action)) return json({ error: "Ação operacional não reconhecida ou não autorizada." },400);
+    const current = await loadState(env);
+    if (Number(body.version) !== Number(current.version)) return json({ error: "CONFLICT", currentVersion: current.version },409);
+    const state = current.state, product = (state.products || []).find(item => item.id === body.productId);
+    if (!assistantProductAllowed(state,profile,product)) return json({ error: "Produto inexistente, inativo ou fora do escopo de acesso deste usuário." },404);
+    const route = assistantActiveRoute(state,product.id), operations = assistantRouteOperations(state,route);
+    if (!route || !operations.length) return json({ error: "O produto não possui roteiro ativo com operações válidas." },400);
+    const now = new Date().toISOString(), suffix = crypto.randomUUID().slice(0,8);
+    if (action === "create_study") {
+      state.studies ||= [];
+      const study = { id:`study-atlas-${suffix}`, name:cleanText(body.name,140)||`Estudo ${product.code} · Atlas Quantum`, productId:product.id, routeId:route.id, status:"Rascunho", owner:profile.email, objective:cleanText(body.objective,500)||"Análise de capacidade solicitada ao Atlas Quantum", period:["Diário","Semanal","Mensal"].includes(body.period)?body.period:"Diário", demand:Math.max(0,Number(body.demand)||0), createdAt:now, updatedAt:now, scenarioIds:[], source:"Atlas Quantum" };
+      state.studies.push(study);
+      const saved = await saveAssistantState(env,current,state,profile,"create","study",study.id,`Atlas Quantum criou o estudo ${study.name}.`,study);
+      return json({ok:true,result:{type:"study",id:study.id,name:study.name,productId:product.id},...saved},201);
+    }
+    if (action === "create_tree_snapshot") {
+      state.assistantTrees ||= [];
+      const resourceIds = [...new Set(operations.map(item=>item.resourceId).filter(Boolean))];
+      const operatorIds = [...new Set(operations.map(item=>item.allocatedOperatorId).filter(Boolean))];
+      const tree = { id:`tree-atlas-${suffix}`, name:cleanText(body.name,140)||`Árvore produtiva ${product.code}`, productId:product.id, routeId:route.id, operationIds:operations.map(item=>item.id), resourceIds, operatorIds, status:"Rascunho", createdBy:profile.email, createdAt:now, source:"Atlas Quantum", officialStructureChanged:false };
+      state.assistantTrees.push(tree);
+      const saved = await saveAssistantState(env,current,state,profile,"create","production_tree_snapshot",tree.id,`Atlas Quantum criou uma árvore produtiva derivada para ${product.code}.`,tree);
+      return json({ok:true,result:{type:"tree",id:tree.id,name:tree.name,productId:product.id,operations:tree.operationIds.length,resources:resourceIds.length,operators:operatorIds.length},...saved},201);
+    }
+    const operatorCount = Math.max(1,Math.min(100,Number(body.operatorCount)||0)), sector = cleanText(body.sector,100);
+    if (!sector || !Number(body.operatorCount)) return json({ error: "Informe o setor e a quantidade de operadores para criar a simulação." },400);
+    const candidates = assistantOperationalOperators(state,product,sector), skills = state.skills || [];
+    const qualified = candidates.map(operator=>({operator,operationIds:operations.filter(operation=>skills.some(skill=>skill.operatorId===operator.id&&skill.operationId===operation.id&&Number(skill.level||0)>=2)).map(operation=>operation.id)})).filter(item=>item.operationIds.length).sort((a,b)=>b.operationIds.length-a.operationIds.length);
+    if (qualified.length < operatorCount) return json({ error:`Foram localizados apenas ${qualified.length} operadores ativos e habilitados no setor informado.`,available:qualified.length },400);
+    const selected = qualified.slice(0,operatorCount), assignmentMap = new Map(selected.map(item=>[item.operator.id,[]]));
+    for (const operation of operations) {
+      const options = selected.filter(item=>item.operationIds.includes(operation.id)).sort((a,b)=>assignmentMap.get(a.operator.id).length-assignmentMap.get(b.operator.id).length);
+      if (options[0]) assignmentMap.get(options[0].operator.id).push(operation.id);
+    }
+    const assignments = [...assignmentMap].filter(([,operationIds])=>operationIds.length).map(([operatorId,operationIds])=>({operatorId,operationIds}));
+    const unassigned = operations.filter(operation=>!assignments.some(item=>item.operationIds.includes(operation.id)));
+    state.scenarios ||= [];
+    const scenario = { id:`scenario-atlas-${suffix}`, name:cleanText(body.name,140)||`Simulação ${product.code} · ${operatorCount} operadores`, productId:product.id, status:"Simulação", assignments, createdBy:profile.email, createdAt:now, source:"Atlas Quantum", assumptions:{operatorCount,sector}, warnings:unassigned.map(item=>`Sem operador habilitado: ${item.name}`) };
+    state.scenarios.push(scenario);
+    const saved = await saveAssistantState(env,current,state,profile,"create","scenario",scenario.id,`Atlas Quantum criou ${scenario.name}.`,scenario);
+    return json({ok:true,result:{type:"scenario",id:scenario.id,name:scenario.name,productId:product.id,operators:assignments.length,assignedOperations:operations.length-unassigned.length,unassignedOperations:unassigned.length},...saved},201);
+  }
   if (pathname === "/api/state" && request.method === "PUT") {
     const body = await request.json();
     if (!body || typeof body.state !== "object" || Array.isArray(body.state)) return json({ error: "Estado inválido" }, 400);
@@ -1033,6 +1107,7 @@ export default {
       if (url.pathname === "/eap-icon.svg") return new Response(ICON_SVG, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
       if (url.pathname === "/eap-app-icon-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
       if (url.pathname === "/eap-app-icon-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+      if (url.pathname === "/eap-login-cosmic-waves.png") return new Response(LOGIN_COSMIC_WAVES, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
       if (url.pathname === "/offline.html") return new Response(OFFLINE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
       if (url.pathname === "/" || url.pathname === "/index.html") return new Response(HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       return new Response("Não encontrado", { status: 404 });

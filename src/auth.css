@@ -24,3 +24,10 @@ html:has(.entry:not([hidden])),body:has(.entry:not([hidden])){overflow:hidden}
 .entry-password button:focus-visible,
 .entry-submit:focus-visible,
 .session-exit:focus-visible{outline:2px solid #d4d4d8;outline-offset:3px}
+
+/* Fundo oficial do login: referência monocromática preservada, com profundidade animada sutil. */
+.entry{background-color:#050506;background-image:linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,.02) 52%,rgba(0,0,0,.08)),url("/eap-login-cosmic-waves.png");background-position:center;background-size:cover;background-repeat:no-repeat}
+.entry:after{content:"";position:absolute;inset:-3%;z-index:0;pointer-events:none;background-image:url("/eap-login-cosmic-waves.png");background-position:center 58%;background-size:104% 104%;background-repeat:no-repeat;opacity:.18;mix-blend-mode:screen;filter:blur(1.1px) contrast(1.08);mask-image:linear-gradient(to bottom,transparent 18%,rgba(0,0,0,.08) 34%,#000 50%,#000 86%,transparent 100%);animation:entry-cosmic-flow 22s ease-in-out infinite alternate;will-change:transform,background-position}
+.entry-beams{opacity:.2;mix-blend-mode:screen}.entry-particles{opacity:.9;mix-blend-mode:screen}.entry-noise{opacity:.045}
+@keyframes entry-cosmic-flow{0%{transform:translate3d(-.6%,.2%,0) scale(1.006);background-position:49% 57%}50%{transform:translate3d(.45%,-.35%,0) scale(1.012);background-position:51% 59%}100%{transform:translate3d(.8%,.15%,0) scale(1.008);background-position:50% 58%}}
+@media(prefers-reduced-motion:reduce){.entry:after{animation:none;transform:none;opacity:.12}.entry-beams{opacity:.08}}

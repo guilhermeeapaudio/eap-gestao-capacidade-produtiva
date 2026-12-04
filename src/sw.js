@@ -1,5 +1,5 @@
-const CACHE="eap-shell-v36";
-const SHELL=["/","/app.css?v=12-0","/app.js?v=12-0","/manifest.webmanifest","/eap-icon.svg","/eap-app-icon-192.png","/eap-app-icon-512.png","/offline.html"];
+const CACHE="eap-shell-v37";
+const SHELL=["/","/app.css?v=12-1","/app.js?v=12-0","/manifest.webmanifest","/eap-icon.svg","/eap-app-icon-192.png","/eap-app-icon-512.png","/eap-login-cosmic-waves.png","/offline.html"];
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",event=>{
