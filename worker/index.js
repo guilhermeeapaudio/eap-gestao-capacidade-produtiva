@@ -189,6 +189,16 @@ function mergeNomusImport(state) {
     }
   }
 
+  for (const item of incoming.products || []) {
+    const product = state.products.find(row => row.id === (productIds.get(item.id) || item.id));
+    if (!product) continue;
+    const linkedIds = (item.semiFinishedIds || []).map(id => productIds.get(id) || id);
+    product.semiFinishedIds = [...new Set([...(product.semiFinishedIds || []), ...linkedIds])];
+    const existingDependencies = product.manufacturingDependencies || [];
+    const incomingDependencies = (item.manufacturingDependencies || []).map(dependency => ({ ...dependency, productId: productIds.get(dependency.productId) || dependency.productId }));
+    product.manufacturingDependencies = [...new Map([...existingDependencies, ...incomingDependencies].map(dependency => [dependency.productId, dependency])).values()];
+  }
+
   for (const item of incoming.workCenters || []) {
     let existing = state.workCenters.find(row => row.source === "Nomus" && String(row.sourceId) === String(item.sourceId));
     existing ||= state.workCenters.find(row => normalizedKey(row.name) === normalizedKey(item.name));

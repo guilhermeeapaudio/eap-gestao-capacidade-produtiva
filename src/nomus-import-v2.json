@@ -1,6 +1,6 @@
 {
-  "importId": "nomus-estrutura-auditada-2026-12-04-v3",
-  "generatedAt": "2026-12-04T20:45:00.000Z",
+  "importId": "nomus-estrutura-auditada-2026-12-07-v4",
+  "generatedAt": "2026-12-07T18:30:00.000Z",
   "source": "EAP DataHub / Nomus",
   "policy": {
     "products": "todos os 4.201 produtos cadastrados no EAP foram confrontados com o DataHub; inativos permanecem apenas para histórico",
@@ -23894,7 +23894,17 @@
         "demandMonthly": 0,
         "unit": "UN",
         "status": "Ativo",
-        "semiFinishedIds": [],
+        "semiFinishedIds": [
+          "nomus-product-227"
+        ],
+        "manufacturingDependencies": [
+          {
+            "productId": "nomus-product-227",
+            "quantity": 1,
+            "source": "DataHub EAP · lista de materiais padrão 2846",
+            "sourceId": "9590"
+          }
+        ],
         "routeIds": [
           "nomus-route-1326",
           "nomus-route-1637",

@@ -46,12 +46,12 @@ assert.equal(response.status, 200);
 const systemStatus = await context.__worker.fetch(new Request("https://eap.example/api/system/status"), { DB });
 assert.equal(systemStatus.status, 200);
 const systemStatusBody = await systemStatus.json();
-assert.equal(systemStatusBody.importId, "nomus-estrutura-auditada-2026-12-04-v3");
+assert.equal(systemStatusBody.importId, "nomus-estrutura-auditada-2026-12-07-v4");
 assert.equal(systemStatusBody.productsAudited, 4201);
 assert.equal(systemStatusBody.companyCorrections, 25);
 assert.equal(systemStatusBody.productionConsistent, true);
 const imported = JSON.parse(row.data);
-assert.equal(imported.integrations.nomus.importId, "nomus-estrutura-auditada-2026-12-04-v3");
+assert.equal(imported.integrations.nomus.importId, "nomus-estrutura-auditada-2026-12-07-v4");
 assert.equal(imported.integrations.nomus.sourceStats.productsSelected, 4201);
 assert.equal(imported.integrations.nomus.sourceStats.routesSelected, 1407);
 assert.equal(imported.integrations.nomus.sourceStats.operationsSelected, 4219);
@@ -83,6 +83,11 @@ assert.deepEqual(imported.integrations.consistencyPolicy.retiredCounts, {
   products: 211, routes: 103, resources: 14, workCenters: 0, activities: 0, operators: 0,
 });
 assert.equal(imported.products.find(product => product.code === "P400-8")?.companyId, "es");
+assert.ok(imported.products.find(product => product.code === "P400-8")?.semiFinishedIds.includes(
+  imported.products.find(product => product.code === "1002019")?.id
+));
+assert.equal(imported.operations.find(operation => operation.code === "P400-8-02")?.sequence, 2);
+assert.equal(imported.operations.find(operation => operation.code === "P400-8-02")?.name.trim(), "Configurar curva de resposta");
 assert.equal(imported.products.find(product => product.code === "0802036")?.companyId, "es");
 assert.equal(imported.products.find(product => product.code === "1902017")?.companyId, "es");
 assert.ok(imported.production.every(row => imported.products.find(product => product.id === row.productId)?.companyId === row.companyId));
