@@ -25,6 +25,7 @@ const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
 const TICKET_POLICY_ID = "chamados-central-guilherme-v2";
 const TICKET_ADMIN_EMAIL = "guilhermeeap.audio@gmail.com";
 const TICKET_ADMIN_NAME = "Guilherme Muniz";
+const TICKET_RESPONSIBLE_SECTOR = "PCP/Sistema";
 const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
 const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","op-assis","op-maria","op-leidiane","op-roberto","op-lucas","op-leonardo","op-emerson"]);
 const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
@@ -947,15 +948,15 @@ async function handleApi(request, env, pathname) {
   if (pathname === "/api/tickets" && request.method === "POST") {
     const body = await request.json(), current = await loadState(env), state = current.state;
     applyTicketPolicy(state);
-    const title = cleanText(body.title,140), description = cleanText(body.description,5000), sector = cleanText(body.sector,100);
+    const title = cleanText(body.title,140), description = cleanText(body.description,5000);
     const category = (state.ticketCategories || []).find(item => item.id === body.categoryId && item.active !== false);
     const priority = TICKET_PRIORITIES.has(body.priority) ? body.priority : "Normal";
-    if (title.length < 5 || description.length < 10 || !sector || !category) return json({ error: "Preencha título, descrição, categoria e setor responsável." },400);
+    if (title.length < 5 || description.length < 10 || !category) return json({ error: "Preencha título, descrição e categoria." },400);
     const now = new Date().toISOString(), counter = Number(state.ticketCounter || 0) + 1;
     state.ticketCounter = counter;
     const ticket = {
       id: ticketId("ticket"), number: `EAP-${new Date().getFullYear()}-${String(counter).padStart(5,"0")}`,
-      title, description, categoryId: category.id, sector, priority, status: "Aberto", requester: ticketActor(profile),
+      title, description, categoryId: category.id, sector: TICKET_RESPONSIBLE_SECTOR, priority, status: "Aberto", requester: ticketActor(profile),
       responsibleEmail: TICKET_ADMIN_EMAIL, responsibleName: TICKET_ADMIN_NAME, tags: [...new Set((Array.isArray(body.tags) ? body.tags : []).filter(id => (state.ticketTags || []).some(tag => tag.id === id && tag.active !== false)))],
       createdAt: now, updatedAt: now, concludedAt: null, solution: "", attachments: [], comments: [],
       history: [{ id: ticketId("th"), actor: ticketActor(profile), action: "Abertura", description: "Chamado aberto pelo solicitante.", createdAt: now }],
@@ -973,7 +974,7 @@ async function handleApi(request, env, pathname) {
     const before = JSON.parse(JSON.stringify(ticket)), changes = [], now = new Date().toISOString();
     if (body.status != null && TICKET_STATUSES.has(body.status) && body.status !== ticket.status) { changes.push(`Status: ${ticket.status} → ${body.status}`); ticket.status = body.status; }
     if (body.priority != null && TICKET_PRIORITIES.has(body.priority) && body.priority !== ticket.priority) { changes.push(`Prioridade: ${ticket.priority} → ${body.priority}`); ticket.priority = body.priority; }
-    if (body.sector != null && cleanText(body.sector,100) && cleanText(body.sector,100) !== ticket.sector) { changes.push(`Setor: ${ticket.sector} → ${cleanText(body.sector,100)}`); ticket.sector = cleanText(body.sector,100); }
+    if (body.sector != null && ticket.sector !== TICKET_RESPONSIBLE_SECTOR) { changes.push(`Setor: ${ticket.sector} → ${TICKET_RESPONSIBLE_SECTOR}`); ticket.sector = TICKET_RESPONSIBLE_SECTOR; }
     if (body.categoryId != null && (state.ticketCategories || []).some(item => item.id === body.categoryId && item.active !== false) && body.categoryId !== ticket.categoryId) { changes.push("Categoria alterada"); ticket.categoryId = body.categoryId; }
     if (Array.isArray(body.tags)) ticket.tags = [...new Set(body.tags.filter(id => (state.ticketTags || []).some(tag => tag.id === id && tag.active !== false)))];
     if (ticket.responsibleEmail !== TICKET_ADMIN_EMAIL || ticket.responsibleName !== TICKET_ADMIN_NAME) { ticket.responsibleEmail = TICKET_ADMIN_EMAIL; ticket.responsibleName = TICKET_ADMIN_NAME; changes.push("Responsável centralizado em Guilherme Muniz"); }
