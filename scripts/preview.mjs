@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const files = {
   "/": ["text/html; charset=utf-8", readFileSync("src/index.html")],
-  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/tickets.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css")])],
+  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/tickets.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css"), Buffer.from("\n"), readFileSync("src/digital-twin.css")])],
   "/app.js": ["text/javascript; charset=utf-8", readFileSync("src/app.js")],
   "/manifest.webmanifest": ["application/manifest+json; charset=utf-8", readFileSync("src/manifest.webmanifest")],
   "/sw.js": ["text/javascript; charset=utf-8", readFileSync("src/sw.js")],
@@ -17,6 +17,7 @@ let state = JSON.parse(readFileSync("src/seed.json", "utf8"));
 const previewImport = JSON.parse(readFileSync("src/nomus-import-v2.json", "utf8"));
 const previewConsistency = JSON.parse(readFileSync("src/nomus-consistency-policy.json", "utf8"));
 const previewData = previewImport.data;
+const previewDigitalTwin = readFileSync("src/digital-twin.html", "utf8");
 const routeIdsWithOperations = new Set(previewData.operations.map(operation => operation.routeId));
 const activeRouteProductIds = new Set(previewData.routes.filter(route => routeIdsWithOperations.has(route.id)).map(route => route.productId));
 const productiveType = product => ["Acabado","Semiacabado"].includes(product.type);
@@ -78,6 +79,7 @@ http.createServer(async (request, response) => {
   }
   if (pathname === "/api/auth/logout" && request.method === "POST") { sessions.clear(); return sendJson(response,{ok:true},200,{"set-cookie":"eap_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"}); }
   if (pathname.startsWith("/api/") && !hasSession(request)) return sendJson(response,{error:"Sessão EAP ausente ou expirada.",code:"AUTH_REQUIRED"},401);
+  if (pathname === "/api/digital-twin/view" && request.method === "GET") { response.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}); return response.end(previewDigitalTwin); }
   if (pathname === "/api/bootstrap") return sendJson(response, { state: visibleState(), version, audit, user: previewUser });
   if (pathname === "/api/audit") return sendJson(response, { audit });
   if (pathname === "/api/tickets" && request.method === "POST") {

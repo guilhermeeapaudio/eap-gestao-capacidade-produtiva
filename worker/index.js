@@ -9,6 +9,7 @@ const APP_ICON_192 = Uint8Array.from(atob(__EAP_APP_ICON_192__), char => char.ch
 const APP_ICON_512 = Uint8Array.from(atob(__EAP_APP_ICON_512__), char => char.charCodeAt(0));
 const LOGIN_COSMIC_WAVES = Uint8Array.from(atob(__EAP_LOGIN_COSMIC_WAVES__), char => char.charCodeAt(0));
 const OFFLINE_HTML = __EAP_OFFLINE_HTML__;
+const DIGITAL_TWIN_HTML = __EAP_DIGITAL_TWIN_HTML__;
 const INITIAL_STATE = __EAP_SEED__;
 const NOMUS_IMPORT = __EAP_NOMUS_IMPORT__;
 const NOMUS_CONSISTENCY_POLICY = __EAP_NOMUS_CONSISTENCY__;
@@ -935,6 +936,10 @@ async function handleApi(request, env, pathname) {
   if (!session) return json({ error: "Sessão EAP ausente ou expirada.", code: "AUTH_REQUIRED" }, 401);
   const profile = session.profile, user = { id: profile.id, email: profile.email, name: profile.name };
   if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && !sameOrigin(request)) return json({ error: "Origem da solicitação não autorizada." }, 403);
+
+  if (pathname === "/api/digital-twin/view" && request.method === "GET") {
+    return new Response(DIGITAL_TWIN_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-eap-release": RELEASE } });
+  }
 
   if (pathname === "/api/bootstrap" && request.method === "GET") {
     const data = await loadState(env);
