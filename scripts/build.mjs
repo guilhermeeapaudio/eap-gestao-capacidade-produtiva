@@ -1,4 +1,5 @@
 import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 const root = process.cwd();
@@ -7,21 +8,26 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(path.join(dist, "server"), { recursive: true });
 mkdirSync(path.join(dist, ".openai"), { recursive: true });
 
-const html = readFileSync(path.join(root, "src/index.html"), "utf8");
+const htmlTemplate = readFileSync(path.join(root, "src/index.html"), "utf8");
 const css = readFileSync(path.join(root, "src/app.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/premium.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/auth.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/appearance.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/modules.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/navigation.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/ux-pro.css"), "utf8") + "\n" + readFileSync(path.join(root, "src/tickets.css"), "utf8");
 const js = readFileSync(path.join(root, "src/app.js"), "utf8");
-const manifest = readFileSync(path.join(root, "src/manifest.webmanifest"), "utf8");
-const serviceWorker = readFileSync(path.join(root, "src/sw.js"), "utf8");
+const manifestTemplate = readFileSync(path.join(root, "src/manifest.webmanifest"), "utf8");
+const serviceWorkerTemplate = readFileSync(path.join(root, "src/sw.js"), "utf8");
 const iconSvg = readFileSync(path.join(root, "src/eap-icon.svg"), "utf8");
 const appIcon192 = readFileSync(path.join(root, "src/eap-app-icon-192.png")).toString("base64");
 const appIcon512 = readFileSync(path.join(root, "src/eap-app-icon-512.png")).toString("base64");
 const loginCosmicWaves = readFileSync(path.join(root, "src/eap-login-cosmic-waves.png")).toString("base64");
 const offlineHtml = readFileSync(path.join(root, "src/offline.html"), "utf8");
+const release = createHash("sha256").update([htmlTemplate, css, js, manifestTemplate, serviceWorkerTemplate, iconSvg, appIcon192, appIcon512, loginCosmicWaves, offlineHtml].join("\0")).digest("hex").slice(0, 12);
+const html = htmlTemplate.replaceAll("__EAP_ASSET_VERSION__", release);
+const manifest = manifestTemplate.replaceAll("__EAP_ASSET_VERSION__", release);
+const serviceWorker = serviceWorkerTemplate.replaceAll("__EAP_ASSET_VERSION__", release);
 const seed = JSON.parse(readFileSync(path.join(root, "src/seed.json"), "utf8"));
 const nomusImport = JSON.parse(readFileSync(path.join(root, "src/nomus-import-v2.json"), "utf8"));
 const consistencyPolicy = JSON.parse(readFileSync(path.join(root, "src/nomus-consistency-policy.json"), "utf8"));
 const template = readFileSync(path.join(root, "worker/index.js"), "utf8");
 const worker = template
+  .replace("__EAP_RELEASE__", () => JSON.stringify(release))
   .replace("__EAP_HTML__", () => JSON.stringify(html))
   .replace("__EAP_CSS__", () => JSON.stringify(css))
   .replace("__EAP_JS__", () => JSON.stringify(js))
@@ -38,4 +44,4 @@ const worker = template
 
 writeFileSync(path.join(dist, "server/index.js"), worker);
 writeFileSync(path.join(dist, ".openai/hosting.json"), readFileSync(path.join(root, ".openai/hosting.json")));
-console.log("EAP Worker criado em dist/server/index.js");
+console.log(`EAP Worker criado em dist/server/index.js · release ${release}`);

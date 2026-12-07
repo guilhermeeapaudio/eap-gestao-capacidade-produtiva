@@ -123,9 +123,29 @@
     const instruction=ios?'No Safari, toque no botão Compartilhar e escolha “Adicionar à Tela de Início”.':android?'No Chrome, abra o menu ⋮, toque em “Adicionar à tela inicial” e confirme em “Instalar”.':'No Chrome ou Edge, abra o menu ⋮, entre em “Apps” e escolha “Instalar EAP – Capacidade Produtiva”. Você também pode usar o ícone de instalação na barra de endereço.';
     openModal('<h2>Instalar o aplicativo EAP</h2><div class="callout"><span>▣</span><div><strong>Instalação neste dispositivo</strong><p>'+instruction+'</p></div></div><div class="detail-section"><h3>O que permanece integrado</h3><div class="mini-stat"><span>Dados e usuários</span><strong>D1 central</strong></div><div class="mini-stat"><span>Atualizações</span><strong>Automáticas</strong></div><div class="mini-stat"><span>Segurança</span><strong>Mesma sessão EAP</strong></div></div><div class="modal-actions"><button class="btn secondary" data-close-modal>Entendido</button></div>');
   }
+  let pwaReloading=false;
+  function reloadForPwaUpdate(){
+    if(pwaReloading)return;pwaReloading=true;
+    setTimeout(()=>location.reload(),350);
+  }
+  async function registerPwaUpdates(){
+    if(!("serviceWorker" in navigator))return;
+    navigator.serviceWorker.addEventListener("controllerchange",reloadForPwaUpdate);
+    navigator.serviceWorker.addEventListener("message",event=>{if(event.data?.type==="EAP_UPDATE_READY")reloadForPwaUpdate();});
+    try{
+      const registration=await navigator.serviceWorker.register("/sw.js",{scope:"/",updateViaCache:"none"});
+      const update=()=>registration.update().catch(()=>{});
+      if(registration.waiting)registration.waiting.postMessage({type:"SKIP_WAITING"});
+      registration.addEventListener("updatefound",()=>{const worker=registration.installing;if(!worker)return;worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller)worker.postMessage({type:"SKIP_WAITING"});});});
+      update();
+      addEventListener("focus",update);
+      document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")update();});
+      setInterval(update,5*60*1000);
+    }catch{}
+  }
   function setupPwa(){
     updateConnectionState();addEventListener("online",()=>{updateConnectionState();toast("Conexão restabelecida. Recarregando dados oficiais…","success");setTimeout(()=>location.reload(),700);});addEventListener("offline",updateConnectionState);
-    if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{scope:"/"}).then(registration=>registration.update()).catch(()=>{}));
+    addEventListener("load",registerPwaUpdates);
     const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,installButtons=()=>$$('[data-install-app]');
     installButtons().forEach(button=>button.hidden=standalone);
     addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButtons().forEach(button=>button.hidden=false);});
