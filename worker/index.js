@@ -445,8 +445,10 @@ function applyOperatorPolicy(state) {
     for (const link of links) {
       const companyId = normalizedKey(link.companyId);
       const allowed = EAP_OPERATIONAL_COMPANIES.has(companyId);
-      if (link.operational !== allowed) { link.operational = allowed; changed = true; }
-      if (allowed && link.status !== "Inativo") hasOperationalLink = true;
+      const manuallyInactive = operator.manualOperationalStatus === "Inativo";
+      const linkOperational = allowed && !manuallyInactive;
+      if (link.operational !== linkOperational) { link.operational = linkOperational; changed = true; }
+      if (linkOperational && link.status !== "Inativo") hasOperationalLink = true;
       if (!allowed) outsideLinks += 1;
     }
     const legacySeed = LEGACY_SEED_OPERATOR_IDS.has(operator.id) && operator.source !== "Nomus";
@@ -456,7 +458,7 @@ function applyOperatorPolicy(state) {
     if (operator.operationalStatus !== nextOperationalStatus) { operator.operationalStatus = nextOperationalStatus; changed = true; }
     if (!nextOperational) {
       deactivated += 1;
-      const reason = legacySeed ? "Cadastro legado preservado somente para histórico" : "Sem vínculo ativo em ES, VRA ou FAM";
+      const reason = operator.manualOperationalStatus === "Inativo" ? "Inativado manualmente no EAP; histórico preservado" : legacySeed ? "Cadastro legado preservado somente para histórico" : "Sem vínculo ativo em ES, VRA ou FAM";
       if (operator.operationalReason !== reason) { operator.operationalReason = reason; changed = true; }
     } else if (operator.operationalReason) {
       delete operator.operationalReason; changed = true;
@@ -854,12 +856,15 @@ function grantsAdministration(currentUsers, nextUsers) {
 function ticketManager(profile) { return String(profile?.email || "").toLowerCase() === TICKET_ADMIN_EMAIL && profile?.status !== "Inativo"; }
 function ticketVisibleTo(profile, ticket) {
   const email = String(profile?.email || "").toLowerCase();
-  return ticketManager(profile) || String(ticket?.requester?.email || "").toLowerCase() === email;
+  if (ticketManager(profile)) return true;
+  if (ticket?.deletedAt) return false;
+  return String(ticket?.requester?.email || "").toLowerCase() === email;
 }
 function safeTicketState(state, profile) {
   const copy = JSON.parse(JSON.stringify(state));
   copy.tickets = (copy.tickets || []).filter(ticket => ticketVisibleTo(profile, ticket));
-  copy.ticketNotifications = (copy.ticketNotifications || []).filter(item => String(item.recipientEmail || "").toLowerCase() === String(profile.email || "").toLowerCase());
+  const visibleTicketIds = new Set(copy.tickets.map(ticket => ticket.id));
+  copy.ticketNotifications = (copy.ticketNotifications || []).filter(item => visibleTicketIds.has(item.ticketId) && String(item.recipientEmail || "").toLowerCase() === String(profile.email || "").toLowerCase());
   return copy;
 }
 function safeTicketAudit(rows, state, profile) {
@@ -980,10 +985,45 @@ async function handleApi(request, env, pathname) {
     return json(ticketResponse(state,profile,ticket,saved),201);
   }
   const ticketMatch = pathname.match(/^\/api\/tickets\/([^/]+)$/);
+  if (ticketMatch && request.method === "DELETE") {
+    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz pode enviar chamados para a Lixeira." },403);
+    const current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === ticketMatch[1]);
+    if (!ticket) return json({ error: "Chamado não encontrado." },404);
+    if (ticket.deletedAt) return json({ error: "Este chamado já está na Lixeira." },409);
+    const before = JSON.parse(JSON.stringify(ticket)), now = new Date().toISOString();
+    ticket.deletedAt = now; ticket.deletedBy = profile.email; ticket.deletedByName = profile.name; ticket.updatedAt = now;
+    ticket.history.unshift({ id: ticketId("th"), actor: ticketActor(profile), action: "Enviado à Lixeira", description: "Chamado removido da fila principal sem apagar o histórico.", createdAt: now });
+    const saved = await saveTicketState(env,current,state,profile,"trash",ticket,`Chamado ${ticket.number} enviado à Lixeira.`,before);
+    return json(ticketResponse(state,profile,ticket,saved));
+  }
+  const restoreTicketMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/restore$/);
+  if (restoreTicketMatch && request.method === "POST") {
+    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz pode restaurar chamados." },403);
+    const current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === restoreTicketMatch[1]);
+    if (!ticket || !ticket.deletedAt) return json({ error: "Chamado não encontrado na Lixeira." },404);
+    const before = JSON.parse(JSON.stringify(ticket)), now = new Date().toISOString();
+    delete ticket.deletedAt; delete ticket.deletedBy; delete ticket.deletedByName; ticket.updatedAt = now;
+    ticket.history.unshift({ id: ticketId("th"), actor: ticketActor(profile), action: "Restauração", description: "Chamado restaurado para a fila principal.", createdAt: now });
+    addTicketNotifications(state,[ticket.requester],ticket,"Restauração",`${ticket.number} foi restaurado para a fila de atendimento.`,profile.email);
+    const saved = await saveTicketState(env,current,state,profile,"restore",ticket,`Chamado ${ticket.number} restaurado da Lixeira.`,before);
+    return json(ticketResponse(state,profile,ticket,saved));
+  }
+  const purgeTicketMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/permanent$/);
+  if (purgeTicketMatch && request.method === "DELETE") {
+    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz pode excluir chamados definitivamente." },403);
+    const body = await request.json().catch(()=>({})), current = await loadState(env), state = current.state, index = (state.tickets || []).findIndex(item => item.id === purgeTicketMatch[1]), ticket = state.tickets[index];
+    if (!ticket || !ticket.deletedAt) return json({ error: "O chamado precisa estar na Lixeira antes da exclusão definitiva." },409);
+    if (String(body.confirmNumber || "").trim() !== ticket.number) return json({ error: `Digite ${ticket.number} para confirmar a exclusão definitiva.` },400);
+    if (env.BUCKET) await Promise.all((ticket.attachments || []).map(item => env.BUCKET.delete(item.key).catch(()=>null)));
+    state.tickets.splice(index,1); state.ticketNotifications = (state.ticketNotifications || []).filter(item => item.ticketId !== ticket.id);
+    const saved = await saveTicketState(env,current,state,profile,"delete_permanent",ticket,`Chamado ${ticket.number} excluído definitivamente.`,ticket);
+    return json({ok:true,deletedTicketId:ticket.id,...saved,notifications:(state.ticketNotifications||[]).filter(item=>item.recipientEmail===profile.email)});
+  }
   if (ticketMatch && request.method === "PATCH") {
     if (!ticketManager(profile)) return json({ error: "Seu perfil não possui permissão para gerenciar chamados." },403);
     const body = await request.json(), current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === ticketMatch[1]);
     if (!ticket) return json({ error: "Chamado não encontrado." },404);
+    if (ticket.deletedAt) return json({ error: "Restaure o chamado antes de alterar o atendimento." },409);
     const before = JSON.parse(JSON.stringify(ticket)), changes = [], now = new Date().toISOString();
     if (body.status != null && TICKET_STATUSES.has(body.status) && body.status !== ticket.status) { changes.push(`Status: ${ticket.status} → ${body.status}`); ticket.status = body.status; }
     if (body.priority != null && TICKET_PRIORITIES.has(body.priority) && body.priority !== ticket.priority) { changes.push(`Prioridade: ${ticket.priority} → ${body.priority}`); ticket.priority = body.priority; }
@@ -1004,7 +1044,7 @@ async function handleApi(request, env, pathname) {
   const commentMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/comments$/);
   if (commentMatch && request.method === "POST") {
     const body = await request.json(), current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === commentMatch[1]);
-    if (!ticket || !ticketVisibleTo(profile,ticket)) return json({ error: "Chamado não encontrado ou sem acesso." },404);
+    if (!ticket || !ticketVisibleTo(profile,ticket) || ticket.deletedAt) return json({ error: "Chamado não encontrado, excluído ou sem acesso." },404);
     const text = cleanText(body.body,3000), type = ["Comentário","Solicitação de informação","Resposta"].includes(body.type) ? body.type : "Comentário";
     if (text.length < 2) return json({ error: "Escreva uma mensagem antes de enviar." },400);
     if (type === "Solicitação de informação" && !ticketManager(profile)) return json({ error: "Apenas a gestão pode solicitar informações adicionais." },403);
@@ -1039,7 +1079,7 @@ async function handleApi(request, env, pathname) {
   if (attachmentMatch && request.method === "POST") {
     if (!env.BUCKET) return json({ error: "Armazenamento de anexos indisponível." },503);
     const current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === attachmentMatch[1]);
-    if (!ticket || !ticketVisibleTo(profile,ticket)) return json({ error: "Chamado não encontrado ou sem acesso." },404);
+    if (!ticket || !ticketVisibleTo(profile,ticket) || ticket.deletedAt) return json({ error: "Chamado não encontrado, excluído ou sem acesso." },404);
     const form = await request.formData(), files = form.getAll("files").filter(file => file && typeof file.arrayBuffer === "function");
     const allowed = new Set(["image/png","image/jpeg","image/webp","image/gif","application/pdf","text/plain","text/csv","application/zip","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation"]);
     if (!files.length || files.length > 5 || (ticket.attachments || []).length + files.length > 10) return json({ error: "Envie de 1 a 5 arquivos por vez, respeitando o limite de 10 anexos por chamado." },400);
