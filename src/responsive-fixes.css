@@ -1,0 +1,6 @@
+/* Correções finais de responsividade, carregadas por último para evitar regressões. */
+@media (max-width: 720px) {
+  .topbar {
+    padding-inline: 12px;
+  }
+}

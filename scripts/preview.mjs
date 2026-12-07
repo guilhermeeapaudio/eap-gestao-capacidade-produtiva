@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const files = {
   "/": ["text/html; charset=utf-8", readFileSync("src/index.html")],
-  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/tickets.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css"), Buffer.from("\n"), readFileSync("src/digital-twin.css")])],
+  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/tickets.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css"), Buffer.from("\n"), readFileSync("src/digital-twin.css"), Buffer.from("\n"), readFileSync("src/responsive-fixes.css")])],
   "/app.js": ["text/javascript; charset=utf-8", Buffer.concat([readFileSync("src/digital-twin-layout.js"), Buffer.from("\n"), readFileSync("src/app.js")])],
   "/manifest.webmanifest": ["application/manifest+json; charset=utf-8", readFileSync("src/manifest.webmanifest")],
   "/sw.js": ["text/javascript; charset=utf-8", readFileSync("src/sw.js")],

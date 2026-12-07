@@ -37,6 +37,7 @@
   const LEVELS = ["Não habilitado", "Em treinamento", "Habilitado", "Especialista"];
   const ICONS = { company: "◆", product: "◈", resource: "▣", operator: "◎", operation: "↬" };
   const TYPE_LABELS = { company: "EMPRESA", product: "PRODUTO", resource: "RECURSO", operator: "PESSOA", operation: "OPERAÇÃO" };
+  const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
   const PERMISSION_CATALOG = [
     ["manage_users","Gerenciar usuários","Criar usuários, alterar perfis, empresas e status."],
     ["manage_admins","Conceder administração","Tornar outro usuário administrador ou revogar esse nível."],
@@ -67,6 +68,7 @@
   const uid = p => p + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const clone = o => JSON.parse(JSON.stringify(o));
   const normalizedKey = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+  const isOperationalCompany = companyId => EAP_OPERATIONAL_COMPANIES.has(String(companyId || "").trim().toLowerCase());
   const nameOf = (collection, id) => (collection.find(x => x.id === id) || {}).name || "Não definido";
   const companyOf = id => state.companies.find(c => c.id === id);
   const scoped = item => ui.company === "all" || item.companyId === ui.company;
@@ -478,7 +480,7 @@
 
   function setupShell() {
     renderNavigation();
-    $("#company-filter").innerHTML = '<option value="all">Visão geral do Grupo EAP</option>' + state.companies.map(c => '<option value="' + c.id + '">' + esc(c.code + " — " + c.name) + '</option>').join("");
+    $("#company-filter").innerHTML = '<option value="all">Visão geral do Grupo EAP</option>' + operationalCompanies().map(c => '<option value="' + c.id + '">' + esc(c.code + " — " + c.name) + '</option>').join("");
     $("#user-name").textContent = currentUser.name || currentUser.email || "Usuário EAP";
     $("#user-avatar").textContent = (currentUser.name || "EAP").split(/\s+/).slice(0,2).map(x => x[0]).join("").toUpperCase();
     const configured = state.users.find(u => u.email === currentUser.email) || state.users[0];
@@ -571,8 +573,9 @@
     const product = state.products.find(p => p.id === scenario.productId); return productCapacity(product, scenario.assignments);
   }
 
-  function manufacturingProducts() { return state.products.filter(product => product.isManufactured === true && product.manufacturingEligibility === "Elegível"); }
-  function operationalOperators() { return state.operators.filter(operator => operator.isOperational === true && operator.role === "OPERADOR" && (operator.links || []).some(link => ["es","vra","fam"].includes(String(link.companyId || "").toLowerCase()) && link.status !== "Inativo")); }
+  function operationalCompanies() { return state.companies.filter(company => isOperationalCompany(company.id)); }
+  function manufacturingProducts() { return state.products.filter(product => isOperationalCompany(product.companyId) && product.isManufactured === true && product.manufacturingEligibility === "Elegível"); }
+  function operationalOperators() { return state.operators.filter(operator => operator.isOperational === true && operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && link.status !== "Inativo")); }
   function activeRoutesFor(productId=null) { return (state.routes||[]).filter(route => route.status !== "Inativo" && route.status !== "Inativa" && route.activeInAnalysis !== false && (productId==null || route.productId===productId)); }
   function activeResource(resource) { return resource && resource.status !== "Inativo" && resource.status !== "Inativa" && resource.activeInAnalysis !== false; }
   function activeOperation(operation) { return operation && ["Ativa","Ativo"].includes(operation.status) && operation.isCapacityOperation !== false; }
@@ -592,7 +595,7 @@
   function resourceOfficialDescription(resource) { return resource?.officialDescription||resourceWorkCenter(resource)?.name||resource?.sector||resource?.description||"Descrição não informada"; }
   function resourceReference(resource) { return resource?.source==="Nomus"?("Nomus · ID "+resource.sourceId):(resource?.code||"Cadastro EAP"); }
   function visibleOperators() { return operationalOperators().filter(o => ui.company === "all" || (o.links || []).some(l => l.companyId === ui.company && l.status !== "Inativo")); }
-  function managedOperators() { return state.operators.filter(operator => operator.role === "OPERADOR" && (operator.links || []).some(link => ["es","vra","fam"].includes(String(link.companyId || "").toLowerCase()) && (ui.company === "all" || link.companyId === ui.company))); }
+  function managedOperators() { return state.operators.filter(operator => operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && (ui.company === "all" || link.companyId === ui.company))); }
   function visibleOperations() { const ids = new Set(visibleProducts().map(p => p.id)); return state.operations.filter(o => ids.has(o.productId)&&activeOperation(o)); }
 
   function allAlerts() {
@@ -671,7 +674,7 @@
   }
 
   function renderDashboard() {
-    const d=dashboardData(),alerts=allAlerts(),scope=companyOf(ui.company)?.code||"Grupo EAP",loads=state.companies.filter(c=>ui.company==="all"||c.id===ui.company).map(c=>({c,mins:operationalOperators().reduce((sum,o)=>sum+(o.links||[]).filter(l=>l.companyId===c.id&&l.status!=="Inativo").reduce((a,l)=>a+Number(l.minutes||0),0),0)})),totalMins=loads.reduce((s,x)=>s+x.mins,0)||1;
+    const d=dashboardData(),alerts=allAlerts(),scope=companyOf(ui.company)?.code||"Grupo EAP",loads=operationalCompanies().filter(c=>ui.company==="all"||c.id===ui.company).map(c=>({c,mins:operationalOperators().reduce((sum,o)=>sum+(o.links||[]).filter(l=>l.companyId===c.id&&l.status!=="Inativo").reduce((a,l)=>a+Number(l.minutes||0),0),0)})),totalMins=loads.reduce((s,x)=>s+x.mins,0)||1;
     const views=[["command","▦","Centro de comando"],["trends","⌁","Tendências"],["metrics","▥","Indicadores"],["operations","↬","Operações premium"]],current=views.find(v=>v[0]===ui.dashboardTab)||views[0];
     return roleWorkspace()+dataTrustPanel()+'<div class="gd-app-eap" data-theme="'+ui.glassTheme+'"><canvas id="gd-beams-eap" class="gd-beams-eap" aria-hidden="true"></canvas><div class="gd-surround-eap">'+
       '<header class="gd-top-eap"><div class="gd-brand-eap"><span class="gd-logo-eap">EAP</span><div><strong>EAP CAPACITY</strong><small>Workspace industrial</small></div></div><button class="gd-ask-eap" data-action="dashboard-search"><span class="gd-orb-eap"></span><span>Mostre o que precisa de atenção na produção.</span><b>⌕</b></button><div class="gd-top-actions-eap"><button class="gd-icon-eap" data-action="toggle-glass-theme" title="Alternar tema">'+(ui.glassTheme==="light"?"◐":"☀")+'</button><button class="gd-icon-eap" data-view="bottlenecks" title="Alertas">◌<i>'+alerts.filter(a=>a.level==="Crítico").length+'</i></button></div></header>'+
@@ -745,9 +748,9 @@
     let sourceLabel="Origem",targetLabel="Destino",sources=[],targets=[],extra="";
     if(type==="operation-resource"){sourceLabel="Operação";targetLabel="Recurso produtivo";sources=ops.map(o=>[o.id,o.code+" — "+o.name]);targets=visibleResources().map(r=>[r.id,r.code+" — "+r.name]);}
     if(type==="operation-operator"){sourceLabel="Operação";targetLabel="Responsável";sources=ops.map(o=>[o.id,o.code+" — "+o.name]);targets=visibleOperators().map(o=>[o.id,o.name+" — "+o.role]);}
-    if(type==="product-semi"){sourceLabel="Produto principal";targetLabel="Semiacabado dependente";sources=[[product.id,product.code+" — "+product.name]];targets=state.products.filter(p=>p.id!==product.id&&p.type==="Semiacabado"&&(ui.company==="all"||p.companyId===ui.company)).map(p=>[p.id,p.code+" — "+p.name]);}
+    if(type==="product-semi"){sourceLabel="Produto principal";targetLabel="Semiacabado dependente";sources=[[product.id,product.code+" — "+product.name]];targets=manufacturingProducts().filter(p=>p.id!==product.id&&p.type==="Semiacabado"&&(ui.company==="all"||p.companyId===ui.company)).map(p=>[p.id,p.code+" — "+p.name]);}
     if(type==="operator-company"){
-      sourceLabel="Funcionário";targetLabel="Empresa vinculada";sources=visibleOperators().map(o=>[o.id,o.name+" — "+o.role]);targets=state.companies.map(c=>[c.id,c.code+" — "+c.name]);
+      sourceLabel="Funcionário";targetLabel="Empresa vinculada";sources=visibleOperators().map(o=>[o.id,o.name+" — "+o.role]);targets=operationalCompanies().map(c=>[c.id,c.code+" — "+c.name]);
       const operator=state.operators.find(o=>o.id===(current.source||sources[0]?.[0])),link=(operator?.links||[]).find(l=>l.companyId===(current.target||targets[0]?.[0]));
       extra='<div class="field-grid"><div class="field"><label>Setor do vínculo</label><input name="sector" value="'+esc(link?.sector||"A definir")+'" required></div><div class="field"><label>Minutos disponíveis</label><input name="minutes" type="number" min="0" value="'+Number(link?.minutes||state.settings.defaultMinutes)+'" required></div></div>';
     }
@@ -785,7 +788,7 @@
   }
 
   function renderCompanies() {
-    const rows = state.companies.map(c => { const products=manufacturingProducts().filter(p=>p.companyId===c.id),resources=state.resources.filter(r=>r.companyId===c.id&&activeResource(r)),ops=operationalOperators().filter(o=>(o.links||[]).some(l=>l.companyId===c.id&&l.status!=="Inativo")),mins=ops.reduce((s,o)=>s+(o.links.find(l=>l.companyId===c.id&&l.status!=="Inativo")?.minutes||0),0); return '<tr><td><div class="entity"><span class="entity-icon" style="background:'+c.color+'22;color:'+c.color+'">'+c.code[0]+'</span><span><strong>'+esc(c.code)+'</strong><small>'+esc(c.name)+'</small></span></div></td><td>'+statusBadge(c.status)+'</td><td>'+c.sectors.length+'</td><td>'+products.length+'</td><td>'+resources.length+'</td><td>'+ops.length+' <small class="muted">('+fmt(mins)+' min)</small></td><td><button class="btn ghost small" data-detail="company" data-id="'+c.id+'">Detalhes</button> <button class="btn secondary small" data-edit="company" data-id="'+c.id+'">Editar</button></td></tr>'; }).join("");
+    const rows = operationalCompanies().map(c => { const products=manufacturingProducts().filter(p=>p.companyId===c.id),resources=state.resources.filter(r=>r.companyId===c.id&&activeResource(r)),ops=operationalOperators().filter(o=>(o.links||[]).some(l=>l.companyId===c.id&&l.status!=="Inativo")),mins=ops.reduce((s,o)=>s+(o.links.find(l=>l.companyId===c.id&&l.status!=="Inativo")?.minutes||0),0); return '<tr><td><div class="entity"><span class="entity-icon" style="background:'+c.color+'22;color:'+c.color+'">'+c.code[0]+'</span><span><strong>'+esc(c.code)+'</strong><small>'+esc(c.name)+'</small></span></div></td><td>'+statusBadge(c.status)+'</td><td>'+c.sectors.length+'</td><td>'+products.length+'</td><td>'+resources.length+'</td><td>'+ops.length+' <small class="muted">('+fmt(mins)+' min)</small></td><td><button class="btn ghost small" data-detail="company" data-id="'+c.id+'">Detalhes</button> <button class="btn secondary small" data-edit="company" data-id="'+c.id+'">Editar</button></td></tr>'; }).join("");
     return intro("Empresas do Grupo EAP", "VRA, FAM e ES operam sob uma identidade única, com dados e vínculos produtivos próprios.", '<button class="btn teal" data-add="company">＋ Adicionar empresa</button>') + '<div class="card"><div class="card-head"><div><h3>Estrutura multiempresa</h3><p>A EAP é o grupo corporativo e não aparece como empresa selecionável</p></div></div><div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Status</th><th>Setores</th><th>Produtos</th><th>Recursos</th><th>Pessoas vinculadas</th><th>Ações</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
   }
 
@@ -1331,7 +1334,7 @@
   function permissionLabel(permissionId){return PERMISSION_CATALOG.find(item=>item[0]===permissionId)?.[1]||permissionId;}
 
   function assistantAllowedProducts() {
-    const profile=currentProfile(),allowed=new Set(Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:state.companies.map(company=>company.id));
+    const profile=currentProfile(),allowed=new Set((Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:operationalCompanies().map(company=>company.id)).filter(isOperationalCompany));
     return manufacturingProducts().filter(product=>allowed.has(product.companyId));
   }
   function assistantFindProduct(text) {
@@ -1365,12 +1368,12 @@
       return '<strong>Produtos sem meta de produção</strong><p>'+fmt(missing.length)+' de '+fmt(products.length)+' produtos elegíveis não possuem demanda diária, semanal ou mensal informada.</p>'+(missing.length?'<ol>'+missing.slice(0,15).map(item=>'<li>'+esc(item.code+' · '+item.name)+'</li>').join('')+'</ol><p>'+(missing.length>15?'Exibindo 15 registros. Use Planejamento e demanda para revisar a lista completa.':'')+'</p>':'<p>Todos os produtos do seu escopo possuem ao menos uma meta cadastrada.</p>');
     }
     if(query.includes("RECURS")&&query.includes("OCIOS")){
-      const profile=currentProfile(),allowedCompanies=new Set(Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:state.companies.map(item=>item.id)),ops=state.operations.filter(operation=>products.some(item=>item.id===operation.productId)&&activeOperation(operation));
+      const profile=currentProfile(),allowedCompanies=new Set((Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:operationalCompanies().map(item=>item.id)).filter(isOperationalCompany)),ops=state.operations.filter(operation=>products.some(item=>item.id===operation.productId)&&activeOperation(operation));
       const rows=visibleResources().filter(resource=>allowedCompanies.has(resource.companyId)&&resource.status!=="Inativo").map(resource=>{const linked=ops.filter(operation=>operation.resourceId===resource.id),available=Number(resource.availableMinutes||state.settings.defaultMinutes||0)*60*Math.max(1,Number(resource.quantity||1)),load=linked.reduce((sum,operation)=>{const item=products.find(candidate=>candidate.id===operation.productId);return sum+Number(operation.seconds||0)*Number(item?.demandDaily||0);},0);return{resource,linked:linked.length,utilization:available?load/available*100:0};}).filter(item=>item.linked===0||item.utilization<60).sort((a,b)=>a.utilization-b.utilization).slice(0,12);
       return '<strong>Recursos com indício de ociosidade</strong><p>Classificação baseada na demanda diária informada e nas operações ativas; demanda ausente reduz a precisão.</p>'+(rows.length?'<ol>'+rows.map(item=>'<li>'+esc(item.resource.name||item.resource.code)+' — <b>'+pct(item.utilization)+'</b> de utilização estimada · '+item.linked+' operação(ões)</li>').join('')+'</ol>':'<p>Nenhum recurso abaixo de 60% foi confirmado no escopo atual.</p>');
     }
     if(query.includes("OPERADOR")&&(query.includes("DISPON")||query.includes("AUXILI"))){
-      const sector=assistantSector(question),profile=currentProfile(),allowed=new Set(Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:state.companies.map(item=>item.id));
+      const sector=assistantSector(question),profile=currentProfile(),allowed=new Set((Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:operationalCompanies().map(item=>item.id)).filter(isOperationalCompany));
       const rows=operationalOperators().map(operator=>{const links=(operator.links||[]).filter(link=>allowed.has(link.companyId)&&link.status!=="Inativo"&&link.operational!==false&&(!sector||normalizedKey(link.sector).includes(normalizedKey(sector)))),minutes=links.reduce((sum,link)=>sum+Number(link.minutes||0),0),skills=(state.skills||[]).filter(skill=>skill.operatorId===operator.id&&Number(skill.level||0)>=2);return{operator,links,minutes,skills};}).filter(item=>item.links.length&&item.minutes<Number(state.settings.defaultMinutes||480)&&(product?item.skills.some(skill=>state.operations.some(operation=>operation.id===skill.operationId&&operation.productId===product.id)):true)).sort((a,b)=>a.minutes-b.minutes).slice(0,12);
       return '<strong>Operadores disponíveis'+(sector?' · '+esc(sector):'')+'</strong>'+(rows.length?'<ol>'+rows.map(item=>'<li>'+esc(item.operator.name)+' — '+fmt(Number(state.settings.defaultMinutes||480)-item.minutes)+' min de reserva · '+item.skills.length+' habilidades validadas</li>').join('')+'</ol>':'<p>Nenhum operador com reserva e habilidade compatível foi confirmado.</p>');
     }
@@ -1748,7 +1751,7 @@
   function fieldHtml(f,item,type){
     const [key,label,kind,options]=f,value=item?.[key]??(key==='minutes'?state.settings.defaultMinutes:'');let control;
     if(kind==='select')control='<select name="'+key+'">'+options.map(o=>'<option '+(o===value?'selected':'')+'>'+o+'</option>').join('')+'</select>';
-    else if(kind==='company')control='<select name="'+key+'">'+state.companies.filter(c=>["es","vra","fam"].includes(c.id)).map(c=>'<option value="'+c.id+'" '+(c.id===(value||item.companyId)?'selected':'')+'>'+esc(c.code+' — '+c.name)+'</option>').join('')+'</select>';
+    else if(kind==='company')control='<select name="'+key+'">'+operationalCompanies().map(c=>'<option value="'+c.id+'" '+(c.id===(value||item.companyId)?'selected':'')+'>'+esc(c.code+' — '+c.name)+'</option>').join('')+'</select>';
     else if(kind==='product')control='<select name="'+key+'">'+manufacturingProducts().map(p=>'<option value="'+p.id+'" '+(p.id===value?'selected':'')+'>'+esc(p.code+' — '+p.name)+'</option>').join('')+'</select>';
     else if(kind==='resource')control='<select name="'+key+'"><option value="">Sem recurso</option>'+state.resources.map(r=>'<option value="'+r.id+'" '+(r.id===value?'selected':'')+'>'+esc(r.code+' — '+r.name)+'</option>').join('')+'</select>';
     else if(kind==='operator')control='<select name="'+key+'"><option value="">Sem alocação</option>'+operationalOperators().map(o=>'<option value="'+o.id+'" '+(o.id===value?'selected':'')+'>'+esc(o.name)+'</option>').join('')+'</select>';
@@ -1856,7 +1859,7 @@
     const canGrant=can("manage_admins"),permissions=permissionIdsFor(user);
     const roles=Object.keys(ROLE_TEMPLATES).filter(role=>canGrant||!["Direção","Administrador geral"].includes(role));
     const roleOptions=roles.map(role=>'<option value="'+esc(role)+'" '+(role===user.role?'selected':'')+'>'+esc(role)+'</option>').join('');
-    const companyChecks=state.companies.map(company=>'<label class="access-check"><input type="checkbox" name="companyIds" value="'+company.id+'" '+((user.companyIds||[]).includes(company.id)?'checked':'')+'><span><strong>'+esc(company.code)+'</strong><small>'+esc(company.name)+'</small></span></label>').join('');
+    const companyChecks=operationalCompanies().map(company=>'<label class="access-check"><input type="checkbox" name="companyIds" value="'+company.id+'" '+((user.companyIds||[]).includes(company.id)?'checked':'')+'><span><strong>'+esc(company.code)+'</strong><small>'+esc(company.name)+'</small></span></label>').join('');
     const permissionChecks=PERMISSION_CATALOG.map(item=>{const administrative=["manage_users","manage_admins"].includes(item[0]),ticketExclusive=item[0]==="manage_tickets"&&String(user.email||"").toLowerCase()!=="guilhermeeap.audio@gmail.com",disabled=(administrative&&!canGrant)||ticketExclusive;return '<label class="access-check permission '+(disabled?'disabled':'')+'"><input type="checkbox" name="permissionIds" value="'+item[0]+'" '+(permissions.includes(item[0])&&!ticketExclusive?'checked':'')+' '+(disabled?'disabled':'')+'><span><strong>'+esc(item[1])+'</strong><small>'+esc(item[2])+'</small></span></label>';}).join('');
     openModal('<h2>Gerenciar acesso</h2><div class="callout"><span>♜</span><div><strong>'+esc(user.name)+'</strong><p>'+esc(user.email)+' · alterações registradas na auditoria.</p></div></div><form id="access-user-form"><div class="field-grid"><div class="field"><label>Perfil</label><select name="role" id="access-role">'+roleOptions+'</select></div><div class="field"><label>Status</label><select name="status"><option '+(user.status==='Ativo'?'selected':'')+'>Ativo</option><option '+(user.status==='Inativo'?'selected':'')+'>Inativo</option></select></div></div><div class="access-section"><header><strong>Empresas autorizadas</strong><small>Defina o escopo de consulta e atuação.</small></header><div class="access-grid companies">'+companyChecks+'</div></div><div class="access-section"><header><strong>Permissões individuais</strong><small>O perfil sugere uma combinação, mas você pode personalizar cada item.</small></header><div class="access-grid">'+permissionChecks+'</div></div><div class="modal-actions"><button type="button" class="btn ghost" data-close-modal>Cancelar</button><button class="btn teal">Salvar permissões</button></div></form>');
     const form=$("#access-user-form"),role=$("#access-role");
@@ -1872,7 +1875,7 @@
   function userModal(){
     if(!can("manage_users"))return toast("Seu perfil não pode gerenciar usuários.","error");
     const roles=Object.keys(ROLE_TEMPLATES).filter(role=>can("manage_admins")||!["Direção","Administrador geral"].includes(role));
-    openModal('<h2>Novo perfil interno</h2><div class="callout warn"><span>i</span><div><strong>Perfil e credencial são etapas diferentes</strong><p>Este cadastro define as permissões internas. A ativação da senha ainda exige um convite individual autorizado.</p></div></div><form id="user-form"><div class="field-grid"><div class="field"><label>Nome</label><input name="name" required></div><div class="field"><label>E-mail</label><input name="email" type="email" required></div><div class="field"><label>Perfil</label><select name="role">'+roles.map(role=>'<option>'+esc(role)+'</option>').join('')+'</select></div><div class="field"><label>Empresa principal</label><select name="companyId">'+state.companies.map(c=>'<option value="'+c.id+'">'+c.code+'</option>').join('')+'</select></div></div><div class="modal-actions"><button type="button" class="btn ghost" data-close-modal>Cancelar</button><button class="btn teal">Salvar perfil</button></div></form>');
+    openModal('<h2>Novo perfil interno</h2><div class="callout warn"><span>i</span><div><strong>Perfil e credencial são etapas diferentes</strong><p>Este cadastro define as permissões internas. A ativação da senha ainda exige um convite individual autorizado.</p></div></div><form id="user-form"><div class="field-grid"><div class="field"><label>Nome</label><input name="name" required></div><div class="field"><label>E-mail</label><input name="email" type="email" required></div><div class="field"><label>Perfil</label><select name="role">'+roles.map(role=>'<option>'+esc(role)+'</option>').join('')+'</select></div><div class="field"><label>Empresa principal</label><select name="companyId">'+operationalCompanies().map(c=>'<option value="'+c.id+'">'+c.code+'</option>').join('')+'</select></div></div><div class="modal-actions"><button type="button" class="btn ghost" data-close-modal>Cancelar</button><button class="btn teal">Salvar perfil</button></div></form>');
     $("#user-form").addEventListener('submit',event=>{event.preventDefault();const data=new FormData(event.target),role=String(data.get('role')),email=String(data.get('email')).trim().toLowerCase();if(state.users.some(item=>String(item.email).toLowerCase()===email))return toast("Já existe um usuário com este e-mail.","error");const user={id:uid('user'),name:data.get('name'),email,role,companyIds:[data.get('companyId')],status:'Ativo',permissionIds:[...(ROLE_TEMPLATES[role]||[])].filter(id=>id!=="manage_tickets"||email==="guilhermeeap.audio@gmail.com"),isSystemAdmin:role==="Administrador geral"};state.users.push(user);closeModal();persist('Perfil interno criado para '+user.email,{entityType:'user',entityId:user.id,action:'create',after:user});render();});
   }
   function saveSettings(){const before=clone(state.settings);state.settings.defaultMinutes=Number($('#setting-minutes').value);state.settings.workingDaysWeek=Number($('#setting-week').value);state.settings.workingDaysMonth=Number($('#setting-month').value);state.settings.warningUtilization=Number($('#setting-warning').value);state.settings.criticalUtilization=Number($('#setting-critical').value);persist('Parâmetros produtivos globais atualizados.',{entityType:'settings',entityId:'global',before,after:state.settings});render();}

@@ -21,7 +21,7 @@ for (const marker of ["eap-shell-", "updateViaCache", "x-eap-release", "Aplicada
 for (const obsolete of ["eap-shell-v37", "?v=12-0", "?v=12-1", "__EAP_ASSET_VERSION__", "__EAP_RELEASE__", "EAP_UPDATE_READY", "SKIP_WAITING", "controllerchange"]) {
   if (worker.includes(obsolete)) throw new Error(`Referência obsoleta encontrada no artefato: ${obsolete}`);
 }
-for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "Passeio livre ativado", "products.map(item=>"]) {
+for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v2", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
   if (!worker.includes(marker)) throw new Error(`Recurso funcional ausente no artefato: ${marker}`);
 }
 if (client.includes("products.slice(0,120).map(item=>")) throw new Error("O catálogo de Estudos ainda limita silenciosamente os produtos.");
@@ -29,4 +29,9 @@ const p900 = nomus.data?.products?.find(product => product.code === "P900-8");
 const p900Routes = (nomus.data?.routes || []).filter(route => route.productId === p900?.id && route.status === "Ativo");
 const p900Operations = (nomus.data?.operations || []).filter(operation => operation.productId === p900?.id && ["Ativo","Ativa"].includes(operation.status));
 if (!p900 || p900.type !== "Acabado" || !p900Routes.length || !p900Operations.length) throw new Error("P900-8 não está completo na fonte produtiva para Estudos.");
+const allowedCompanies = new Set(["es", "vra", "fam"]);
+const invalidProducts = (nomus.data?.products || []).filter(product => !allowedCompanies.has(String(product.companyId || "").toLowerCase()));
+const invalidOperators = (nomus.data?.operators || []).filter(operator => !(operator.links || []).some(link => allowedCompanies.has(String(link.companyId || "").toLowerCase())));
+if (invalidProducts.length) throw new Error(`DataHub contém ${invalidProducts.length} produto(s) fora de ES, VRA e FAM.`);
+if (invalidOperators.length) throw new Error(`DataHub contém ${invalidOperators.length} operador(es) sem vínculo com ES, VRA ou FAM.`);
 console.log(`OK: artefato Worker, PWA release ${release}, manifesto e migração validados.`);

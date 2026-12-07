@@ -20,7 +20,7 @@ const SESSION_SECONDS = 60 * 60 * 8;
 // verified with the same compatible value used during creation.
 const PASSWORD_ITERATIONS = 100000;
 const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
-const PRODUCT_POLICY_ID = "produtos-fabricados-roteiro-operacoes-v1";
+const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v2";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
 const TICKET_POLICY_ID = "chamados-central-guilherme-v2";
@@ -533,15 +533,17 @@ function applyProductPolicy(state) {
     activeOperationsByRoute.get(operation.routeId).push(operation);
   }
 
-  let changed = false, eligible = 0, review = 0, excluded = 0;
+  let changed = false, eligible = 0, review = 0, excluded = 0, outsideCompanyProducts = 0;
   for (const product of state.products || []) {
     const productRoutes = activeRoutesByProduct.get(product.id) || [];
     const operationCount = productRoutes.reduce((sum, route) => sum + (activeOperationsByRoute.get(route.id) || []).length, 0);
+    const companyAllowed = EAP_OPERATIONAL_COMPANIES.has(normalizedKey(product.companyId));
     const classified = ["acabado", "semiacabado"].includes(normalizedKey(product.type));
     const active = !isInactiveStatus(product.status) && product.activeInAnalysis !== false;
-    const isManufactured = active && classified && productRoutes.length > 0 && operationCount > 0;
-    const eligibility = isManufactured ? "Elegível" : active && classified && productRoutes.length > 0 ? "Revisão" : "Não elegível";
+    const isManufactured = companyAllowed && active && classified && productRoutes.length > 0 && operationCount > 0;
+    const eligibility = isManufactured ? "Elegível" : companyAllowed && active && classified && productRoutes.length > 0 ? "Revisão" : "Não elegível";
     const reason = isManufactured ? "Produto fabricado com roteiro e operações ativas" :
+      !companyAllowed ? "Empresa fora do escopo operacional ES, VRA e FAM" :
       !active ? "Produto inativo" :
       !classified ? "Classificação diferente de acabado ou semiacabado" :
       !productRoutes.length ? "Sem roteiro de fabricação ativo" : "Roteiro ativo sem operações ativas";
@@ -550,6 +552,7 @@ function applyProductPolicy(state) {
     if (product.manufacturingEligibilityReason !== reason) { product.manufacturingEligibilityReason = reason; changed = true; }
     if (product.manufacturingRouteCount !== productRoutes.length) { product.manufacturingRouteCount = productRoutes.length; changed = true; }
     if (product.manufacturingOperationCount !== operationCount) { product.manufacturingOperationCount = operationCount; changed = true; }
+    if (!companyAllowed) outsideCompanyProducts += 1;
     if (isManufactured) eligible += 1; else if (eligibility === "Revisão") review += 1; else excluded += 1;
   }
   const summary = {
@@ -557,7 +560,9 @@ function applyProductPolicy(state) {
     eligibleProducts: eligible,
     reviewProducts: review,
     excludedProducts: excluded,
-    criterion: "Acabado ou semiacabado ativo com roteiro e operação ativos",
+    outsideCompanyProducts,
+    operationalCompanies: [...EAP_OPERATIONAL_COMPANIES],
+    criterion: "Produto de ES, VRA ou FAM, acabado ou semiacabado ativo, com roteiro e operação ativos",
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
     state.integrations.productPolicy = { ...summary, appliedAt: new Date().toISOString() }; changed = true;
@@ -905,7 +910,7 @@ function userByEmail(state, email) { return (state.users || []).find(user => Str
 
 function assistantProductAllowed(state, profile, product) {
   const companyIds = new Set(Array.isArray(profile.companyIds) && profile.companyIds.length ? profile.companyIds : (state.companies || []).map(item => item.id));
-  return Boolean(product && companyIds.has(product.companyId) && product.status !== "Inativo" && product.isManufactured !== false && product.manufacturingEligibility !== "Não elegível");
+  return Boolean(product && EAP_OPERATIONAL_COMPANIES.has(normalizedKey(product.companyId)) && companyIds.has(product.companyId) && product.status !== "Inativo" && product.isManufactured !== false && product.manufacturingEligibility !== "Não elegível");
 }
 function assistantActiveRoute(state, productId) {
   const routes = (state.routes || []).filter(route => route.productId === productId && !["Inativo","Obsoleto"].includes(route.status));
@@ -1183,6 +1188,10 @@ async function handleApi(request, env, pathname) {
       if (nextUsers.some(item=>String(item.email||"").toLowerCase()!==TICKET_ADMIN_EMAIL&&(item.permissionIds||[]).includes("manage_tickets"))) return json({ error: "A gestão geral de chamados é exclusiva de Guilherme Muniz." }, 400);
     }
     for (const key of ["tickets","ticketCategories","ticketTags","ticketNotifications","ticketCounter"]) body.state[key] = current.state[key];
+    // Reaplique o escopo corporativo no servidor para impedir que clientes antigos
+    // ou payloads manipulados reintroduzam produtos e operadores fora de ES/VRA/FAM.
+    applyOperatorPolicy(body.state);
+    applyProductPolicy(body.state);
     const nextVersion = current.version + 1;
     const now = new Date().toISOString();
     const summary = String(body.summary || "Dados produtivos atualizados").slice(0, 500);

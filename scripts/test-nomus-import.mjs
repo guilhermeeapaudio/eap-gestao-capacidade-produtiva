@@ -70,10 +70,12 @@ assert.ok(imported.operators.filter(operator => operator.isOperational).every(op
   operator.links.some(link => ["es", "vra", "fam"].includes(String(link.companyId).toLowerCase()) && link.status !== "Inativo")
 ));
 assert.equal(imported.integrations.operatorPolicy.duplicateCodes, 0);
-assert.equal(imported.integrations.productPolicy.policyId, "produtos-fabricados-roteiro-operacoes-v1");
+assert.equal(imported.integrations.productPolicy.policyId, "produtos-fabricados-es-vra-fam-v2");
 assert.equal(imported.integrations.productPolicy.eligibleProducts, 362);
 assert.equal(imported.integrations.productPolicy.reviewProducts, 163);
+assert.equal(imported.integrations.productPolicy.outsideCompanyProducts, 0);
 assert.ok(imported.products.filter(product => product.isManufactured).every(product =>
+  ["es", "vra", "fam"].includes(String(product.companyId).toLowerCase()) &&
   ["Acabado", "Semiacabado"].includes(product.type) &&
   product.manufacturingRouteCount > 0 &&
   product.manufacturingOperationCount > 0
