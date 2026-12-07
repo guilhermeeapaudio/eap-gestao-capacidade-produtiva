@@ -1,0 +1,125 @@
+/* Atlas Quantum: mantém o assistente disponível sem ocultar conteúdo, alertas ou diálogos. */
+.main,
+.toast-stack,
+.ai-assistant,
+.ai-assistant-button {
+  transition: right .28s ease, padding-right .28s ease, transform .22s ease, opacity .22s ease;
+}
+
+.ai-assistant-button {
+  z-index: 55;
+}
+
+.ai-assistant {
+  z-index: 75;
+}
+
+.toast-stack {
+  z-index: 100;
+  bottom: 86px;
+}
+
+body.atlas-open .ai-assistant-button {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px) scale(.92);
+}
+
+.ticket-form-feedback {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger, #c97878) 60%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger, #c97878) 12%, transparent);
+  color: var(--text, #f4f4f5);
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.ticket-form-feedback[hidden] {
+  display: none;
+}
+
+@media (min-width: 1101px) {
+  body.atlas-open .main {
+    padding-right: 466px;
+  }
+
+  .ai-assistant {
+    top: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: min(430px, calc(100vw - 40px));
+    height: auto;
+    max-height: none;
+  }
+
+  body.atlas-open .toast-stack {
+    right: 466px;
+  }
+}
+
+@media (min-width: 1101px) and (max-width: 1500px) {
+  body.atlas-open .sidebar {
+    width: 78px;
+  }
+
+  body.atlas-open .main {
+    margin-left: 78px;
+  }
+
+  body.atlas-open .sidebar .brand-copy,
+  body.atlas-open .sidebar .group-label,
+  body.atlas-open .sidebar .nav-item > span:not(.nav-icon),
+  body.atlas-open .sidebar .nav-item .count,
+  body.atlas-open .sidebar .side-footer,
+  body.atlas-open .sidebar .nav-group-label,
+  body.atlas-open .sidebar .nav-group-count,
+  body.atlas-open .sidebar .nav-chevron,
+  body.atlas-open .sidebar .nav-group-items {
+    display: none;
+  }
+
+  body.atlas-open .sidebar .brand {
+    padding-left: 3px;
+  }
+
+  body.atlas-open .sidebar .nav-item,
+  body.atlas-open .sidebar .nav-group-toggle {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 1100px) {
+  .ai-assistant {
+    left: 12px;
+    right: 12px;
+    bottom: 70px;
+    width: auto;
+    height: min(680px, calc(100dvh - 92px));
+    max-height: calc(100dvh - 92px);
+  }
+
+  .toast-stack {
+    left: 12px;
+    right: 12px;
+    bottom: 82px;
+    width: auto;
+  }
+
+  body.atlas-open .toast-stack {
+    top: 12px;
+    bottom: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .ai-assistant {
+    left: 8px;
+    right: 8px;
+    bottom: 64px;
+    height: calc(100dvh - 76px);
+    max-height: calc(100dvh - 76px);
+    border-radius: 18px;
+  }
+}

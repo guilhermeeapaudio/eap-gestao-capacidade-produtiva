@@ -949,10 +949,12 @@ async function handleApi(request, env, pathname) {
   if (pathname === "/api/tickets" && request.method === "POST") {
     const body = await request.json(), current = await loadState(env), state = current.state;
     applyTicketPolicy(state);
-    const title = cleanText(body.title,140), description = cleanText(body.description,5000);
+    const title = cleanText(body.title,140), descriptionInput = cleanText(body.description,5000);
     const category = (state.ticketCategories || []).find(item => item.id === body.categoryId && item.active !== false);
     const priority = TICKET_PRIORITIES.has(body.priority) ? body.priority : "Normal";
-    if (title.length < 5 || description.length < 10 || !category) return json({ error: "Preencha título, descrição e categoria." },400);
+    if (title.length < 5) return json({ error: "Informe um título com pelo menos 5 caracteres." },400);
+    if (!category) return json({ error: "Selecione uma categoria válida." },400);
+    const description = descriptionInput || `Solicitação aberta sem descrição adicional. Título informado: ${title}.`;
     const now = new Date().toISOString(), counter = Number(state.ticketCounter || 0) + 1;
     state.ticketCounter = counter;
     const ticket = {

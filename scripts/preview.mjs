@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const files = {
   "/": ["text/html; charset=utf-8", readFileSync("src/index.html")],
-  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/tickets.css")])],
+  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/tickets.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css")])],
   "/app.js": ["text/javascript; charset=utf-8", readFileSync("src/app.js")],
   "/manifest.webmanifest": ["application/manifest+json; charset=utf-8", readFileSync("src/manifest.webmanifest")],
   "/sw.js": ["text/javascript; charset=utf-8", readFileSync("src/sw.js")],
@@ -38,7 +38,7 @@ state = {
   }
 };
 let version = 1;
-let previewPassword = null;
+let previewPassword = process.env.EAP_PREVIEW_PASSWORD || null;
 const sessions = new Set();
 const audit = [{ id: 1, actor_email: "preview@eap.local", action: "seed", entity_type: "database", summary: "Base inicial carregada no preview.", created_at: new Date().toISOString() }];
 const previewEmail = String(process.env.EAP_PREVIEW_USER_EMAIL || "guilhermeeap.audio@gmail.com").toLowerCase();
@@ -82,7 +82,11 @@ http.createServer(async (request, response) => {
   if (pathname === "/api/audit") return sendJson(response, { audit });
   if (pathname === "/api/tickets" && request.method === "POST") {
     const body=await readBody(request),now=new Date().toISOString(),counter=Number(state.ticketCounter||0)+1;state.ticketCounter=counter;
-    const ticket={id:"ticket-preview-"+counter,number:`EAP-${new Date().getFullYear()}-${String(counter).padStart(5,"0")}`,title:body.title,description:body.description,categoryId:body.categoryId,sector:body.sector,priority:body.priority||"Normal",status:"Aberto",requester:{id:previewUser.id,email:previewUser.email,name:previewUser.name},responsibleEmail:"guilhermeeap.audio@gmail.com",responsibleName:"Guilherme Muniz",tags:body.tags||[],createdAt:now,updatedAt:now,concludedAt:null,solution:"",attachments:[],comments:[],history:[{id:"th-"+Date.now(),actor:previewUser,action:"Abertura",description:"Chamado aberto pelo solicitante e direcionado para Guilherme Muniz.",createdAt:now}]};
+    const title=String(body.title||"").trim(),category=(state.ticketCategories||[]).find(item=>item.id===String(body.categoryId||"")&&item.active!==false);
+    if(title.length<5)return sendJson(response,{error:"Informe um título com pelo menos 5 caracteres."},400);
+    if(!category)return sendJson(response,{error:"Selecione uma categoria válida."},400);
+    const description=String(body.description||"").trim()||`Solicitação aberta sem descrição adicional. Título informado: ${title}.`;
+    const ticket={id:"ticket-preview-"+counter,number:`EAP-${new Date().getFullYear()}-${String(counter).padStart(5,"0")}`,title,description,categoryId:category.id,sector:"PCP/Sistema",priority:body.priority||"Normal",status:"Aberto",requester:{id:previewUser.id,email:previewUser.email,name:previewUser.name},responsibleEmail:"guilhermeeap.audio@gmail.com",responsibleName:"Guilherme Muniz",tags:body.tags||[],createdAt:now,updatedAt:now,concludedAt:null,solution:"",attachments:[],comments:[],history:[{id:"th-"+Date.now(),actor:previewUser,action:"Abertura",description:"Chamado aberto pelo solicitante e direcionado para Guilherme Muniz.",createdAt:now}]};
     state.tickets.unshift(ticket);version+=1;return sendJson(response,{ok:true,ticket,version,notifications:state.ticketNotifications||[]},201);
   }
   const ticketUpdate=pathname.match(/^\/api\/tickets\/([^/]+)$/);
