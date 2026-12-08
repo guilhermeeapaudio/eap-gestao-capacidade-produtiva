@@ -439,7 +439,7 @@
     $$('[data-style-choice]').forEach(card=>{const active=card.dataset.styleChoice===appearance.style;card.classList.toggle("active",active);card.setAttribute("aria-pressed",String(active));});
     const theme=themeById(appearance.theme),effective={primary:appearance.custom.primary||theme.colors.primary,accent:appearance.custom.accent||theme.colors.accent,button:appearance.custom.button||theme.colors.button,menu:appearance.custom.menu||theme.colors.menu,panel:appearance.custom.panel||theme.colors.panel};
     $$('[data-appearance-key]').forEach(control=>{const key=control.dataset.appearanceKey,value=key in effective?effective[key]:appearance[key];if(document.activeElement!==control)control.value=value;if(key in effective){const code=control.closest('.color-input')?.querySelector('em');if(code)code.textContent=String(value).toUpperCase();}const output=$("[data-output='"+key+"']");if(output)output.textContent=key==="fontScale"?value+"%":key==="radius"?value+" px":value+"%";});
-    const summary=$("#appearance-current");if(summary)summary.textContent=theme.name+" · "+styleById(appearance.style).name;
+    const summary=$("#appearance-current");if(summary)summary.textContent=theme.name;
   }
 
   function navigationStorageKey() { return "eap-navigation:" + String(currentUser.email || "guest").toLowerCase(); }
@@ -1030,27 +1030,15 @@
     return intro("Histórico e rastreabilidade", "Registro centralizado de usuário, data, entidade, alteração e motivo.", '<button class="btn secondary" id="refresh-audit">↻ Atualizar</button><a class="btn teal" href="/api/backup">↓ Backup completo</a>')+'<div class="card"><div class="timeline">'+audit.map(a=>'<div class="timeline-item"><time>'+new Date(a.created_at).toLocaleString('pt-BR')+'</time><span class="timeline-dot"></span><div class="timeline-content"><strong>'+esc(a.summary)+'</strong><p>'+esc(a.actor_email||'Sistema')+' · '+esc(a.entity_type||'sistema')+' · '+esc(a.action)+'</p>'+(a.reason?'<p><b>Motivo:</b> '+esc(a.reason)+'</p>':'')+'</div></div>').join('')+'</div></div>';
   }
 
-  function themePreviewCard(theme) {
+  function themeDotOption(theme) {
     const colors=theme.colors,active=theme.id===appearance.theme;
-    return `<button type="button" class="theme-option ${active?"active":""}" data-theme-choice="${theme.id}" aria-pressed="${active}" style="--preview-bg:${colors.bg};--preview-panel:${colors.panel};--preview-menu:${colors.menu};--preview-text:${colors.text};--preview-muted:${colors.muted};--preview-primary:${colors.primary};--preview-accent:${colors.accent}">
-      <span class="theme-preview" aria-hidden="true"><i class="preview-menu"></i><i class="preview-top"></i><i class="preview-card one"></i><i class="preview-card two"></i><i class="preview-chart"></i><i class="preview-dot"></i></span>
-      <span class="theme-option-copy"><strong>${esc(theme.name)}</strong><small>${esc(theme.description)}</small></span><span class="theme-check">✓</span>
-    </button>`;
-  }
-  function stylePreviewCard(style) {
-    const active=style.id===appearance.style;
-    return `<button type="button" class="style-option ${active?"active":""}" data-style-choice="${style.id}" aria-pressed="${active}"><span class="style-glyph style-${style.id}" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>${esc(style.name)}</strong><small>${esc(style.description)}</small></span><b>✓</b></button>`;
+    return `<button type="button" class="theme-dot-option ${active?"active":""}" data-theme-choice="${theme.id}" aria-pressed="${active}" title="Aplicar tema ${esc(theme.name)}" style="--theme-dot-bg:${colors.bg};--theme-dot-panel:${colors.panel};--theme-dot-primary:${colors.primary};--theme-dot-accent:${colors.accent}"><span class="theme-dot" aria-hidden="true"><i>✓</i></span><strong>${esc(theme.name)}</strong></button>`;
   }
   function renderAppearanceSettings() {
-    const theme=themeById(appearance.theme),curatedThemes=THEME_OPTIONS.filter(item=>CURATED_THEME_IDS.includes(item.id)),curatedStyles=INTERFACE_STYLES.filter(item=>CURATED_STYLE_IDS.includes(item.id));
-    const groups=["Escuros","Claros","Modernos"].map(group=>{const items=curatedThemes.filter(item=>item.group===group);return items.length?`<section class="theme-group"><header><h4>${group}</h4><span>${items.length} opções distintas</span></header><div class="theme-grid">${items.map(themePreviewCard).join("")}</div></section>`:"";}).join("");
-    return `<section id="appearance-settings" class="appearance-studio">
-      <div class="appearance-hero"><div><span class="appearance-kicker">APARÊNCIA</span><h2>Temas essenciais</h2><p>Uma seleção curta de combinações realmente distintas, mantendo a legibilidade e a identidade visual do EAP.</p></div><div class="appearance-current"><span>Em uso</span><strong id="appearance-current">${esc(theme.name+" · "+styleById(appearance.style).name)}</strong><small id="appearance-status" data-state="saved">Preferência sincronizada</small></div></div>
-      <div class="appearance-section-head"><div><h3>Temas e cores</h3><p>Uma alternativa principal para cada direção cromática.</p></div><button class="btn ghost" data-action="reset-appearance">Restaurar padrão EAP</button></div>
-      ${groups}
-      <div class="appearance-section-head"><div><h3>Modelo de interface</h3><p>Três acabamentos consolidados para diferentes rotinas de trabalho.</p></div></div>
-      <div class="style-grid">${curatedStyles.map(stylePreviewCard).join("")}</div>
-      <div class="appearance-savebar"><div><span class="save-indicator"></span><strong>Aplicação instantânea</strong><small>As preferências também são mantidas após sair e entrar novamente.</small></div><button class="btn teal" data-action="save-appearance">Salvar minha aparência</button></div>
+    const theme=themeById(appearance.theme),curatedThemes=THEME_OPTIONS.filter(item=>CURATED_THEME_IDS.includes(item.id));
+    return `<section id="appearance-settings" class="card theme-compact-settings">
+      <div class="card-head"><div><span class="access-pane-kicker">TEMA</span><h3>Tema</h3><p>Escolha uma cor para o ambiente. A aplicação é imediata e fica salva no seu usuário.</p></div><div class="theme-current-compact"><span>Em uso</span><strong id="appearance-current">${esc(theme.name)}</strong><small id="appearance-status" data-state="saved">Preferência sincronizada</small></div></div>
+      <div class="card-body"><div class="theme-dot-list" aria-label="Temas disponíveis">${curatedThemes.map(themeDotOption).join("")}</div><div class="theme-compact-footer"><span>Seleção pessoal · não altera a visualização dos demais usuários.</span><button class="btn ghost small" data-action="reset-appearance">Restaurar padrão EAP</button></div></div>
     </section>`;
   }
   function renderSettings() {
@@ -1091,9 +1079,8 @@
   }
 
   function renderSettingsSecure() {
-    const tabs=[['personal','◐','Aparência'],['general','⚙','Funções gerais'],['groups','♜','Funções por grupo de usuários']],content=ui.settingsTab==='general'?renderGeneralSettings():ui.settingsTab==='groups'?(can('manage_users')?'<section class="access-management"><div class="access-management-head"><div><span>GESTÃO CENTRALIZADA DE ACESSOS</span><h2>Grupos e usuários</h2><p>Administre grupos e pessoas em áreas independentes, mantendo os vínculos e permissões sincronizados.</p></div></div><div class="access-management-columns">'+renderAccessGroups()+renderAccessAdministration()+'</div></section>':'<div class="permission-wall card"><span>♜</span><h3>Gestão de grupos restrita</h3><p>Seu perfil não possui permissão para criar grupos ou redistribuir acessos.</p></div>'):renderAppearanceSettings();
-    const actions=ui.settingsTab==='personal'?'<button class="btn secondary" data-action="reset-appearance">Restaurar tema EAP</button><button class="btn teal" data-action="save-appearance">Salvar aparência</button>':'';
-    return intro("Configurações", "Aparência pessoal, regras estruturais e acessos organizados em áreas independentes.",actions)+'<nav class="settings-tabs" aria-label="Áreas de configuração">'+tabs.map(tab=>'<button class="'+(ui.settingsTab===tab[0]?'active':'')+'" data-settings-tab="'+tab[0]+'"><span>'+tab[1]+'</span><strong>'+tab[2]+'</strong></button>').join('')+'</nav><div class="settings-tab-content">'+content+'</div>';
+    const tabs=[['personal','◐','Tema'],['general','⚙','Funções gerais'],['groups','♜','Funções por grupo de usuários']],content=ui.settingsTab==='general'?renderGeneralSettings():ui.settingsTab==='groups'?(can('manage_users')?'<section class="access-management"><div class="access-management-head"><div><span>GESTÃO CENTRALIZADA DE ACESSOS</span><h2>Grupos e usuários</h2><p>Administre grupos e pessoas em áreas independentes, mantendo os vínculos e permissões sincronizados.</p></div></div><div class="access-management-columns">'+renderAccessGroups()+renderAccessAdministration()+'</div></section>':'<div class="permission-wall card"><span>♜</span><h3>Gestão de grupos restrita</h3><p>Seu perfil não possui permissão para criar grupos ou redistribuir acessos.</p></div>'):renderAppearanceSettings();
+    return intro("Configurações", "Tema, regras estruturais e acessos organizados em áreas independentes.",'')+'<nav class="settings-tabs" aria-label="Áreas de configuração">'+tabs.map(tab=>'<button class="'+(ui.settingsTab===tab[0]?'active':'')+'" data-settings-tab="'+tab[0]+'"><span>'+tab[1]+'</span><strong>'+tab[2]+'</strong></button>').join('')+'</nav><div class="settings-tab-content">'+content+'</div>';
   }
 
   function routeMetrics(route, demandOverride = null) {
