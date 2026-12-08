@@ -24,8 +24,11 @@ for (const obsolete of ["eap-shell-v37", "?v=12-0", "?v=12-1", "__EAP_ASSET_VERS
 for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v2", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
   if (!worker.includes(marker)) throw new Error(`Recurso funcional ausente no artefato: ${marker}`);
 }
-for (const marker of ["renderAccessGroups", "accessGroupModal", "normalizeWorkspaceState", "workspaceNameModal", "settings-tabs", "Funções por grupo de usuários"]) {
+for (const marker of ["renderAccessGroups", "accessGroupModal", "CURATED_THEME_IDS", "access-group-columns", "Temas essenciais", "Funções por grupo de usuários"]) {
   if (!client.includes(marker)) throw new Error(`Organização e personalização incompletas: ${marker}`);
+}
+for (const obsolete of ["Ajustes avançados", "Meu espaço de trabalho", "Categorias e subcategorias", "renderWorkspaceSettings", "workspaceNameModal"]) {
+  if (client.includes(obsolete)) throw new Error(`Configuração redundante ainda presente: ${obsolete}`);
 }
 for (const marker of ["ALL_MODULE_IDS", "defaultAccessGroups", "changesGroupAdministration", "entityType === \"access_group\""]) {
   if (!worker.includes(marker)) throw new Error(`Validação de grupos ausente no servidor: ${marker}`);
