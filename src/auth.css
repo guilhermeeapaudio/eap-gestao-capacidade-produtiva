@@ -8,7 +8,8 @@
 
 /* Poeira cinematográfica: baixa luminosidade, profundidade e grão natural */
 html:has(.entry:not([hidden])),body:has(.entry:not([hidden])){overflow:hidden}
-.entry-particles{opacity:.78}.entry-noise{opacity:.065}.entry:before{opacity:.24}.entry-auth{background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.027))}
+.entry-particles{opacity:.78}.entry-noise{opacity:.065}.entry:before{opacity:.24}.entry-auth{background:linear-gradient(145deg,rgba(31,32,35,.94),rgba(17,18,20,.87));border-color:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.11),inset 0 -1px 0 rgba(255,255,255,.035),0 36px 100px rgba(0,0,0,.58),0 0 0 1px rgba(0,0,0,.26);backdrop-filter:blur(26px) saturate(118%) contrast(106%);-webkit-backdrop-filter:blur(26px) saturate(118%) contrast(106%)}
+.entry-auth-head,.entry-field,.entry-hint,.entry-error,.entry-submit,.entry-install,.entry-security{position:relative;z-index:1}.entry-auth-head p{color:#d4d4d8}.entry-auth-tag{color:#d4d4d8}.entry-field input{background:rgba(8,9,11,.78);border-color:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 20px rgba(0,0,0,.16)}.entry-field input:hover{background:rgba(12,13,15,.84);border-color:rgba(255,255,255,.25)}.entry-field input:focus{background:rgba(18,19,22,.94);border-color:#d4d4d8;box-shadow:0 0 0 3px rgba(212,212,216,.12),0 10px 28px rgba(0,0,0,.22)}
 @media(max-width:560px){.entry{overflow-x:hidden}}
 
 /* Feixes Graphite Glass: luz neutra em profundidade, atrás da poeira e do login */
