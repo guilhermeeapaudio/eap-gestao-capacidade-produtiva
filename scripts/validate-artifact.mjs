@@ -24,6 +24,12 @@ for (const obsolete of ["eap-shell-v37", "?v=12-0", "?v=12-1", "__EAP_ASSET_VERS
 for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v2", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
   if (!worker.includes(marker)) throw new Error(`Recurso funcional ausente no artefato: ${marker}`);
 }
+for (const marker of ["renderAccessGroups", "accessGroupModal", "normalizeWorkspaceState", "workspaceNameModal", "settings-tabs", "Funções por grupo de usuários"]) {
+  if (!client.includes(marker)) throw new Error(`Organização e personalização incompletas: ${marker}`);
+}
+for (const marker of ["ALL_MODULE_IDS", "defaultAccessGroups", "changesGroupAdministration", "entityType === \"access_group\""]) {
+  if (!worker.includes(marker)) throw new Error(`Validação de grupos ausente no servidor: ${marker}`);
+}
 if (client.includes("products.slice(0,120).map(item=>")) throw new Error("O catálogo de Estudos ainda limita silenciosamente os produtos.");
 const p900 = nomus.data?.products?.find(product => product.code === "P900-8");
 const p900Routes = (nomus.data?.routes || []).filter(route => route.productId === p900?.id && route.status === "Ativo");

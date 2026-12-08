@@ -31,6 +31,7 @@ const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
 const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","op-assis","op-maria","op-leidiane","op-roberto","op-lucas","op-leonardo","op-emerson"]);
 const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
 const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"];
+const ALL_MODULE_IDS = ["dashboard","structure","companies","products","resources","operators","trees","operations","skills","capacity","balance","planning","studies","simulator","digitalTwin","bottlenecks","reports","history","tickets","pop","settings"];
 const ROLE_PERMISSIONS = {
   "Direção": ALL_PERMISSION_IDS,
   "Administrador geral": ALL_PERMISSION_IDS,
@@ -41,6 +42,8 @@ const ROLE_PERMISSIONS = {
   "T.I": ["manage_operations","manage_settings","view_audit","backup_restore","view_all_companies"],
   "Consulta": ["view_all_companies"],
 };
+function groupIdForRole(role){return "group-"+normalizedKey(role).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
+function defaultAccessGroups(){return Object.entries(ROLE_PERMISSIONS).map(([name,permissionIds],index)=>({id:groupIdForRole(name),name,description:index<2?"Administração e governança completa do EAP.":`Modelo de acesso baseado nas responsabilidades de ${name}.`,permissionIds:permissionIds.filter(id=>id!=="manage_tickets"),moduleIds:[...ALL_MODULE_IDS],companyIds:["vra","fam","es"],status:"Ativo",system:true}));}
 const MANAGED_PROFILES = [
   { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Direção", companyIds: ["vra", "fam", "es"], status: "Ativo", isOwner: true, permissionIds: ALL_PERMISSION_IDS },
   { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme Muniz", role: "Administrador geral", companyIds: ["vra", "fam", "es"], status: "Ativo", isSystemAdmin: true, permissionIds: ALL_PERMISSION_IDS },
@@ -673,6 +676,11 @@ async function loadState(env) {
         changed = true; profilesChanged = true;
       }
     }
+    if (!Array.isArray(state.accessGroups) || !state.accessGroups.length) { state.accessGroups = defaultAccessGroups(); changed = true; }
+    for (const profile of users) {
+      if (!profile.accessGroupId) { const group=state.accessGroups.find(item=>item.name===profile.role); if(group){profile.accessGroupId=group.id;changed=true;profilesChanged=true;} }
+      if (!Array.isArray(profile.moduleIds)) { const group=state.accessGroups.find(item=>item.id===profile.accessGroupId); profile.moduleIds=[...(group?.moduleIds||ALL_MODULE_IDS)]; changed=true;profilesChanged=true; }
+    }
     if (accessPolicyInitial) {
       state.integrations.accessPolicy = { policyId: ACCESS_POLICY_ID, administratorEmail: "guilhermeeap.audio@gmail.com", ownerEmail: "jessica@estranhoaudioparts.com.br", appliedAt: new Date().toISOString() };
       changed = true;
@@ -837,6 +845,7 @@ async function recentAudit(env, limit = 100) {
 function requiredMutationPermission(entityType, action) {
   if (entityType === "appearance" || entityType === "workspace") return null;
   if (entityType === "user") return "manage_users";
+  if (entityType === "access_group") return "manage_users";
   if (entityType === "settings") return "manage_settings";
   if (entityType === "database") return "backup_restore";
   if (entityType === "reallocation" && action === "approve") return "approve_reallocation";
@@ -855,6 +864,14 @@ function grantsAdministration(currentUsers, nextUsers) {
     const wasAdmin = current && (hasPermission(current,"manage_users") || hasPermission(current,"manage_admins"));
     const isAdmin = hasPermission(next,"manage_users") || hasPermission(next,"manage_admins") || ["Direção","Administrador geral"].includes(next.role);
     return isAdmin !== Boolean(wasAdmin);
+  });
+}
+
+function changesGroupAdministration(currentGroups, nextGroups) {
+  return (nextGroups || []).some(next => {
+    const current=(currentGroups||[]).find(group=>group.id===next.id);
+    const before=new Set(current?.permissionIds||[]),after=new Set(next.permissionIds||[]);
+    return ["manage_users","manage_admins"].some(id=>before.has(id)!==after.has(id));
   });
 }
 
@@ -1174,6 +1191,8 @@ async function handleApi(request, env, pathname) {
     if (requiredPermission && !hasPermission(profile,requiredPermission)) return json({ error: "Seu perfil não possui permissão para realizar esta alteração." }, 403);
     const currentUsers = current.state.users || [], nextUsers = body.state.users || [];
     const usersChanged = !sameUsers(currentUsers,nextUsers,true);
+    const currentGroups=current.state.accessGroups||[],nextGroups=body.state.accessGroups||[];
+    const accessGroupsChanged=!sameJson(currentGroups,nextGroups);
     if (entityType === "appearance") {
       const currentOthers = currentUsers.filter(item=>item.id!==profile.id), nextOthers = nextUsers.filter(item=>item.id!==profile.id);
       if (!sameUsers(currentUsers,nextUsers,false) || !sameUsers(currentOthers,nextOthers,true)) return json({ error: "A preferência visual só pode alterar o perfil da sessão atual." }, 403);
@@ -1181,11 +1200,17 @@ async function handleApi(request, env, pathname) {
       const currentOthers = currentUsers.filter(item=>item.id!==profile.id), nextOthers = nextUsers.filter(item=>item.id!==profile.id);
       if (!sameUsersExcept(currentUsers,nextUsers,["workspace"]) || !sameUsers(currentOthers,nextOthers,true)) return json({ error: "As preferências de navegação só podem alterar o perfil da sessão atual." }, 403);
     } else if (usersChanged) {
-      if (entityType !== "user" || !hasPermission(profile,"manage_users")) return json({ error: "Alterações de usuários exigem a permissão Gerenciar usuários." }, 403);
+      if (!["user","access_group"].includes(entityType) || !hasPermission(profile,"manage_users")) return json({ error: "Alterações de usuários exigem a permissão Gerenciar usuários." }, 403);
       if (changedOwner(currentUsers,nextUsers) && !profile.isOwner) return json({ error: "A proprietária principal não pode ser alterada por outro administrador." }, 403);
       if (grantsAdministration(currentUsers,nextUsers) && !hasPermission(profile,"manage_admins")) return json({ error: "Seu perfil não pode conceder ou revogar administração." }, 403);
       if (nextUsers.some(item=>!Array.isArray(item.permissionIds)||item.permissionIds.some(id=>!ALL_PERMISSION_IDS.includes(id)))) return json({ error: "A matriz de permissões contém valores inválidos." }, 400);
       if (nextUsers.some(item=>String(item.email||"").toLowerCase()!==TICKET_ADMIN_EMAIL&&(item.permissionIds||[]).includes("manage_tickets"))) return json({ error: "A gestão geral de chamados é exclusiva de Guilherme Muniz." }, 400);
+    }
+    if(accessGroupsChanged){
+      if(entityType!=="access_group"||!hasPermission(profile,"manage_users"))return json({error:"Alterações de grupos exigem a permissão Gerenciar usuários."},403);
+      if(changesGroupAdministration(currentGroups,nextGroups)&&!hasPermission(profile,"manage_admins"))return json({error:"Seu perfil não pode conceder ou revogar administração por grupos."},403);
+      if(nextGroups.some(group=>!group.id||!String(group.name||"").trim()||!Array.isArray(group.permissionIds)||group.permissionIds.some(id=>!ALL_PERMISSION_IDS.includes(id))||!Array.isArray(group.moduleIds)||group.moduleIds.some(id=>!ALL_MODULE_IDS.includes(id))||!Array.isArray(group.companyIds)||group.companyIds.some(id=>!EAP_OPERATIONAL_COMPANIES.has(String(id).toLowerCase()))))return json({error:"A configuração do grupo contém módulos, empresas ou permissões inválidas."},400);
+      if(nextGroups.some(group=>(group.permissionIds||[]).includes("manage_tickets")))return json({error:"A gestão geral de chamados não pode ser atribuída por grupo."},400);
     }
     for (const key of ["tickets","ticketCategories","ticketTags","ticketNotifications","ticketCounter"]) body.state[key] = current.state[key];
     // Reaplique o escopo corporativo no servidor para impedir que clientes antigos
