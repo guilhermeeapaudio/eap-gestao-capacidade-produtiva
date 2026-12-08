@@ -78,7 +78,19 @@
           <label class="search"><span>⌕</span><input id="global-search" placeholder="Pesquisar em toda a plataforma" autocomplete="off"><kbd>⌘ K</kbd></label>
           <label class="company-select"><span>Empresa</span><select id="company-filter"><option value="all">Visão geral do Grupo EAP</option></select></label>
           <button class="top-icon" id="notifications" aria-label="Alertas"><span>3</span>◌</button>
-          <button class="top-icon settings-shortcut" id="settings-shortcut" type="button" aria-label="Abrir configurações" title="Configurações">⚙</button>
+          <div class="settings-menu-wrap">
+            <button class="top-icon settings-shortcut" id="settings-shortcut" type="button" aria-label="Abrir configurações" aria-haspopup="menu" aria-expanded="false" title="Configurações">⚙</button>
+            <aside class="settings-menu" id="settings-menu" role="menu" aria-label="Configurações" hidden>
+              <header class="settings-menu-head"><span>CONFIGURAÇÕES</span><strong>Preferências e acessos</strong></header>
+              <button class="settings-menu-item" type="button" role="menuitem" data-settings-menu-target="general"><i aria-hidden="true">⚙</i><span><strong>Funções gerais</strong><small>Regras e parâmetros estruturais</small></span></button>
+              <button class="settings-menu-item" type="button" role="menuitem" data-settings-menu-target="groups"><i aria-hidden="true">♜</i><span><strong>Funções por grupos de usuários</strong><small>Grupos, usuários e permissões</small></span></button>
+              <div class="settings-theme-entry">
+                <button class="settings-menu-item settings-theme-trigger" id="settings-theme-trigger" type="button" role="menuitem" data-settings-theme-toggle aria-expanded="false"><i aria-hidden="true">◉</i><span><strong>Temas</strong><small id="settings-theme-current">Tema atual</small></span><b aria-hidden="true">›</b></button>
+                <section class="settings-theme-panel" id="settings-theme-panel" aria-label="Temas disponíveis" hidden><header><span>TEMA</span><strong>Escolha uma cor</strong></header><div id="settings-theme-list" class="settings-theme-list"></div></section>
+              </div>
+              <div class="settings-mode-row" role="group" aria-label="Modo da interface"><i aria-hidden="true">◐</i><span><strong>Modo escuro / claro</strong><small id="settings-mode-label">Modo escuro ativo</small></span><button class="settings-mode-toggle" id="settings-mode-toggle" type="button" role="switch" aria-checked="true" data-appearance-mode-toggle aria-label="Alternar modo escuro ou claro"><i></i></button></div>
+            </aside>
+          </div>
           <button class="pwa-install top-install" type="button" data-install-app title="Instalar aplicativo EAP" aria-label="Instalar aplicativo EAP">▣ <span>INSTALAR APP</span></button>
           <button class="user-chip" id="user-chip" type="button"><span class="avatar" id="user-avatar">JR</span><span class="user-copy"><strong id="user-name">Usuário EAP</strong><small>Administrador do grupo</small></span></button>
           <button class="session-exit" id="logout-button" type="button" title="Encerrar sessão">SAIR</button>

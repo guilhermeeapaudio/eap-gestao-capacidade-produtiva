@@ -440,6 +440,39 @@
     const theme=themeById(appearance.theme),effective={primary:appearance.custom.primary||theme.colors.primary,accent:appearance.custom.accent||theme.colors.accent,button:appearance.custom.button||theme.colors.button,menu:appearance.custom.menu||theme.colors.menu,panel:appearance.custom.panel||theme.colors.panel};
     $$('[data-appearance-key]').forEach(control=>{const key=control.dataset.appearanceKey,value=key in effective?effective[key]:appearance[key];if(document.activeElement!==control)control.value=value;if(key in effective){const code=control.closest('.color-input')?.querySelector('em');if(code)code.textContent=String(value).toUpperCase();}const output=$("[data-output='"+key+"']");if(output)output.textContent=key==="fontScale"?value+"%":key==="radius"?value+" px":value+"%";});
     const summary=$("#appearance-current");if(summary)summary.textContent=theme.name;
+    const menuTheme=$("#settings-theme-current");if(menuTheme)menuTheme.textContent=theme.name;
+    const modeToggle=$("#settings-mode-toggle"),dark=theme.mode==="dark";if(modeToggle)modeToggle.setAttribute("aria-checked",String(dark));
+    const modeLabel=$("#settings-mode-label");if(modeLabel)modeLabel.textContent=dark?"Modo escuro ativo":"Modo claro ativo";
+  }
+
+  function renderSettingsMenuThemes(){
+    const list=$("#settings-theme-list");if(!list)return;
+    list.innerHTML=THEME_OPTIONS.filter(item=>CURATED_THEME_IDS.includes(item.id)).map(themeDotOption).join("");
+    syncAppearanceControls();
+  }
+  function closeSettingsMenu(){
+    const menu=$("#settings-menu"),button=$("#settings-shortcut"),panel=$("#settings-theme-panel"),trigger=$("#settings-theme-trigger");
+    if(menu)menu.hidden=true;if(button)button.setAttribute("aria-expanded","false");if(panel)panel.hidden=true;if(trigger)trigger.setAttribute("aria-expanded","false");
+  }
+  function toggleSettingsMenu(){
+    const menu=$("#settings-menu"),button=$("#settings-shortcut");if(!menu||!button)return;
+    const opening=menu.hidden;if(opening){renderSettingsMenuThemes();menu.hidden=false;}else closeSettingsMenu();
+    button.setAttribute("aria-expanded",String(opening));
+  }
+  function toggleSettingsThemePanel(){
+    const panel=$("#settings-theme-panel"),trigger=$("#settings-theme-trigger");if(!panel||!trigger)return;
+    const opening=panel.hidden;panel.hidden=!opening;trigger.setAttribute("aria-expanded",String(opening));
+  }
+  function toggleAppearanceMode(){
+    const current=themeById(appearance.theme),key="eap-last-dark-theme:"+String(currentUser.email||"guest").toLowerCase();
+    if(current.mode==="dark"){
+      try{localStorage.setItem(key,current.id);}catch{}
+      chooseTheme("pure-white");
+    }else{
+      let target="dark-graphite";try{const saved=localStorage.getItem(key);if(saved&&CURATED_THEME_IDS.includes(saved)&&themeById(saved).mode==="dark")target=saved;}catch{}
+      chooseTheme(target);
+    }
+    syncAppearanceControls();
   }
 
   function navigationStorageKey() { return "eap-navigation:" + String(currentUser.email || "guest").toLowerCase(); }
@@ -502,12 +535,14 @@
     });
     $("#mobile-menu").addEventListener("click", () => $("#sidebar").classList.toggle("mobile-open"));
     $("#logout-button").addEventListener("click", logout);
-    $("#user-chip").addEventListener("click", () => { ui.view = "settings"; ui.settingsTab="personal"; render(); });
-    $("#settings-shortcut")?.addEventListener("click",()=>{ui.view="settings";ui.settingsTab="personal";render();});
+    $("#user-chip").addEventListener("click", () => { ui.view = "settings"; ui.settingsTab="personal"; closeSettingsMenu(); render(); });
+    $("#settings-shortcut")?.addEventListener("click",event=>{event.stopPropagation();toggleSettingsMenu();});
     $("#notifications").addEventListener("click", () => { setAssistantOpen(false); openNotificationCenter(); });
     $("#company-filter").addEventListener("change", e => { ui.company = e.target.value; render(); });
     $("#global-search").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim()) searchAll(e.target.value.trim()); });
-    document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#global-search").focus(); } if(e.key==="Escape"){if(!$("#modal").hidden)closeModal();else if(!$("#drawer").hidden)closeDrawer();else setAssistantOpen(false);} });
+    document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#global-search").focus(); } if(e.key==="Escape"){if(!$("#modal").hidden)closeModal();else if(!$("#drawer").hidden)closeDrawer();else if(!$("#settings-menu")?.hidden)closeSettingsMenu();else setAssistantOpen(false);} });
+    document.addEventListener("click",event=>{if(!event.target.closest(".settings-menu-wrap"))closeSettingsMenu();});
+    renderSettingsMenuThemes();
     bindGlobalEvents();
   }
 
@@ -1079,8 +1114,9 @@
   }
 
   function renderSettingsSecure() {
-    const tabs=[['personal','◐','Tema'],['general','⚙','Funções gerais'],['groups','♜','Funções por grupo de usuários']],content=ui.settingsTab==='general'?renderGeneralSettings():ui.settingsTab==='groups'?(can('manage_users')?'<section class="access-management"><div class="access-management-head"><div><span>GESTÃO CENTRALIZADA DE ACESSOS</span><h2>Grupos e usuários</h2><p>Administre grupos e pessoas em áreas independentes, mantendo os vínculos e permissões sincronizados.</p></div></div><div class="access-management-columns">'+renderAccessGroups()+renderAccessAdministration()+'</div></section>':'<div class="permission-wall card"><span>♜</span><h3>Gestão de grupos restrita</h3><p>Seu perfil não possui permissão para criar grupos ou redistribuir acessos.</p></div>'):renderAppearanceSettings();
-    return intro("Configurações", "Tema, regras estruturais e acessos organizados em áreas independentes.",'')+'<nav class="settings-tabs" aria-label="Áreas de configuração">'+tabs.map(tab=>'<button class="'+(ui.settingsTab===tab[0]?'active':'')+'" data-settings-tab="'+tab[0]+'"><span>'+tab[1]+'</span><strong>'+tab[2]+'</strong></button>').join('')+'</nav><div class="settings-tab-content">'+content+'</div>';
+    const content=ui.settingsTab==='general'?renderGeneralSettings():ui.settingsTab==='groups'?(can('manage_users')?'<section class="access-management"><div class="access-management-head"><div><span>GESTÃO CENTRALIZADA DE ACESSOS</span><h2>Grupos e usuários</h2><p>Administre grupos e pessoas em áreas independentes, mantendo os vínculos e permissões sincronizados.</p></div></div><div class="access-management-columns">'+renderAccessGroups()+renderAccessAdministration()+'</div></section>':'<div class="permission-wall card"><span>♜</span><h3>Gestão de grupos restrita</h3><p>Seu perfil não possui permissão para criar grupos ou redistribuir acessos.</p></div>'):renderAppearanceSettings();
+    const label=ui.settingsTab==='general'?'Funções gerais':ui.settingsTab==='groups'?'Funções por grupos de usuários':'Temas';
+    return intro("Configurações", label+" · utilize a engrenagem no canto superior direito para alternar de área.",'')+'<div class="settings-tab-content">'+content+'</div>';
   }
 
   function routeMetrics(route, demandOverride = null) {
@@ -1609,8 +1645,11 @@
 
   function bindGlobalEvents() {
     document.addEventListener("click", async e => {
-      const t=e.target.closest("[data-nav-group],[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection],[data-dashboard-tab],[data-dashboard-period],[data-theme-choice],[data-style-choice],[data-settings-tab],[data-tree-product],[data-operation-page],[data-capacity-page],[data-planning-page],[data-study-product],[data-study-tab],[data-study-select],[data-ticket-open],[data-ticket-tab],[data-ticket-trash],[data-ticket-restore],[data-ticket-purge],[data-operator-filter],[data-operator-toggle],[data-twin-camera],[data-twin-area],[data-twin-operation],[data-twin-operator],[data-twin-unassign],[data-twin-remove-product],[data-twin-fullscreen]"); if(!t)return;
+      const t=e.target.closest("[data-nav-group],[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection],[data-dashboard-tab],[data-dashboard-period],[data-theme-choice],[data-style-choice],[data-settings-tab],[data-settings-menu-target],[data-settings-theme-toggle],[data-appearance-mode-toggle],[data-tree-product],[data-operation-page],[data-capacity-page],[data-planning-page],[data-study-product],[data-study-tab],[data-study-select],[data-ticket-open],[data-ticket-tab],[data-ticket-trash],[data-ticket-restore],[data-ticket-purge],[data-operator-filter],[data-operator-toggle],[data-twin-camera],[data-twin-area],[data-twin-operation],[data-twin-operator],[data-twin-unassign],[data-twin-remove-product],[data-twin-fullscreen]"); if(!t)return;
       if(t.dataset.navGroup){toggleNavigationGroup(t.dataset.navGroup);return;}
+      if(t.dataset.settingsMenuTarget){ui.view="settings";ui.settingsTab=t.dataset.settingsMenuTarget;closeSettingsMenu();render();return;}
+      if(t.hasAttribute("data-settings-theme-toggle")){toggleSettingsThemePanel();return;}
+      if(t.hasAttribute("data-appearance-mode-toggle")){toggleAppearanceMode();return;}
       if(t.dataset.settingsTab){ui.settingsTab=t.dataset.settingsTab;render();return;}
       if(t.dataset.operatorFilter){ui.operatorStatus=t.dataset.operatorFilter;render();return;}
       if(t.dataset.operatorToggle){if(!can("manage_operations"))return toast("Seu perfil não pode alterar operadores.","error");toggleOperatorStatus(t.dataset.operatorToggle);return;}
