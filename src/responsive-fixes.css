@@ -4,7 +4,6 @@
     padding-inline: 12px;
   }
 }
-
 /* Auditoria global de espaçamento: uma escala única para toda a aplicação. */
 :root {
   --eap-space-1: 4px;

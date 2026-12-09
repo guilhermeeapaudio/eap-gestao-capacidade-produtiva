@@ -581,7 +581,8 @@
   }
 
   function capacityOperations(productId) {
-    return state.operations.filter(operation => operation.productId === productId && ["Ativa","Ativo"].includes(operation.status) && operation.isCapacityOperation !== false);
+    const routes=activeRoutesFor(productId),route=routes.find(item=>item.isCapacityRoute)||routes[0];
+    return route?orderedRouteOperations(route.id):[];
   }
 
   function productCapacity(product, assignments) {
@@ -623,9 +624,9 @@
   function operationalCompanies() { return state.companies.filter(company => isOperationalCompany(company.id)); }
   function manufacturingProducts() { return state.products.filter(product => isOperationalCompany(product.companyId) && product.isManufactured === true && product.manufacturingEligibility === "Elegível"); }
   function operationalOperators() { return state.operators.filter(operator => operator.isOperational === true && operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && link.status !== "Inativo")); }
-  function activeRoutesFor(productId=null) { return (state.routes||[]).filter(route => route.status !== "Inativo" && route.status !== "Inativa" && route.activeInAnalysis !== false && (productId==null || route.productId===productId)); }
   function activeResource(resource) { return resource && resource.status !== "Inativo" && resource.status !== "Inativa" && resource.activeInAnalysis !== false; }
   function activeOperation(operation) { return operation && ["Ativa","Ativo"].includes(operation.status) && operation.isCapacityOperation !== false; }
+  function activeWorkCenter(center) { return center && !["Inativo","Inativa","Obsoleto","Obsoleta"].includes(center.status) && center.activeInAnalysis !== false; }
   function operationSequenceValue(operation) {
     const sequence=Number(operation?.sequence);
     if(Number.isFinite(sequence))return sequence;
@@ -635,7 +636,25 @@
   function compareOperations(first,second) {
     return operationSequenceValue(first)-operationSequenceValue(second)||String(first.name||"").localeCompare(String(second.name||""),"pt-BR",{numeric:true,sensitivity:"base"})||String(first.id||"").localeCompare(String(second.id||""));
   }
-  function orderedRouteOperations(routeId) { return state.operations.filter(operation=>operation.routeId===routeId&&activeOperation(operation)).sort(compareOperations); }
+  function routeValidation(route) {
+    const issues=[],product=state.products.find(item=>item.id===route?.productId);
+    if(!route)return {valid:false,issues:["Roteiro inexistente"],operations:[]};
+    if(!["ATIVO","ATIVA"].includes(normalizedKey(route.status))||route.activeInAnalysis===false)issues.push("Roteiro inativo");
+    if(!product||!["ATIVO","ATIVA"].includes(normalizedKey(product.status))||product.activeInAnalysis===false)issues.push("Produto inexistente ou inativo");
+    const operations=(state.operations||[]).filter(operation=>operation.routeId===route.id&&activeOperation(operation)).sort(compareOperations);
+    if(!operations.length)issues.push("Roteiro sem operações ativas");
+    for(const operation of operations){
+      if(operation.productId!==route.productId){issues.push("Operação incompatível com o produto");continue;}
+      if(!String(operation.name||"").trim()||!(operationSequenceValue(operation)<Number.MAX_SAFE_INTEGER)||!(Number(operation.seconds)>0)){issues.push("Operação sem sequência, descrição ou tempo válido");continue;}
+      const resource=state.resources.find(item=>item.id===operation.resourceId),center=(state.workCenters||[]).find(item=>item.id===operation.workCenterId);
+      if(!activeResource(resource))issues.push("Operação sem recurso produtivo ativo");
+      if(!activeWorkCenter(center))issues.push("Operação sem centro de trabalho ativo");
+    }
+    return {valid:issues.length===0,issues:[...new Set(issues)],operations};
+  }
+  function activeRoutesFor(productId=null) { return (state.routes||[]).filter(route=>(productId==null||route.productId===productId)&&routeValidation(route).valid); }
+  function orderedRouteOperations(routeId) { const route=(state.routes||[]).find(item=>item.id===routeId),validation=routeValidation(route);return validation.valid?validation.operations:[]; }
+  function routeAuditSummary(){const routes=state.routes||[],valid=routes.filter(route=>routeValidation(route).valid),invalidRoutes=routes.filter(route=>!routeValidation(route).valid);return {total:routes.length,valid:valid.length,invalidCount:invalidRoutes.length,invalidRoutes};}
   function visibleProducts() { return manufacturingProducts().filter(scoped); }
   function visibleResources() { return state.resources.filter(resource=>activeResource(resource)&&scoped(resource)); }
   function resourceWorkCenter(resource) { return (state.workCenters||[]).find(center=>center.id===resource?.workCenterId); }
@@ -643,7 +662,7 @@
   function resourceReference(resource) { return resource?.source==="Nomus"?("Nomus · ID "+resource.sourceId):(resource?.code||"Cadastro EAP"); }
   function visibleOperators() { return operationalOperators().filter(o => ui.company === "all" || (o.links || []).some(l => l.companyId === ui.company && l.status !== "Inativo")); }
   function managedOperators() { return state.operators.filter(operator => operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && (ui.company === "all" || link.companyId === ui.company))); }
-  function visibleOperations() { const ids = new Set(visibleProducts().map(p => p.id)); return state.operations.filter(o => ids.has(o.productId)&&activeOperation(o)); }
+  function visibleOperations() { const productIds=new Set(visibleProducts().map(p=>p.id)),routeIds=new Set(activeRoutesFor().filter(route=>productIds.has(route.productId)).map(route=>route.id));return state.operations.filter(operation=>routeIds.has(operation.routeId)&&activeOperation(operation)); }
 
   function allAlerts() {
     const alerts = [];
@@ -867,11 +886,12 @@
   }
 
   function renderSkills() {
-    const operators=visibleOperators(),products=visibleProducts().filter(product=>capacityOperations(product.id).length),product=products.find(item=>item.id===ui.productId)||products[0],ops=product?capacityOperations(product.id).slice(0,80):[];
+    const matrixArchived=managedOperators().filter(operator=>operator.skillMatrixArchived===true).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+    const operators=visibleOperators().filter(operator=>operator.skillMatrixArchived!==true),products=visibleProducts().filter(product=>capacityOperations(product.id).length),product=products.find(item=>item.id===ui.productId)||products[0],ops=product?capacityOperations(product.id).slice(0,80):[];
     if(product)ui.productId=product.id;
     const atRisk=ops.filter(o=>state.skills.filter(s=>s.operationId===o.id&&s.level>=2).length<=1).length;
     const flexibility=ops.length?state.skills.filter(s=>ops.some(o=>o.id===s.operationId)&&s.level>=2).length/(operators.length*ops.length)*100:0;
-    return intro("Matriz de habilidades", "Edite os níveis por produto e pelo roteiro operacional. Alterações são rastreadas e refletidas nas análises de cobertura.", '<select class="btn secondary" id="skill-product">'+products.slice(0,1000).map(item=>'<option value="'+item.id+'" '+(item.id===product?.id?'selected':'')+'>'+esc(item.code+" — "+item.name)+'</option>').join('')+'</select><button class="btn secondary" data-action="training-simulator">◈ Simular treinamento</button><button class="btn teal" data-action="export-skills">↓ Exportar matriz</button>')+'<div class="kpi-grid"><div class="kpi danger"><span class="label">Riscos de dependência</span><strong>'+atRisk+'</strong><small>operações com cobertura única</small></div><div class="kpi blue"><span class="label">Flexibilidade</span><strong>'+pct(flexibility)+'</strong><small>índice de cobertura</small></div><div class="kpi"><span class="label">Especialistas</span><strong>'+state.skills.filter(s=>s.level===4&&ops.some(op=>op.id===s.operationId)).length+'</strong><small>competências neste produto</small></div><div class="kpi warning"><span class="label">Em treinamento</span><strong>'+state.skills.filter(s=>s.level===1&&ops.some(op=>op.id===s.operationId)).length+'</strong><small>planos neste produto</small></div></div><div class="card"><div class="card-head"><div><h3>Operadores × operações</h3><p>'+esc(product?.code||"Produto sem roteiro")+' · clique em uma célula para avançar o nível</p></div><div class="legend"><span>Habilitado</span><span>Especialista</span></div></div><div class="matrix-wrap"><table class="matrix"><thead><tr><th>Operador</th>'+ops.map(o=>'<th title="'+esc(o.name)+'">'+esc(o.code.replace('OP-',''))+'</th>').join('')+'</tr></thead><tbody>'+operators.map(o=>'<tr><td><strong>'+esc(o.name)+'</strong><br><small>'+esc(o.role)+'</small></td>'+ops.map(op=>{const skill=state.skills.find(s=>s.operatorId===o.id&&s.operationId===op.id),level=skill?.level||0;return '<td><button class="skill-cell l'+level+'" data-skill-operator="'+o.id+'" data-skill-operation="'+op.id+'" title="'+(LEVELS[level]||'Não habilitado')+'">'+(level||'—')+'</button></td>';}).join('')+'</tr>').join('')+'</tbody></table></div></div>';
+    return intro("Matriz de habilidades", "Edite os níveis por produto e pelo roteiro operacional. Alterações são rastreadas e refletidas nas análises de cobertura.", '<select class="btn secondary" id="skill-product">'+products.slice(0,1000).map(item=>'<option value="'+item.id+'" '+(item.id===product?.id?'selected':'')+'>'+esc(item.code+" — "+item.name)+'</option>').join('')+'</select><button class="btn ghost" data-action="skill-archived">Arquivados · '+fmt(matrixArchived.length)+'</button><button class="btn secondary" data-action="training-simulator">◈ Simular treinamento</button><button class="btn teal" data-action="export-skills">↓ Exportar matriz</button>')+'<div class="kpi-grid"><div class="kpi danger"><span class="label">Riscos de dependência</span><strong>'+atRisk+'</strong><small>operações com cobertura única</small></div><div class="kpi blue"><span class="label">Flexibilidade</span><strong>'+pct(flexibility)+'</strong><small>índice de cobertura</small></div><div class="kpi"><span class="label">Especialistas</span><strong>'+state.skills.filter(s=>s.level===4&&ops.some(op=>op.id===s.operationId)).length+'</strong><small>competências neste produto</small></div><div class="kpi warning"><span class="label">Em treinamento</span><strong>'+state.skills.filter(s=>s.level===1&&ops.some(op=>op.id===s.operationId)).length+'</strong><small>planos neste produto</small></div></div><div class="card"><div class="card-head"><div><h3>Operadores × operações</h3><p>'+esc(product?.code||"Produto sem roteiro")+' · clique em uma célula para avançar o nível</p></div><div class="legend"><span>Habilitado</span><span>Especialista</span></div></div><div class="matrix-wrap"><table class="matrix"><thead><tr><th>Operador</th>'+ops.map(o=>'<th title="'+esc(o.name)+'">'+esc(o.name)+'</th>').join('')+'</tr></thead><tbody>'+operators.map(o=>'<tr><td><div class="matrix-operator-cell"><span><strong>'+esc(o.name)+'</strong><small>'+esc(o.role)+'</small></span><button class="skill-archive-button" data-action="skill-operator-menu" data-operator-id="'+o.id+'" title="Opções do operador" aria-label="Opções de '+esc(o.name)+'">⚙</button></div></td>'+ops.map(op=>{const skill=state.skills.find(s=>s.operatorId===o.id&&s.operationId===op.id),level=skill?.level||0;return '<td><button class="skill-cell l'+level+'" data-skill-operator="'+o.id+'" data-skill-operation="'+op.id+'" title="'+(LEVELS[level]||'Não habilitado')+'">'+(level||'—')+'</button></td>';}).join('')+'</tr>').join('')+'</tbody></table></div></div>';
   }
 
   function renderStudies() {
@@ -932,7 +952,7 @@
   function twinRouteOperations(product){
     const route=activeRoutesFor(product.id).find(item=>item.isCapacityRoute)||activeRoutesFor(product.id)[0];
     if(!route)return [];
-    return state.operations.filter(operation=>operation.routeId===route.id&&!['Inativo','Inativa'].includes(operation.status)).sort(compareOperations);
+    return orderedRouteOperations(route.id);
   }
   function twinOfficialAssignments(subject){
     const products=Array.isArray(subject)?subject:[state.products.find(item=>item.id===subject)].filter(Boolean),grouped=new Map();
@@ -1366,8 +1386,9 @@
     const main = standard ? routeLaborScenario(standard, demand) : null;
     const bottleneck = main?.currentRows?.slice().sort((a,b)=>a.achievable-b.achievable)[0] || null;
     const list = products.slice(0, 80);
-    const relevantResources = [...new Set(state.operations.filter(operation=>operation.productId===product.id&&operation.resourceId&&activeOperation(operation)).map(operation=>operation.resourceId))].map(id=>state.resources.find(item=>item.id===id)).filter(activeResource);
-    const relevantOperators = [...new Set(state.operations.filter(operation=>operation.productId===product.id&&activeOperation(operation)).flatMap(operation=>[...operationOperatorIds(operation),...qualifiedOperators(operation).map(item=>item.id)]))].map(id=>state.operators.find(item=>item.id===id)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+    const routeOperations=routes.flatMap(route=>orderedRouteOperations(route.id));
+    const relevantResources = [...new Set(routeOperations.map(operation=>operation.resourceId).filter(Boolean))].map(id=>state.resources.find(item=>item.id===id)).filter(activeResource);
+    const relevantOperators = [...new Set(routeOperations.flatMap(operation=>[...operationOperatorIds(operation),...qualifiedOperators(operation).map(item=>item.id)]))].map(id=>state.operators.find(item=>item.id===id)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
     const displayedRoutes = routes.filter(route => ui.treeRoute === "all" || route.id === ui.treeRoute);
     const routeCards = displayedRoutes.map(route => {
       const metrics = routeLaborScenario(route, demand);
@@ -1387,11 +1408,11 @@
   function renderOperationsGrouped() {
     const query = normalizedKey(ui.operationQuery);
     const routes = activeRoutesFor();
-    const productIds = new Set(state.operations.filter(activeOperation).map(operation => operation.productId));
+    const productIds = new Set(routes.map(route=>route.productId));
     let products = visibleProducts().filter(product => productIds.has(product.id));
     if (query) products = products.filter(product => {
       if (normalizedKey(product.code+" "+product.name).includes(query)) return true;
-      return state.operations.some(operation => operation.productId===product.id && activeOperation(operation) && normalizedKey(operation.code+" "+operation.name).includes(query));
+      return routes.filter(route=>route.productId===product.id).flatMap(route=>orderedRouteOperations(route.id)).some(operation => normalizedKey(operation.code+" "+operation.name).includes(query));
     });
     const pageSize = 12, pages = Math.max(1,Math.ceil(products.length/pageSize));
     ui.operationPage = Math.min(Math.max(1,ui.operationPage),pages);
@@ -1403,7 +1424,9 @@
         return '<details '+(route.isCapacityRoute?'open':'')+'><summary><strong>'+esc(route.name)+'</strong><span>'+fmt(ops.length)+' operações · '+(route.isCapacityRoute?'roteiro operacional':'alternativo')+'</span></summary><div class="table-wrap"><table><thead><tr><th>Seq.</th><th>Operação</th><th>Centro de trabalho</th><th>Recurso</th><th>Tempo</th><th>Capacidade</th><th>Situação</th></tr></thead><tbody>'+ops.map(operation=>{const resource=state.resources.find(item=>item.id===operation.resourceId),center=(state.workCenters||[]).find(item=>item.id===operation.workCenterId),available=Number(resource?.availableMinutes||0)*60*Number(resource?.quantity||1),capacity=operation.seconds&&resource?Math.floor(available/operation.seconds):0;return '<tr><td>'+operation.sequence+'</td><td><strong>'+esc(operation.code)+'</strong><br><small>'+esc(operation.name)+'</small></td><td>'+esc(center?.name||"Não definido")+'</td><td>'+esc(resource?.name||"Sem recurso ativo")+'</td><td>'+duration(operation.seconds)+'</td><td>'+fmt(capacity)+' un./dia</td><td>'+statusBadge(operation.status)+'</td></tr>';}).join('')+'</tbody></table></div></details>';
       }).join('')+'</section>';
     }).join('');
+    const audit=routeAuditSummary();
     return intro("Operações por produto e roteiro", "Consulta organizada dos fluxos ativos, respeitando produto, roteiro, sequência, centro de trabalho e recurso.")+
+      '<div class="callout"><span>✓</span><div><strong>Validação única de roteiros aplicada</strong><p>'+fmt(audit.valid)+' roteiros ativos, completos e compatíveis em uso. '+fmt(audit.invalidCount)+' registros históricos ou inconsistentes foram preservados para auditoria e excluídos das análises.</p></div></div>'+
       '<div class="filters operation-filters"><label><span>Pesquisar</span><input id="operation-search" value="'+esc(ui.operationQuery)+'" placeholder="Produto, código ou operação"></label><div class="operation-pagination"><button class="btn ghost small" data-operation-page="'+(ui.operationPage-1)+'" '+(ui.operationPage===1?'disabled':'')+'>Anterior</button><span>Página '+ui.operationPage+' de '+pages+' · '+fmt(products.length)+' produtos</span><button class="btn ghost small" data-operation-page="'+(ui.operationPage+1)+'" '+(ui.operationPage===pages?'disabled':'')+'>Próxima</button></div></div>'+
       (groups||'<div class="empty card"><strong>Nenhuma operação encontrada.</strong></div>');
   }
@@ -1810,7 +1833,7 @@
   }
 
   function handleAction(action, trigger) {
-    const required={"new-study":"manage_operations","new-scenario":"manage_operations","duplicate-scenario":"manage_operations","save-scenario":"manage_operations","twin-new":"manage_operations","twin-save":"manage_operations","twin-reset":"manage_operations","twin-assign-selected":"manage_operations","twin-plan":"manage_operations","save-settings":"manage_settings","restore-backup":"backup_restore","new-connection":"manage_operations","reject-reallocation":"manage_operations","add-production":"manage_operations","add-user":"manage_users","add-access-group":"manage_users","edit-access-group":"manage_users"}[action];
+    const required={"new-study":"manage_operations","new-scenario":"manage_operations","duplicate-scenario":"manage_operations","save-scenario":"manage_operations","twin-new":"manage_operations","twin-save":"manage_operations","twin-reset":"manage_operations","twin-assign-selected":"manage_operations","twin-plan":"manage_operations","save-settings":"manage_settings","restore-backup":"backup_restore","new-connection":"manage_operations","reject-reallocation":"manage_operations","add-production":"manage_operations","add-user":"manage_users","add-access-group":"manage_users","edit-access-group":"manage_users","skill-operator-menu":"manage_operations","skill-archived":"manage_operations","skill-archive":"manage_operations","skill-reactivate":"manage_operations"}[action];
     if(required&&!can(required)){toast("Seu perfil não possui permissão para esta ação.","error");return;}
     if(action==="confirm-ticket-trash"){confirmTrashTicket(trigger?.dataset.ticketId);return;}
     if(action.startsWith("export-")){exportCsv(action.replace("export-",""));return;}
@@ -1836,6 +1859,10 @@
     if(action==="table-export"){exportProfessionalTable(trigger?.dataset.tableId);return;}
     if(action==="reset-appearance"){appearance=clone(DEFAULT_APPEARANCE);applyAppearance();render();scheduleAppearanceSave();toast("Tema padrão EAP restaurado.","success");return;}
     if(action==="new-connection"){connectionModal();return;}
+    if(action==="skill-operator-menu"){skillOperatorMenu(trigger?.dataset.operatorId);return;}
+    if(action==="skill-archived"){skillArchivedModal();return;}
+    if(action==="skill-archive"){setSkillMatrixArchived(trigger?.dataset.operatorId,true);return;}
+    if(action==="skill-reactivate"){setSkillMatrixArchived(trigger?.dataset.operatorId,false);return;}
     if(action==="review-products"){productReviewModal();return;}
     if(action==="edit-user-access"){userAccessModal(trigger?.dataset.userId);return;}
     if(action==="add-access-group"){accessGroupModal();return;}
@@ -1913,6 +1940,9 @@
     return '<div class="detail-section"><pre class="audit-value">'+esc(JSON.stringify(item,null,2))+'</pre></div>';}
 
   function cycleSkill(operatorId,operationId){let skill=state.skills.find(s=>s.operatorId===operatorId&&s.operationId===operationId),before=skill?clone(skill):null;if(!skill){skill={operatorId,operationId,level:1};state.skills.push(skill);}else skill.level=skill.level>=4?0:skill.level+1;if(skill.level===0)state.skills=state.skills.filter(s=>s!==skill);persist('Matriz de habilidades atualizada para '+nameOf(state.operators,operatorId)+'.',{entityType:'skill',entityId:operatorId+'-'+operationId,before,after:skill});render();}
+  function skillOperatorMenu(operatorId){const operator=state.operators.find(item=>item.id===operatorId);if(!operator)return;openModal('<h2>Opções do operador</h2><div class="detail-hero"><span class="eyebrow">MATRIZ DE HABILIDADES</span><h2>'+esc(operator.name)+'</h2><p>Esta ação altera somente a visualização da matriz. Cadastro, vínculos, histórico e habilidades permanecem preservados.</p></div><div class="modal-actions"><button class="btn ghost" data-close-modal>Cancelar</button><button class="btn danger" data-action="skill-archive" data-operator-id="'+operator.id+'">Inativar operador na matriz</button></div>');}
+  function skillArchivedModal(){const archived=managedOperators().filter(operator=>operator.skillMatrixArchived===true).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));openModal('<h2>Operadores arquivados</h2><div class="callout"><span>i</span><div><strong>Arquivamento exclusivo da Matriz de Habilidades</strong><p>Nenhum cadastro ou histórico foi excluído. Ao reativar, todas as habilidades anteriores voltam a aparecer.</p></div></div><div class="skill-archived-list">'+(archived.map(operator=>'<article><div><strong>'+esc(operator.name)+'</strong><small>'+esc(operator.code||"Sem matrícula")+' · '+fmt(state.skills.filter(skill=>skill.operatorId===operator.id).length)+' habilidade(s)</small></div><button class="btn teal small" data-action="skill-reactivate" data-operator-id="'+operator.id+'">Reativar na matriz</button></article>').join('')||'<div class="empty"><strong>Nenhum operador arquivado.</strong></div>')+'</div><div class="modal-actions"><button class="btn secondary" data-close-modal>Fechar</button></div>');}
+  function setSkillMatrixArchived(operatorId,archived){const operator=state.operators.find(item=>item.id===operatorId);if(!operator)return;const before=clone(operator);operator.skillMatrixArchived=Boolean(archived);operator.skillMatrixArchivedAt=archived?new Date().toISOString():null;operator.skillMatrixArchivedBy=archived?(currentUser.email||currentUser.name||"Usuário EAP"):null;closeModal();persist((archived?"Operador arquivado na matriz: ":"Operador reativado na matriz: ")+operator.name,{entityType:"operator",entityId:operator.id,action:archived?"skill_matrix_archive":"skill_matrix_reactivate",before,after:operator,reason:"Controle reversível de exibição na Matriz de Habilidades; cadastro e competências preservados."});render();}
   function moveOperation(id,direction){const op=state.operations.find(o=>o.id===id),siblings=state.operations.filter(o=>op.routeId?o.routeId===op.routeId:o.productId===op.productId).sort((a,b)=>a.sequence-b.sequence),i=siblings.findIndex(o=>o.id===id),j=direction==='up'?i-1:i+1;if(j<0||j>=siblings.length)return;const other=siblings[j],before=[clone(op),clone(other)];[op.sequence,other.sequence]=[other.sequence,op.sequence];persist('Sequência do roteiro alterada.',{entityType:'operation',entityId:id,before,after:[op,other]});render();}
   function assignScenarioOperation(operationId,operatorId){const s=state.scenarios.find(x=>x.id===ui.scenarioId);s.assignments.forEach(a=>a.operationIds=a.operationIds.filter(id=>id!==operationId));s.assignments=s.assignments.filter(a=>a.operationIds.length);if(operatorId){let a=s.assignments.find(x=>x.operatorId===operatorId);if(!a){a={operatorId,operationIds:[]};s.assignments.push(a);}a.operationIds.push(operationId);}render();setSaveState('saving','Cenário alterado · salvar versão');}
   function newScenario(){const base=state.scenarios.find(s=>s.productId===ui.productId&&s.status==='Oficial')||state.scenarios.find(s=>s.productId===ui.productId);const s={id:uid('scenario'),name:'Cenário personalizado '+(state.scenarios.filter(x=>x.productId===ui.productId).length+1),productId:ui.productId,status:'Simulação',assignments:clone(base?.assignments||[])};state.scenarios.push(s);ui.scenarioId=s.id;persist('Novo cenário criado: '+s.name,{entityType:'scenario',entityId:s.id,action:'create',after:s});render();}

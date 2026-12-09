@@ -21,11 +21,14 @@ for (const marker of ["eap-shell-", "updateViaCache", "x-eap-release", "Aplicada
 for (const obsolete of ["eap-shell-v37", "?v=12-0", "?v=12-1", "__EAP_ASSET_VERSION__", "__EAP_RELEASE__", "EAP_UPDATE_READY", "SKIP_WAITING", "controllerchange"]) {
   if (worker.includes(obsolete)) throw new Error(`Referência obsoleta encontrada no artefato: ${obsolete}`);
 }
-for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v2", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
+for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v3", "roteiros-ativos-completos-compativeis-v1", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
   if (!worker.includes(marker)) throw new Error(`Recurso funcional ausente no artefato: ${marker}`);
 }
 for (const marker of ["renderAccessGroups", "accessGroupModal", "CURATED_THEME_IDS", "theme-dot-option", "Grupos e usuários", "Funções por grupos de usuários"]) {
   if (!client.includes(marker)) throw new Error(`Organização e personalização incompletas: ${marker}`);
+}
+for (const marker of ["eap-app-icon-32.png", "eap-app-icon-64.png", "skillMatrixArchived", "routeValidation"]) {
+  if (!worker.includes(marker)) throw new Error(`Identidade ou validação produtiva ausente: ${marker}`);
 }
 for (const obsolete of ["Ajustes avançados", "Meu espaço de trabalho", "Categorias e subcategorias", "renderWorkspaceSettings", "workspaceNameModal"]) {
   if (client.includes(obsolete)) throw new Error(`Configuração redundante ainda presente: ${obsolete}`);

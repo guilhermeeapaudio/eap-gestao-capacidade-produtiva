@@ -4,7 +4,8 @@ const CSS = __EAP_CSS__;
 const CLIENT_JS = __EAP_JS__;
 const MANIFEST = __EAP_MANIFEST__;
 const SERVICE_WORKER = __EAP_SERVICE_WORKER__;
-const ICON_SVG = __EAP_ICON_SVG__;
+const APP_ICON_32 = Uint8Array.from(atob(__EAP_APP_ICON_32__), char => char.charCodeAt(0));
+const APP_ICON_64 = Uint8Array.from(atob(__EAP_APP_ICON_64__), char => char.charCodeAt(0));
 const APP_ICON_192 = Uint8Array.from(atob(__EAP_APP_ICON_192__), char => char.charCodeAt(0));
 const APP_ICON_512 = Uint8Array.from(atob(__EAP_APP_ICON_512__), char => char.charCodeAt(0));
 const LOGIN_COSMIC_WAVES = Uint8Array.from(atob(__EAP_LOGIN_COSMIC_WAVES__), char => char.charCodeAt(0));
@@ -20,7 +21,8 @@ const SESSION_SECONDS = 60 * 60 * 8;
 // verified with the same compatible value used during creation.
 const PASSWORD_ITERATIONS = 100000;
 const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
-const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v2";
+const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
+const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
 const TICKET_POLICY_ID = "chamados-central-guilherme-v2";
@@ -519,21 +521,42 @@ function applyOperatorPolicy(state) {
   return { changed, summary, initial: beforePolicy?.policyId !== OPERATOR_POLICY_ID, standardized, deactivated };
 }
 
+function validateProductiveRoute(state, route) {
+  const issues = [], products = new Map((state.products || []).map(item => [item.id, item]));
+  const resources = new Map((state.resources || []).map(item => [item.id, item]));
+  const workCenters = new Map((state.workCenters || []).map(item => [item.id, item]));
+  const product = products.get(route?.productId);
+  if (!route) return { valid:false, issues:["Roteiro inexistente"], operations:[] };
+  if (!['ativo','ativa'].includes(normalizedKey(route.status)) || route.activeInAnalysis === false) issues.push("Roteiro inativo");
+  if (!product || !['ativo','ativa'].includes(normalizedKey(product.status)) || product.activeInAnalysis === false) issues.push("Produto inexistente ou inativo");
+  const operations = (state.operations || []).filter(operation => operation.routeId === route.id && ['ativo','ativa'].includes(normalizedKey(operation.status)) && operation.isCapacityOperation !== false).sort((a,b)=>Number(a.sequence||0)-Number(b.sequence||0));
+  if (!operations.length) issues.push("Roteiro sem operações ativas");
+  for (const operation of operations) {
+    if (operation.productId !== route.productId) { issues.push("Operação incompatível com o produto"); continue; }
+    if (!String(operation.name || "").trim() || !(Number(operation.sequence) > 0) || !(Number(operation.seconds) > 0)) { issues.push("Operação sem sequência, descrição ou tempo válido"); continue; }
+    const resource = resources.get(operation.resourceId), workCenter = workCenters.get(operation.workCenterId);
+    if (!resource || isInactiveStatus(resource.status) || resource.activeInAnalysis === false) issues.push("Operação sem recurso produtivo ativo");
+    if (!workCenter || isInactiveStatus(workCenter.status) || workCenter.activeInAnalysis === false) issues.push("Operação sem centro de trabalho ativo");
+  }
+  return { valid:issues.length === 0, issues:[...new Set(issues)], operations };
+}
+
+function validProductiveRoutes(state, productId = null) {
+  return (state.routes || []).filter(route => (productId == null || route.productId === productId) && validateProductiveRoute(state, route).valid);
+}
+
 function applyProductPolicy(state) {
   state.integrations ||= {};
   const beforePolicy = state.integrations.productPolicy;
+  const beforeRoutePolicy = state.integrations.routePolicy;
   const routes = Array.isArray(state.routes) ? state.routes : [];
-  const operations = Array.isArray(state.operations) ? state.operations : [];
   const activeRoutesByProduct = new Map(), activeOperationsByRoute = new Map();
   for (const route of routes) {
-    if (isInactiveStatus(route.status) || route.activeInAnalysis === false) continue;
+    const validation = validateProductiveRoute(state, route);
+    if (!validation.valid) continue;
     if (!activeRoutesByProduct.has(route.productId)) activeRoutesByProduct.set(route.productId, []);
     activeRoutesByProduct.get(route.productId).push(route);
-  }
-  for (const operation of operations) {
-    if (!["ativo", "ativa"].includes(normalizedKey(operation.status)) || operation.isCapacityOperation === false) continue;
-    if (!activeOperationsByRoute.has(operation.routeId)) activeOperationsByRoute.set(operation.routeId, []);
-    activeOperationsByRoute.get(operation.routeId).push(operation);
+    activeOperationsByRoute.set(route.id, validation.operations);
   }
 
   let changed = false, eligible = 0, review = 0, excluded = 0, outsideCompanyProducts = 0;
@@ -549,7 +572,7 @@ function applyProductPolicy(state) {
       !companyAllowed ? "Empresa fora do escopo operacional ES, VRA e FAM" :
       !active ? "Produto inativo" :
       !classified ? "Classificação diferente de acabado ou semiacabado" :
-      !productRoutes.length ? "Sem roteiro de fabricação ativo" : "Roteiro ativo sem operações ativas";
+      !productRoutes.length ? "Sem roteiro produtivo ativo, completo e compatível" : "Roteiro ativo sem operações válidas";
     if (product.isManufactured !== isManufactured) { product.isManufactured = isManufactured; changed = true; }
     if (product.manufacturingEligibility !== eligibility) { product.manufacturingEligibility = eligibility; changed = true; }
     if (product.manufacturingEligibilityReason !== reason) { product.manufacturingEligibilityReason = reason; changed = true; }
@@ -570,6 +593,9 @@ function applyProductPolicy(state) {
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
     state.integrations.productPolicy = { ...summary, appliedAt: new Date().toISOString() }; changed = true;
   }
+  const invalidRoutes=routes.map(route=>({route,validation:validateProductiveRoute(state,route)})).filter(item=>!item.validation.valid);
+  const routeSummary={policyId:ROUTE_POLICY_ID,totalRoutes:routes.length,validRoutes:routes.length-invalidRoutes.length,invalidRoutes:invalidRoutes.length,reasons:invalidRoutes.reduce((acc,item)=>{for(const reason of item.validation.issues)acc[reason]=(acc[reason]||0)+1;return acc;},{}),criterion:"Roteiro ativo, vinculado ao produto correto e composto exclusivamente por operações ativas com sequência, tempo, recurso e centro de trabalho válidos"};
+  if(!beforeRoutePolicy||!sameJson({...beforeRoutePolicy,appliedAt:undefined},{...routeSummary,appliedAt:undefined})){state.integrations.routePolicy={...routeSummary,appliedAt:new Date().toISOString()};changed=true;}
   return { changed, summary, initial: beforePolicy?.policyId !== PRODUCT_POLICY_ID };
 }
 
@@ -930,12 +956,11 @@ function assistantProductAllowed(state, profile, product) {
   return Boolean(product && EAP_OPERATIONAL_COMPANIES.has(normalizedKey(product.companyId)) && companyIds.has(product.companyId) && product.status !== "Inativo" && product.isManufactured !== false && product.manufacturingEligibility !== "Não elegível");
 }
 function assistantActiveRoute(state, productId) {
-  const routes = (state.routes || []).filter(route => route.productId === productId && !["Inativo","Obsoleto"].includes(route.status));
+  const routes = validProductiveRoutes(state, productId);
   return routes.find(route => route.isCapacityRoute) || routes[0] || null;
 }
 function assistantRouteOperations(state, route) {
-  if (!route) return [];
-  return (state.operations || []).filter(operation => operation.routeId === route.id && operation.productId === route.productId && !["Inativa","Inativo","Obsoleta"].includes(operation.status)).sort((a,b)=>Number(a.sequence||0)-Number(b.sequence||0));
+  return validateProductiveRoute(state, route).valid ? validateProductiveRoute(state, route).operations : [];
 }
 function assistantOperationalOperators(state, product, sector) {
   const sectorKey = normalizedKey(sector);
@@ -1249,7 +1274,8 @@ export default {
       if (url.pathname === "/app.js") return new Response(CLIENT_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "x-eap-release": RELEASE } });
       if (url.pathname === "/manifest.webmanifest") return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "no-cache, must-revalidate", "x-eap-release": RELEASE } });
       if (url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache, no-store, must-revalidate", "service-worker-allowed": "/", "x-eap-release": RELEASE } });
-      if (url.pathname === "/eap-icon.svg") return new Response(ICON_SVG, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
+      if (url.pathname === "/eap-app-icon-32.png") return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
+      if (url.pathname === "/eap-app-icon-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
       if (url.pathname === "/eap-app-icon-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
       if (url.pathname === "/eap-app-icon-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
       if (url.pathname === "/eap-login-cosmic-waves.png") return new Response(LOGIN_COSMIC_WAVES, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });

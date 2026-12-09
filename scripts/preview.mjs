@@ -7,7 +7,8 @@ const files = {
   "/app.js": ["text/javascript; charset=utf-8", Buffer.concat([readFileSync("src/digital-twin-layout.js"), Buffer.from("\n"), readFileSync("src/app.js")])],
   "/manifest.webmanifest": ["application/manifest+json; charset=utf-8", readFileSync("src/manifest.webmanifest")],
   "/sw.js": ["text/javascript; charset=utf-8", readFileSync("src/sw.js")],
-  "/eap-icon.svg": ["image/svg+xml; charset=utf-8", readFileSync("src/eap-icon.svg")],
+  "/eap-app-icon-32.png": ["image/png", readFileSync("src/eap-app-icon-32.png")],
+  "/eap-app-icon-64.png": ["image/png", readFileSync("src/eap-app-icon-64.png")],
   "/eap-app-icon-192.png": ["image/png", readFileSync("src/eap-app-icon-192.png")],
   "/eap-app-icon-512.png": ["image/png", readFileSync("src/eap-app-icon-512.png")],
   "/eap-login-cosmic-waves.png": ["image/png", readFileSync("src/eap-login-cosmic-waves.png")],
@@ -17,10 +18,16 @@ let state = JSON.parse(readFileSync("src/seed.json", "utf8"));
 const previewImport = JSON.parse(readFileSync("src/nomus-import-v2.json", "utf8"));
 const previewConsistency = JSON.parse(readFileSync("src/nomus-consistency-policy.json", "utf8"));
 const previewData = previewImport.data;
-const routeIdsWithOperations = new Set(previewData.operations.map(operation => operation.routeId));
-const activeRouteProductIds = new Set(previewData.routes.filter(route => routeIdsWithOperations.has(route.id)).map(route => route.productId));
+const previewNormalized=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
+const previewActive=item=>item&&!["inativo","inativa","obsoleto","obsoleta","excluido","excluida"].includes(previewNormalized(item.status))&&item.activeInAnalysis!==false;
+const previewProducts=new Map(previewData.products.map(item=>[item.id,item])),previewResources=new Map(previewData.resources.map(item=>[item.id,item])),previewCenters=new Map(previewData.workCenters.map(item=>[item.id,item]));
+const previewValidOperation=operation=>["ativo","ativa"].includes(previewNormalized(operation.status))&&operation.isCapacityOperation!==false&&Number(operation.sequence)>0&&Number(operation.seconds)>0&&previewActive(previewResources.get(operation.resourceId))&&previewActive(previewCenters.get(operation.workCenterId));
+const previewValidOperationsByRoute=new Map();
+for(const operation of previewData.operations.filter(previewValidOperation)){if(!previewValidOperationsByRoute.has(operation.routeId))previewValidOperationsByRoute.set(operation.routeId,[]);previewValidOperationsByRoute.get(operation.routeId).push(operation);}
+const previewValidRoute=route=>["ativo","ativa"].includes(previewNormalized(route.status))&&route.activeInAnalysis!==false&&previewActive(previewProducts.get(route.productId))&&(previewValidOperationsByRoute.get(route.id)||[]).length>0&&(previewValidOperationsByRoute.get(route.id)||[]).every(operation=>operation.productId===route.productId);
+const activeRouteProductIds = new Set(previewData.routes.filter(previewValidRoute).map(route => route.productId));
 const productiveType = product => ["Acabado","Semiacabado"].includes(product.type);
-const eligibleProduct = product => productiveType(product) && activeRouteProductIds.has(product.id);
+const eligibleProduct = product => productiveType(product) && previewActive(product) && activeRouteProductIds.has(product.id);
 state = {
   ...state,
   products: previewData.products.map(product => ({...product,isManufactured:eligibleProduct(product),manufacturingEligibility:eligibleProduct(product)?"Elegível":productiveType(product)&&(product.routeIds||[]).length?"Revisão":"Não elegível",manufacturingEligibilityReason:eligibleProduct(product)?"Produto fabricado com roteiro e operações ativas":!productiveType(product)?"Classificação diferente de acabado ou semiacabado":(product.routeIds||[]).length?"Roteiro ativo sem operações ativas":"Sem roteiro de fabricação ativo"})),
@@ -33,8 +40,9 @@ state = {
   integrations: {
     nomus:{importId:previewImport.importId,generatedAt:previewImport.generatedAt},
     operatorPolicy:{policyId:"operadores-es-vra-fam-operador-v1",activeOperators:previewData.operators.length},
-    productPolicy:{policyId:"produtos-fabricados-roteiro-operacoes-v1",eligibleProducts:previewData.products.filter(eligibleProduct).length,reviewProducts:previewData.products.filter(product=>productiveType(product)&&!activeRouteProductIds.has(product.id)&&(product.routeIds||[]).length).length},
-    consistencyPolicy:{policyId:previewConsistency.policyId,generatedAt:previewConsistency.generatedAt,retiredCounts:previewConsistency.audit.retiredCounts,operationIssues:{...previewConsistency.audit.operationIssues,active:previewData.operations.filter(operation=>operation.seconds>0&&operation.resourceId&&operation.workCenterId).length}}
+    productPolicy:{policyId:"produtos-fabricados-es-vra-fam-v3",eligibleProducts:previewData.products.filter(eligibleProduct).length,reviewProducts:previewData.products.filter(product=>productiveType(product)&&!activeRouteProductIds.has(product.id)&&(product.routeIds||[]).length).length},
+    routePolicy:{policyId:"roteiros-ativos-completos-compativeis-v1",totalRoutes:previewData.routes.length,validRoutes:previewData.routes.filter(previewValidRoute).length,invalidRoutes:previewData.routes.filter(route=>!previewValidRoute(route)).length},
+    consistencyPolicy:{policyId:previewConsistency.policyId,generatedAt:previewConsistency.generatedAt,retiredCounts:previewConsistency.audit.retiredCounts,operationIssues:{...previewConsistency.audit.operationIssues,active:previewData.operations.filter(previewValidOperation).length}}
   }
 };
 let version = 1;
@@ -102,7 +110,7 @@ http.createServer(async (request, response) => {
   if(pathname==="/api/assistant/action"&&request.method==="POST"){
     const allowed=previewUser.isOwner||(previewUser.permissionIds||[]).includes("manage_operations");if(!allowed)return sendJson(response,{error:"Seu perfil pode consultar o Atlas, mas não possui permissão para criar registros."},403);
     const body=await readBody(request);if(body.confirmed!==true)return sendJson(response,{error:"Esta ação exige confirmação explícita."},400);if(Number(body.version)!==version)return sendJson(response,{error:"CONFLICT",currentVersion:version},409);
-    const product=state.products.find(item=>item.id===body.productId),route=state.routes.find(item=>item.productId===product?.id&&item.isCapacityRoute)||state.routes.find(item=>item.productId===product?.id),operations=state.operations.filter(item=>item.routeId===route?.id&&!["Inativo","Inativa"].includes(item.status)).sort((a,b)=>Number(a.sequence||0)-Number(b.sequence||0));
+    const product=state.products.find(item=>item.id===body.productId),validRoutes=state.routes.filter(item=>item.productId===product?.id&&previewValidRoute(item)),route=validRoutes.find(item=>item.isCapacityRoute)||validRoutes[0],operations=route?(previewValidOperationsByRoute.get(route.id)||[]).slice().sort((a,b)=>Number(a.sequence||0)-Number(b.sequence||0)):[];
     if(!product||!route||!operations.length)return sendJson(response,{error:"Produto ou roteiro ativo não encontrado."},400);const now=new Date().toISOString(),id=Date.now().toString(36);
     let result;
     if(body.action==="create_study"){state.studies||=[];const item={id:"study-atlas-"+id,name:body.name||`Estudo ${product.code} · Atlas Quantum`,productId:product.id,routeId:route.id,status:"Rascunho",owner:previewUser.email,objective:body.objective||"Análise de capacidade solicitada ao Atlas Quantum",period:body.period||"Diário",demand:Number(body.demand||0),createdAt:now,updatedAt:now,scenarioIds:[],source:"Atlas Quantum"};state.studies.push(item);result={type:"study",id:item.id,name:item.name,productId:product.id};}
