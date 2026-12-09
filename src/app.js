@@ -535,7 +535,7 @@
     });
     $("#mobile-menu").addEventListener("click", () => $("#sidebar").classList.toggle("mobile-open"));
     $("#logout-button").addEventListener("click", logout);
-    $("#user-chip").addEventListener("click", () => { ui.view = "settings"; ui.settingsTab="personal"; closeSettingsMenu(); render(); });
+    $("#user-chip").addEventListener("click", () => { closeSettingsMenu(); openUserProfile(); });
     $("#settings-shortcut")?.addEventListener("click",event=>{event.stopPropagation();toggleSettingsMenu();});
     $("#notifications").addEventListener("click", () => { setAssistantOpen(false); openNotificationCenter(); });
     $("#company-filter").addEventListener("change", e => { ui.company = e.target.value; render(); });
@@ -1463,6 +1463,44 @@
   }
   function can(permissionId){return permissionIdsFor().includes(permissionId);}
   function permissionLabel(permissionId){return PERMISSION_CATALOG.find(item=>item[0]===permissionId)?.[1]||permissionId;}
+
+  function openUserProfile(){
+    const profile=currentProfile();
+    if(!profile)return toast("Não foi possível localizar os dados desta conta.","error");
+    const group=accessGroupFor(profile),permissionIds=permissionIdsFor(profile),allowedIds=new Set([...allowedNavigationIds(profile),...REQUIRED_NAV_ITEMS]);
+    const companies=(profile.companyIds||[]).map(id=>companyOf(id)?.code||String(id).toUpperCase()).filter(Boolean);
+    const accessLevel=profile.isOwner?"Proprietária principal":profile.isSystemAdmin?"Administrador geral":group?.name||profile.role||"Usuário EAP";
+    const moduleGroups=NAV_GROUPS.map(navGroup=>{
+      const modules=navGroup.items.filter(item=>allowedIds.has(item[0]));
+      if(!modules.length)return "";
+      return '<section class="profile-permission-group"><header><span aria-hidden="true">'+navGroup.icon+'</span><strong>'+esc(navGroup.label)+'</strong><small>'+fmt(modules.length)+' módulo(s)</small></header><div class="profile-module-list">'+modules.map(item=>'<span>'+esc(item[2])+'</span>').join("")+'</div></section>';
+    }).join("");
+    const permissionGroups=[
+      ["Governança e acessos",["manage_users","manage_admins"]],
+      ["Produção e operações",["manage_operations","approve_reallocation"]],
+      ["Configuração e continuidade",["manage_settings","view_audit","backup_restore"]],
+      ["Escopo e atendimento",["view_all_companies","manage_tickets"]]
+    ].map(([label,ids])=>{
+      const granted=ids.filter(id=>permissionIds.includes(id));
+      if(!granted.length)return "";
+      return '<section class="profile-permission-group"><header><span aria-hidden="true">✓</span><strong>'+esc(label)+'</strong><small>'+fmt(granted.length)+' permissão(ões)</small></header><div class="profile-action-list">'+granted.map(id=>{const permission=PERMISSION_CATALOG.find(item=>item[0]===id);return '<article><strong>'+esc(permission?.[1]||id)+'</strong><p>'+esc(permission?.[2]||"Permissão liberada para esta conta.")+'</p></article>';}).join("")+'</div></section>';
+    }).join("");
+    const initials=String(profile.name||profile.email||"EAP").split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase();
+    openModal('<div class="user-profile-view">'+
+      '<header class="user-profile-hero"><span class="user-profile-avatar">'+esc(initials)+'</span><div><span>PERFIL DO USUÁRIO</span><h2>'+esc(profile.name||"Usuário EAP")+'</h2><p>'+esc(profile.email||"E-mail não informado")+'</p></div><div class="user-profile-status">'+statusBadge(profile.status||"Ativo")+'<small>Somente consulta</small></div></header>'+
+      '<section class="user-profile-facts" aria-label="Informações da conta">'+
+        '<div><span>Grupo de usuário</span><strong>'+esc(group?.name||profile.role||"Não vinculado")+'</strong></div>'+
+        '<div><span>Cargo ou função</span><strong>'+esc(profile.role||"Não informado")+'</strong></div>'+
+        '<div><span>Nível de acesso</span><strong>'+esc(accessLevel)+'</strong></div>'+
+        '<div><span>Empresa(s)</span><strong>'+(companies.length?companies.map(code=>'<i>'+esc(code)+'</i>').join(""):'Não vinculada')+'</strong></div>'+
+      '</section>'+
+      '<div class="user-profile-section-head"><div><span>ACESSO EFETIVO</span><h3>Módulos disponíveis</h3></div><strong>'+fmt(allowedIds.size)+' módulos</strong></div>'+
+      '<div class="profile-permission-grid">'+(moduleGroups||'<p class="muted">Nenhum módulo liberado.</p>')+'</div>'+
+      '<div class="user-profile-section-head"><div><span>PERMISSÕES DA CONTA</span><h3>Ações autorizadas</h3></div><strong>'+fmt(permissionIds.length)+' permissões</strong></div>'+
+      '<div class="profile-permission-grid actions">'+(permissionGroups||'<p class="muted">Acesso somente para consulta.</p>')+'</div>'+
+      '<footer class="user-profile-footer"><span>Os dados são definidos pela gestão de acessos e não podem ser alterados nesta janela.</span><button type="button" class="btn secondary" data-close-modal>Fechar perfil</button></footer>'+
+    '</div>');
+  }
 
   function assistantAllowedProducts() {
     const profile=currentProfile(),allowed=new Set((Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:operationalCompanies().map(company=>company.id)).filter(isOperationalCompany));
