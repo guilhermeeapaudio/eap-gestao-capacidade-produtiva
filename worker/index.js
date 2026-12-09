@@ -1278,6 +1278,10 @@ export default {
       if (url.pathname === "/eap-app-icon-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
       if (url.pathname === "/eap-app-icon-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
       if (url.pathname === "/eap-app-icon-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+      if (url.pathname === "/eap-factory-2026-32.png") return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
+      if (url.pathname === "/eap-factory-2026-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
+      if (url.pathname === "/eap-factory-2026-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
+      if (url.pathname === "/eap-factory-2026-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
       if (url.pathname === "/eap-login-cosmic-waves.png") return new Response(LOGIN_COSMIC_WAVES, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
       if (url.pathname === "/offline.html") return new Response(OFFLINE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
       if (url.pathname === "/" || url.pathname === "/index.html") return new Response(HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-eap-release": RELEASE } });

@@ -7,10 +7,10 @@ const SHELL = [
   VERSIONED("/app.css"),
   VERSIONED("/app.js"),
   "/manifest.webmanifest",
-  VERSIONED("/eap-app-icon-32.png"),
-  VERSIONED("/eap-app-icon-64.png"),
-  VERSIONED("/eap-app-icon-192.png"),
-  VERSIONED("/eap-app-icon-512.png"),
+  "/eap-factory-2026-32.png",
+  "/eap-factory-2026-64.png",
+  "/eap-factory-2026-192.png",
+  "/eap-factory-2026-512.png",
   VERSIONED("/eap-login-cosmic-waves.png"),
   VERSIONED("/offline.html"),
 ];
@@ -26,6 +26,7 @@ self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE)
       .then(cache => cache.addAll(SHELL.map(url => new Request(url, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
   );
 });
 self.addEventListener("activate", event => {

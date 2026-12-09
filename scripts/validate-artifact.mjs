@@ -27,7 +27,7 @@ for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperati
 for (const marker of ["renderAccessGroups", "accessGroupModal", "CURATED_THEME_IDS", "theme-dot-option", "Grupos e usuários", "Funções por grupos de usuários"]) {
   if (!client.includes(marker)) throw new Error(`Organização e personalização incompletas: ${marker}`);
 }
-for (const marker of ["eap-app-icon-32.png", "eap-app-icon-64.png", "skillMatrixArchived", "routeValidation"]) {
+for (const marker of ["eap-factory-2026-32.png", "eap-factory-2026-512.png", "skillMatrixArchived", "routeValidation"]) {
   if (!worker.includes(marker)) throw new Error(`Identidade ou validação produtiva ausente: ${marker}`);
 }
 for (const obsolete of ["Ajustes avançados", "Meu espaço de trabalho", "Categorias e subcategorias", "renderWorkspaceSettings", "workspaceNameModal"]) {

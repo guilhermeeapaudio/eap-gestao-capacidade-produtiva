@@ -11,6 +11,10 @@ const files = {
   "/eap-app-icon-64.png": ["image/png", readFileSync("src/eap-app-icon-64.png")],
   "/eap-app-icon-192.png": ["image/png", readFileSync("src/eap-app-icon-192.png")],
   "/eap-app-icon-512.png": ["image/png", readFileSync("src/eap-app-icon-512.png")],
+  "/eap-factory-2026-32.png": ["image/png", readFileSync("src/eap-app-icon-32.png")],
+  "/eap-factory-2026-64.png": ["image/png", readFileSync("src/eap-app-icon-64.png")],
+  "/eap-factory-2026-192.png": ["image/png", readFileSync("src/eap-app-icon-192.png")],
+  "/eap-factory-2026-512.png": ["image/png", readFileSync("src/eap-app-icon-512.png")],
   "/eap-login-cosmic-waves.png": ["image/png", readFileSync("src/eap-login-cosmic-waves.png")],
   "/offline.html": ["text/html; charset=utf-8", readFileSync("src/offline.html")],
 };
