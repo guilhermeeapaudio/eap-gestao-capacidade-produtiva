@@ -781,9 +781,11 @@ async function currentSession(request, env) {
     await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(tokenHash).run();
     return null;
   }
-  const profile = await authorizedProfile(env, row.email);
+  const data = await loadState(env);
+  const normalized = String(row.email || "").trim().toLowerCase();
+  const profile = (data.state.users || []).find(item => String(item.email || "").toLowerCase() === normalized && item.status !== "Inativo") || null;
   if (!profile) { await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(tokenHash).run(); return null; }
-  return { ...row, tokenHash, profile };
+  return { ...row, tokenHash, profile, data };
 }
 
 async function createSession(request, env, user) {
@@ -809,7 +811,6 @@ function validPassword(password) {
 
 async function handleAuth(request, env, pathname) {
   if (pathname === "/api/auth/status" && request.method === "GET") {
-    await loadState(env);
     const session = await currentSession(request, env);
     return json({ authenticated: Boolean(session), needsSetup: false, sessionExpiresAt: session?.expires_at || null, user: session ? { id: session.profile.id, email: session.profile.email, name: session.profile.name, role: session.profile.role } : null });
   }
@@ -909,10 +910,10 @@ function ticketVisibleTo(profile, ticket) {
   return String(ticket?.requester?.email || "").toLowerCase() === email;
 }
 function safeTicketState(state, profile) {
-  const copy = JSON.parse(JSON.stringify(state));
-  copy.tickets = (copy.tickets || []).filter(ticket => ticketVisibleTo(profile, ticket));
+  const copy = { ...state };
+  copy.tickets = (state.tickets || []).filter(ticket => ticketVisibleTo(profile, ticket));
   const visibleTicketIds = new Set(copy.tickets.map(ticket => ticket.id));
-  copy.ticketNotifications = (copy.ticketNotifications || []).filter(item => visibleTicketIds.has(item.ticketId) && String(item.recipientEmail || "").toLowerCase() === String(profile.email || "").toLowerCase());
+  copy.ticketNotifications = (state.ticketNotifications || []).filter(item => visibleTicketIds.has(item.ticketId) && String(item.recipientEmail || "").toLowerCase() === String(profile.email || "").toLowerCase());
   return copy;
 }
 function safeTicketAudit(rows, state, profile) {
@@ -995,21 +996,21 @@ async function handleApi(request, env, pathname) {
   }
   const session = await currentSession(request, env);
   if (!session) return json({ error: "Sessão EAP ausente ou expirada.", code: "AUTH_REQUIRED" }, 401);
-  const profile = session.profile, user = { id: profile.id, email: profile.email, name: profile.name };
+  const profile = session.profile, sessionData = session.data, user = { id: profile.id, email: profile.email, name: profile.name };
   if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && !sameOrigin(request)) return json({ error: "Origem da solicitação não autorizada." }, 403);
 
   if (pathname === "/api/bootstrap" && request.method === "GET") {
-    const data = await loadState(env);
+    const data = sessionData;
     const audit = hasPermission(profile,"view_audit") ? safeTicketAudit(await recentAudit(env, 120),data.state,profile) : [];
     return json({ ...data, state: safeTicketState(data.state, profile), audit, user: { ...user, role: profile.role, permissionIds: permissionIdsFor(profile), isOwner: Boolean(profile.isOwner) } });
   }
   if (pathname === "/api/audit" && request.method === "GET") {
     if (!hasPermission(profile,"view_audit")) return json({ error: "Seu perfil não possui permissão para consultar a auditoria." }, 403);
-    const data = await loadState(env);
+    const data = sessionData;
     return json({ audit: safeTicketAudit(await recentAudit(env, 300),data.state,profile), user });
   }
   if (pathname === "/api/tickets" && request.method === "POST") {
-    const body = await request.json(), current = await loadState(env), state = current.state;
+    const body = await request.json(), current = sessionData, state = current.state;
     applyTicketPolicy(state);
     const title = cleanText(body.title,140), descriptionInput = cleanText(body.description,5000);
     const category = (state.ticketCategories || []).find(item => item.id === body.categoryId && item.active !== false);
@@ -1034,7 +1035,7 @@ async function handleApi(request, env, pathname) {
   const ticketMatch = pathname.match(/^\/api\/tickets\/([^/]+)$/);
   if (ticketMatch && request.method === "DELETE") {
     if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz pode enviar chamados para a Lixeira." },403);
-    const current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === ticketMatch[1]);
+    const current = sessionData, state = current.state, ticket = (state.tickets || []).find(item => item.id === ticketMatch[1]);
     if (!ticket) return json({ error: "Chamado não encontrado." },404);
     if (ticket.deletedAt) return json({ error: "Este chamado já está na Lixeira." },409);
     const before = JSON.parse(JSON.stringify(ticket)), now = new Date().toISOString();
@@ -1046,7 +1047,7 @@ async function handleApi(request, env, pathname) {
   const restoreTicketMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/restore$/);
   if (restoreTicketMatch && request.method === "POST") {
     if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz pode restaurar chamados." },403);
-    const current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === restoreTicketMatch[1]);
+    const current = sessionData, state = current.state, ticket = (state.tickets || []).find(item => item.id === restoreTicketMatch[1]);
     if (!ticket || !ticket.deletedAt) return json({ error: "Chamado não encontrado na Lixeira." },404);
     const before = JSON.parse(JSON.stringify(ticket)), now = new Date().toISOString();
     delete ticket.deletedAt; delete ticket.deletedBy; delete ticket.deletedByName; ticket.updatedAt = now;
@@ -1058,7 +1059,7 @@ async function handleApi(request, env, pathname) {
   const purgeTicketMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/permanent$/);
   if (purgeTicketMatch && request.method === "DELETE") {
     if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz pode excluir chamados definitivamente." },403);
-    const body = await request.json().catch(()=>({})), current = await loadState(env), state = current.state, index = (state.tickets || []).findIndex(item => item.id === purgeTicketMatch[1]), ticket = state.tickets[index];
+    const body = await request.json().catch(()=>({})), current = sessionData, state = current.state, index = (state.tickets || []).findIndex(item => item.id === purgeTicketMatch[1]), ticket = state.tickets[index];
     if (!ticket || !ticket.deletedAt) return json({ error: "O chamado precisa estar na Lixeira antes da exclusão definitiva." },409);
     if (String(body.confirmNumber || "").trim() !== ticket.number) return json({ error: `Digite ${ticket.number} para confirmar a exclusão definitiva.` },400);
     if (env.BUCKET) await Promise.all((ticket.attachments || []).map(item => env.BUCKET.delete(item.key).catch(()=>null)));
@@ -1068,7 +1069,7 @@ async function handleApi(request, env, pathname) {
   }
   if (ticketMatch && request.method === "PATCH") {
     if (!ticketManager(profile)) return json({ error: "Seu perfil não possui permissão para gerenciar chamados." },403);
-    const body = await request.json(), current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === ticketMatch[1]);
+    const body = await request.json(), current = sessionData, state = current.state, ticket = (state.tickets || []).find(item => item.id === ticketMatch[1]);
     if (!ticket) return json({ error: "Chamado não encontrado." },404);
     if (ticket.deletedAt) return json({ error: "Restaure o chamado antes de alterar o atendimento." },409);
     const before = JSON.parse(JSON.stringify(ticket)), changes = [], now = new Date().toISOString();
@@ -1090,7 +1091,7 @@ async function handleApi(request, env, pathname) {
   }
   const commentMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/comments$/);
   if (commentMatch && request.method === "POST") {
-    const body = await request.json(), current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === commentMatch[1]);
+    const body = await request.json(), current = sessionData, state = current.state, ticket = (state.tickets || []).find(item => item.id === commentMatch[1]);
     if (!ticket || !ticketVisibleTo(profile,ticket) || ticket.deletedAt) return json({ error: "Chamado não encontrado, excluído ou sem acesso." },404);
     const text = cleanText(body.body,3000), type = ["Comentário","Solicitação de informação","Resposta"].includes(body.type) ? body.type : "Comentário";
     if (text.length < 2) return json({ error: "Escreva uma mensagem antes de enviar." },400);
@@ -1104,7 +1105,7 @@ async function handleApi(request, env, pathname) {
   }
   const readTicketNotifications = pathname.match(/^\/api\/tickets\/([^/]+)\/notifications\/read$/);
   if (readTicketNotifications && request.method === "POST") {
-    const current = await loadState(env), state = current.state; let changed = false;
+    const current = sessionData, state = current.state; let changed = false;
     for (const item of state.ticketNotifications || []) if (item.ticketId === readTicketNotifications[1] && item.recipientEmail === profile.email && !item.readAt) { item.readAt = new Date().toISOString(); changed = true; }
     if (!changed) return json({ok:true,version:current.version});
     const ticket = (state.tickets || []).find(item=>item.id===readTicketNotifications[1]);
@@ -1113,7 +1114,7 @@ async function handleApi(request, env, pathname) {
   }
   if ((pathname === "/api/ticket-categories" || pathname === "/api/ticket-tags") && request.method === "POST") {
     if (!ticketManager(profile)) return json({ error: "Seu perfil não possui permissão para criar classificações." },403);
-    const body = await request.json(), current = await loadState(env), state = current.state, key = pathname.endsWith("categories") ? "ticketCategories" : "ticketTags";
+    const body = await request.json(), current = sessionData, state = current.state, key = pathname.endsWith("categories") ? "ticketCategories" : "ticketTags";
     const label = cleanText(body.label,60), id = normalizedKey(label).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
     if (label.length < 2 || !id) return json({ error: "Informe um nome válido." },400);
     if ((state[key] || []).some(item => normalizedKey(item.label) === normalizedKey(label))) return json({ error: "Esta classificação já existe." },409);
@@ -1125,7 +1126,7 @@ async function handleApi(request, env, pathname) {
   const attachmentMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/attachments$/);
   if (attachmentMatch && request.method === "POST") {
     if (!env.BUCKET) return json({ error: "Armazenamento de anexos indisponível." },503);
-    const current = await loadState(env), state = current.state, ticket = (state.tickets || []).find(item => item.id === attachmentMatch[1]);
+    const current = sessionData, state = current.state, ticket = (state.tickets || []).find(item => item.id === attachmentMatch[1]);
     if (!ticket || !ticketVisibleTo(profile,ticket) || ticket.deletedAt) return json({ error: "Chamado não encontrado, excluído ou sem acesso." },404);
     const form = await request.formData(), files = form.getAll("files").filter(file => file && typeof file.arrayBuffer === "function");
     const allowed = new Set(["image/png","image/jpeg","image/webp","image/gif","application/pdf","text/plain","text/csv","application/zip","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation"]);
@@ -1151,7 +1152,7 @@ async function handleApi(request, env, pathname) {
   const attachmentDownload = pathname.match(/^\/api\/ticket-attachments\/([^/]+)$/);
   if (attachmentDownload && request.method === "GET") {
     if (!env.BUCKET) return json({ error: "Armazenamento de anexos indisponível." },503);
-    const current = await loadState(env); let ticket = null, attachment = null;
+    const current = sessionData; let ticket = null, attachment = null;
     for (const candidate of current.state.tickets || []) { const found = (candidate.attachments || []).find(item => item.id === attachmentDownload[1]); if (found) { ticket = candidate; attachment = found; break; } }
     if (!ticket || !attachment || !ticketVisibleTo(profile,ticket)) return json({ error: "Anexo não encontrado ou sem acesso." },404);
     const object = await env.BUCKET.get(attachment.key); if (!object) return json({ error: "Arquivo não encontrado no armazenamento." },404);
@@ -1164,7 +1165,7 @@ async function handleApi(request, env, pathname) {
     if (body.confirmed !== true) return json({ error: "Esta ação exige confirmação explícita antes da execução." },400);
     const action = cleanText(body.action,60), allowedActions = new Set(["create_scenario","create_study","create_tree_snapshot"]);
     if (!allowedActions.has(action)) return json({ error: "Ação operacional não reconhecida ou não autorizada." },400);
-    const current = await loadState(env);
+    const current = sessionData;
     if (Number(body.version) !== Number(current.version)) return json({ error: "CONFLICT", currentVersion: current.version },409);
     const state = current.state, product = (state.products || []).find(item => item.id === body.productId);
     if (!assistantProductAllowed(state,profile,product)) return json({ error: "Produto inexistente, inativo ou fora do escopo de acesso deste usuário." },404);
@@ -1208,7 +1209,7 @@ async function handleApi(request, env, pathname) {
   if (pathname === "/api/state" && request.method === "PUT") {
     const body = await request.json();
     if (!body || typeof body.state !== "object" || Array.isArray(body.state)) return json({ error: "Estado inválido" }, 400);
-    const current = await loadState(env);
+    const current = sessionData;
     if (Number(body.version) !== Number(current.version)) return json({ error: "CONFLICT", current: { ...current, state: safeTicketState(current.state, profile) } }, 409);
     const entityType = String(body.entityType || "system").slice(0, 80);
     const action = String(body.action || "update").slice(0, 40);
@@ -1257,7 +1258,7 @@ async function handleApi(request, env, pathname) {
   }
   if (pathname === "/api/backup" && request.method === "GET") {
     if (!hasPermission(profile,"backup_restore")) return json({ error: "Seu perfil não possui permissão para exportar backups." }, 403);
-    const data = await loadState(env);
+    const data = sessionData;
     return new Response(JSON.stringify({ exportedAt: new Date().toISOString(), ...data, state: safeTicketState(data.state,profile) }, null, 2), {
       headers: { "content-type": "application/json", "content-disposition": "attachment; filename=eap-capacidade-backup.json", "cache-control": "no-store" },
     });
@@ -1270,8 +1271,10 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.pathname.startsWith("/api/")) return await handleApi(request, env, url.pathname);
-      if (url.pathname === "/app.css") return new Response(CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-eap-release": RELEASE } });
-      if (url.pathname === "/app.js") return new Response(CLIENT_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "x-eap-release": RELEASE } });
+      const immutableAsset = url.searchParams.get("v") === RELEASE;
+      const assetCache = immutableAsset ? "public, max-age=31536000, immutable" : "no-cache, must-revalidate";
+      if (url.pathname === "/app.css") return new Response(CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/app.js") return new Response(CLIENT_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/manifest.webmanifest") return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "no-cache, must-revalidate", "x-eap-release": RELEASE } });
       if (url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache, no-store, must-revalidate", "service-worker-allowed": "/", "x-eap-release": RELEASE } });
       if (url.pathname === "/eap-app-icon-32.png") return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
@@ -1282,8 +1285,8 @@ export default {
       if (url.pathname === "/eap-factory-2026-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
       if (url.pathname === "/eap-factory-2026-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
       if (url.pathname === "/eap-factory-2026-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
-      if (url.pathname === "/eap-login-cosmic-waves.png") return new Response(LOGIN_COSMIC_WAVES, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
-      if (url.pathname === "/offline.html") return new Response(OFFLINE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
+      if (url.pathname === "/eap-login-cosmic-waves.png") return new Response(LOGIN_COSMIC_WAVES, { headers: { "content-type": "image/png", "cache-control": assetCache } });
+      if (url.pathname === "/offline.html") return new Response(OFFLINE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": assetCache } });
       if (url.pathname === "/" || url.pathname === "/index.html") return new Response(HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-eap-release": RELEASE } });
       return new Response("Não encontrado", { status: 404 });
     } catch (error) {

@@ -116,7 +116,12 @@
   const CURATED_STYLE_IDS = ["premium","modern-glass","dashboard-pro"];
   const DEFAULT_APPEARANCE = {theme:"dark-graphite",style:"modern-glass",custom:{primary:"",accent:"",button:"",menu:"",panel:""},border:48,transparency:28,radius:16,shadow:54,density:"balanced",fontScale:100};
 
-  let state, lastSyncedState, version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, twinAnimationStop, twinScene, modalReturnFocus, deferredInstallPrompt, appearance = clone(DEFAULT_APPEARANCE);
+  const DEVICE_PROFILE = (()=>{
+    const memory=Number(navigator.deviceMemory||8),cores=Number(navigator.hardwareConcurrency||8),saveData=Boolean(navigator.connection?.saveData);
+    const lowPower=saveData||memory<=4||cores<=4;
+    return {lowPower,canvasRatio:lowPower?1.15:1.5,motionFrameMs:lowPower?50:33,particleCount:lowPower?150:300};
+  })();
+  let state, lastSyncedSnapshot = "", version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, twinAnimationStop, twinScene, modalReturnFocus, deferredInstallPrompt, appearance = clone(DEFAULT_APPEARANCE), shellBound=false, renderCache=null;
   const launchView = new URLSearchParams(location.search).get("view");
   const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light", settingsTab:"personal", treeQuery: "", treeDemand: null, treeRoute: "all", treeResource: "all", treeOperator: "all", treeMode: "detail", operationQuery: "", operationPage: 1, productQuery: "", operatorStatus:"active", capacityQuery: "", capacityPage: 1, planningQuery:"", planningPage:1, studyQuery:"", studyTab:"overview", studyId:null, ticketTab:"mine", ticketQuery:"", ticketStatus:"all", ticketCategory:"all", ticketSector:"all", ticketPriority:"all", ticketResponsible:"all", ticketDeletedFrom:"", ticketDeletedTo:"", ticketDeletedBy:"all", ticketRequester:"all", twinOperationId:null, twinOperatorId:null, twinLastMove:null, twinExplicitProductIds:null, twinProductIds:null, twinPendingProductId:null };
   const assistantContext = { productId: null, operationId: null };
@@ -229,7 +234,7 @@
       if (response.status === 401) throw new Error("Sua sessão expirou. Entre novamente.");
       if (!response.ok) throw new Error("A base corporativa não pôde ser carregada.");
       const data = await response.json();
-      state = data.state; lastSyncedState=clone(state); version = data.version; audit = data.audit || []; currentUser = data.user || {};
+      state = data.state; lastSyncedSnapshot=JSON.stringify(state); version = data.version; audit = data.audit || []; currentUser = data.user || {};
       state.studies ||= [];
       state.tickets ||= []; state.ticketCategories ||= []; state.ticketTags ||= []; state.ticketNotifications ||= [];
       loadAppearance();
@@ -247,10 +252,10 @@
     const context=canvas.getContext("2d",{alpha:true}), beams=[];
     const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
     const count=options.count||10, intensity=options.intensity||.5;
-    let frame,width=0,height=0,ratio=1;
+    let frame,width=0,height=0,ratio=1,lastPaint=0;
     function createBeam(){return {x:Math.random()*width*1.4-width*.2,y:Math.random()*(height*2.3)-height*1.3,width:34+Math.random()*74,length:height*(1.25+Math.random()*.85),angle:(-42+Math.random()*15)*Math.PI/180,speed:.15+Math.random()*.34,opacity:(.018+Math.random()*.038)*intensity,pulse:Math.random()*Math.PI*2,pulseSpeed:.006+Math.random()*.012,drift:(Math.random()-.5)*.025};}
     function resize(){
-      const parent=canvas.parentElement,rect=parent?.getBoundingClientRect(); width=Math.max(1,rect?.width||innerWidth); height=Math.max(1,rect?.height||innerHeight); ratio=Math.min(devicePixelRatio||1,1.5);
+      const parent=canvas.parentElement,rect=parent?.getBoundingClientRect(); width=Math.max(1,rect?.width||innerWidth); height=Math.max(1,rect?.height||innerHeight); ratio=Math.min(devicePixelRatio||1,DEVICE_PROFILE.canvasRatio);
       canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio); canvas.style.width=width+"px"; canvas.style.height=height+"px"; context.setTransform(ratio,0,0,ratio,0,0);
       beams.length=0; for(let index=0;index<count;index++) beams.push(createBeam());
       if(reduced) draw(performance.now(),false);
@@ -262,8 +267,11 @@
       context.save(); context.translate(beam.x,beam.y); context.rotate(beam.angle); context.fillStyle=gradient; context.fillRect(-beam.width/2,0,beam.width,beam.length); context.restore();
     }
     function draw(time,move=true){
-      context.clearRect(0,0,width,height); context.save(); context.globalCompositeOperation="screen"; context.filter="blur(28px)";
-      beams.forEach(beam=>{if(move){beam.y-=beam.speed;beam.x+=beam.drift;if(beam.y+beam.length<-90)reset(beam);}drawBeam(beam,time);}); context.restore();
+      if(!move||document.visibilityState==="visible"&&time-lastPaint>=DEVICE_PROFILE.motionFrameMs){
+        const elapsed=lastPaint?Math.min(2.2,(time-lastPaint)/16.67):1;lastPaint=time;
+        context.clearRect(0,0,width,height); context.save(); context.globalCompositeOperation="screen"; context.filter="blur(28px)";
+        beams.forEach(beam=>{if(move){beam.y-=beam.speed*elapsed;beam.x+=beam.drift*elapsed;if(beam.y+beam.length<-90)reset(beam);}drawBeam(beam,time);}); context.restore();
+      }
       if(move)frame=requestAnimationFrame(draw);
     }
     addEventListener("resize",resize,{passive:true}); resize(); if(!reduced)frame=requestAnimationFrame(draw);
@@ -286,7 +294,7 @@
     const canvas = $("#entry-particles");
     if (!canvas || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
     const context = canvas.getContext("2d", {alpha:true}), particles = [];
-    let frame, width = 0, height = 0, ratio = 1;
+    let frame, width = 0, height = 0, ratio = 1, lastPaint = 0;
     const randomNormal = () => {
       let first = 0, second = 0;
       while (!first) first = Math.random();
@@ -294,13 +302,13 @@
       return Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * second);
     };
     function resize() {
-      ratio = Math.min(devicePixelRatio || 1, 1.7); width = innerWidth; height = innerHeight;
+      ratio = Math.min(devicePixelRatio || 1, DEVICE_PROFILE.canvasRatio); width = innerWidth; height = innerHeight;
       canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); canvas.style.width = width + "px"; canvas.style.height = height + "px"; context.setTransform(ratio,0,0,ratio,0,0);
       createParticles();
     }
     function createParticles() {
       particles.length = 0;
-      const mobile = width < 900, total = mobile ? 210 : 390;
+      const mobile = width < 900, total = Math.min(mobile ? 180 : DEVICE_PROFILE.particleCount, DEVICE_PROFILE.particleCount);
       for(let index=0;index<total;index++){
         const depth=Math.pow(Math.random(),.82), band=index%2, direction=band ? -1 : 1;
         const spread=(mobile?.075:.07)*height, offset=Math.max(-2.15,Math.min(2.15,randomNormal()))*spread;
@@ -333,9 +341,10 @@
       }
     }
     function draw(now) {
-      const time=now*.001; context.clearRect(0,0,width,height);
+      if(document.visibilityState==="visible"&&now-lastPaint>=DEVICE_PROFILE.motionFrameMs){
+      const elapsed=lastPaint?Math.min(2.2,(now-lastPaint)/16.67):1,time=now*.001;lastPaint=now; context.clearRect(0,0,width,height);
       particles.forEach(particle=>{
-        particle.x+=particle.drift*particle.direction*(.72+particle.depth);
+        particle.x+=particle.drift*particle.direction*(.72+particle.depth)*elapsed;
         if(particle.direction>0 && particle.x>width+28) particle.x=-28;
         if(particle.direction<0 && particle.x<-28) particle.x=width+28;
         const baseY=height*(particle.band ? (width<900?.79:.82) : (width<900?.17:.15));
@@ -348,6 +357,7 @@
         const twinkle=.68+.2*Math.sin(time*(.28+particle.depth*.22)+particle.phase)+.12*Math.sin(time*.67+particle.phase*1.7);
         drawParticle(particle,particle.x+floatX,y,particle.alpha*twinkle*edge,time*.075+particle.phase);
       });
+      }
       frame=requestAnimationFrame(draw);
     }
     addEventListener("resize",resize,{passive:true}); resize(); frame=requestAnimationFrame(draw);
@@ -529,6 +539,8 @@
     $("#user-avatar").textContent = (currentUser.name || "EAP").split(/\s+/).slice(0,2).map(x => x[0]).join("").toUpperCase();
     const configured = state.users.find(u => u.email === currentUser.email) || state.users[0];
     if (configured) $(".user-copy small").textContent = configured.role;
+    if(shellBound){renderSettingsMenuThemes();return;}
+    shellBound=true;
     $("#collapse-sidebar").addEventListener("click", () => {
       $("#sidebar").classList.toggle("collapsed");
       $("#collapse-sidebar").setAttribute("aria-label",$("#sidebar").classList.contains("collapsed")?"Expandir menu":"Recolher menu");
@@ -551,17 +563,17 @@
   }
 
   async function persist(summary, meta = {}) {
-    if(!navigator.onLine){if(lastSyncedState)state=clone(lastSyncedState);setSaveState("error","Sem conexão · alterações bloqueadas");toast("A alteração não foi aplicada. Reconecte-se para gravar no D1.","error");render();return;}
+    if(!navigator.onLine){if(lastSyncedSnapshot)state=JSON.parse(lastSyncedSnapshot);setSaveState("error","Sem conexão · alterações bloqueadas");toast("A alteração não foi aplicada. Reconecte-se para gravar no D1.","error");render();return;}
     clearTimeout(saveTimer); setSaveState("saving", "Salvando no D1…");
     try {
       const response = await fetch("/api/state", {method:"PUT", headers:{"content-type":"application/json"}, body:JSON.stringify({state, version, summary, ...meta})});
       const data = await response.json();
       if (response.status === 401) return sessionExpired();
-      if (response.status === 409) { state = data.current.state; lastSyncedState=clone(state); version = data.current.version; toast("Os dados foram atualizados por outra sessão. A versão mais recente foi carregada.", "error"); render(); return; }
+      if (response.status === 409) { state = data.current.state; lastSyncedSnapshot=JSON.stringify(state); version = data.current.version; toast("Os dados foram atualizados por outra sessão. A versão mais recente foi carregada.", "error"); render(); return; }
       if (!response.ok) throw new Error(data.error || "Falha ao salvar");
-      version = data.version; lastSyncedState=clone(state); setSaveState("", "Sincronizado · versão " + version); if(!meta.silent)toast(summary, "success");
+      version = data.version; lastSyncedSnapshot=JSON.stringify(state); setSaveState("", "Sincronizado · versão " + version); if(!meta.silent)toast(summary, "success");
       saveTimer = setTimeout(() => setSaveState("", "Sincronizado"), 3500);
-    } catch (error) { if(lastSyncedState)state=clone(lastSyncedState);setSaveState("error", "Falha na sincronização"); toast(error.message, "error");render(); }
+    } catch (error) { if(lastSyncedSnapshot)state=JSON.parse(lastSyncedSnapshot);setSaveState("error", "Falha na sincronização"); toast(error.message, "error");render(); }
   }
 
   async function logout() {
@@ -576,8 +588,25 @@
   }
 
   function operatorMinutes(operatorId, companyId) {
-    const op = state.operators.find(o => o.id === operatorId); if (!op) return 0;
+    const op = renderIndexes()?.operatorById.get(operatorId)||state.operators.find(o => o.id === operatorId); if (!op) return 0;
     const link = (op.links || []).find(l => l.companyId === companyId && l.status !== "Inativo"); return Number(link ? link.minutes : 0);
+  }
+
+  function renderIndexes(){
+    if(!renderCache)return null;
+    if(!renderCache.indexes){
+      const operationsByRoute=new Map();
+      for(const operation of state.operations||[]){const rows=operationsByRoute.get(operation.routeId)||[];rows.push(operation);operationsByRoute.set(operation.routeId,rows);}
+      renderCache.indexes={
+        productById:new Map((state.products||[]).map(item=>[item.id,item])),
+        routeById:new Map((state.routes||[]).map(item=>[item.id,item])),
+        resourceById:new Map((state.resources||[]).map(item=>[item.id,item])),
+        centerById:new Map((state.workCenters||[]).map(item=>[item.id,item])),
+        operatorById:new Map((state.operators||[]).map(item=>[item.id,item])),
+        operationsByRoute
+      };
+    }
+    return renderCache.indexes;
   }
 
   function capacityOperations(productId) {
@@ -586,6 +615,7 @@
   }
 
   function productCapacity(product, assignments) {
+    if(!assignments&&renderCache?.capacity?.has(product.id))return renderCache.capacity.get(product.id);
     const ops = capacityOperations(product.id).filter(o => Number(o.seconds) > 0);
     const assignmentMap = new Map();
     if (assignments) assignments.forEach(a => (a.operationIds || []).forEach(id => assignmentMap.set(id, a.operatorId)));
@@ -605,7 +635,7 @@
       return {...g, available, capacity:g.seconds > 0 ? Math.floor(available / g.seconds) : 0, name:nameOf(state.operators,g.operatorId)};
     });
     const resourcePosts = [...byResource.values()].map(g => {
-      const resource = state.resources.find(r => r.id === g.resourceId), available = Number(resource?.availableMinutes || 0) * 60 * Number(resource?.quantity || 1);
+      const resource = renderIndexes()?.resourceById.get(g.resourceId)||state.resources.find(r => r.id === g.resourceId), available = Number(resource?.availableMinutes || 0) * 60 * Number(resource?.quantity || 1);
       return {...g, available, capacity:g.seconds > 0 ? Math.floor(available / g.seconds) : 0, name:resource?.name || "Recurso"};
     });
     const posts = [...operatorPosts, ...resourcePosts].filter(p => Number.isFinite(p.capacity) && p.capacity > 0);
@@ -614,7 +644,9 @@
     const efficiencies = [...new Set(ops.map(o => o.resourceId))].map(id => state.resources.find(r => r.id === id)?.efficiency || 100);
     const efficiency = efficiencies.length ? efficiencies.reduce((a,b) => a+b,0)/efficiencies.length : 100;
     const real = Math.floor(theoretical * efficiency / 100), demand = Number(product.demandDaily || 0);
-    return {theoretical, real, demand, attendance:demand ? theoretical/demand*100 : 0, realAttendance:demand ? real/demand*100 : 0, difference:theoretical-demand, bottleneck, operatorPosts, resourcePosts, incomplete, efficiency};
+    const result={theoretical, real, demand, attendance:demand ? theoretical/demand*100 : 0, realAttendance:demand ? real/demand*100 : 0, difference:theoretical-demand, bottleneck, operatorPosts, resourcePosts, incomplete, efficiency};
+    if(!assignments&&renderCache)renderCache.capacity.set(product.id,result);
+    return result;
   }
 
   function scenarioResult(scenario) {
@@ -622,8 +654,8 @@
   }
 
   function operationalCompanies() { return state.companies.filter(company => isOperationalCompany(company.id)); }
-  function manufacturingProducts() { return state.products.filter(product => isOperationalCompany(product.companyId) && product.isManufactured === true && product.manufacturingEligibility === "Elegível"); }
-  function operationalOperators() { return state.operators.filter(operator => operator.isOperational === true && operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && link.status !== "Inativo")); }
+  function manufacturingProducts() { if(renderCache?.manufacturingProducts)return renderCache.manufacturingProducts;const rows=state.products.filter(product => isOperationalCompany(product.companyId) && product.isManufactured === true && product.manufacturingEligibility === "Elegível");if(renderCache)renderCache.manufacturingProducts=rows;return rows; }
+  function operationalOperators() { if(renderCache?.operationalOperators)return renderCache.operationalOperators;const rows=state.operators.filter(operator => operator.isOperational === true && operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && link.status !== "Inativo"));if(renderCache)renderCache.operationalOperators=rows;return rows; }
   function activeResource(resource) { return resource && resource.status !== "Inativo" && resource.status !== "Inativa" && resource.activeInAnalysis !== false; }
   function activeOperation(operation) { return operation && ["Ativa","Ativo"].includes(operation.status) && operation.isCapacityOperation !== false; }
   function activeWorkCenter(center) { return center && !["Inativo","Inativa","Obsoleto","Obsoleta"].includes(center.status) && center.activeInAnalysis !== false; }
@@ -637,40 +669,42 @@
     return operationSequenceValue(first)-operationSequenceValue(second)||String(first.name||"").localeCompare(String(second.name||""),"pt-BR",{numeric:true,sensitivity:"base"})||String(first.id||"").localeCompare(String(second.id||""));
   }
   function routeValidation(route) {
-    const issues=[],product=state.products.find(item=>item.id===route?.productId);
+    if(route&&renderCache?.routeValidation.has(route.id))return renderCache.routeValidation.get(route.id);
+    const indexes=renderIndexes(),issues=[],product=indexes?.productById.get(route?.productId)||state.products.find(item=>item.id===route?.productId);
     if(!route)return {valid:false,issues:["Roteiro inexistente"],operations:[]};
     if(!["ATIVO","ATIVA"].includes(normalizedKey(route.status))||route.activeInAnalysis===false)issues.push("Roteiro inativo");
     if(!product||!["ATIVO","ATIVA"].includes(normalizedKey(product.status))||product.activeInAnalysis===false)issues.push("Produto inexistente ou inativo");
-    const operations=(state.operations||[]).filter(operation=>operation.routeId===route.id&&activeOperation(operation)).sort(compareOperations);
+    const operations=(indexes?.operationsByRoute.get(route.id)||state.operations||[]).filter(operation=>operation.routeId===route.id&&activeOperation(operation)).sort(compareOperations);
     if(!operations.length)issues.push("Roteiro sem operações ativas");
     for(const operation of operations){
       if(operation.productId!==route.productId){issues.push("Operação incompatível com o produto");continue;}
       if(!String(operation.name||"").trim()||!(operationSequenceValue(operation)<Number.MAX_SAFE_INTEGER)||!(Number(operation.seconds)>0)){issues.push("Operação sem sequência, descrição ou tempo válido");continue;}
-      const resource=state.resources.find(item=>item.id===operation.resourceId),center=(state.workCenters||[]).find(item=>item.id===operation.workCenterId);
+      const resource=indexes?.resourceById.get(operation.resourceId)||state.resources.find(item=>item.id===operation.resourceId),center=indexes?.centerById.get(operation.workCenterId)||(state.workCenters||[]).find(item=>item.id===operation.workCenterId);
       if(!activeResource(resource))issues.push("Operação sem recurso produtivo ativo");
       if(!activeWorkCenter(center))issues.push("Operação sem centro de trabalho ativo");
     }
-    return {valid:issues.length===0,issues:[...new Set(issues)],operations};
+    const result={valid:issues.length===0,issues:[...new Set(issues)],operations};if(route&&renderCache)renderCache.routeValidation.set(route.id,result);return result;
   }
-  function activeRoutesFor(productId=null) { return (state.routes||[]).filter(route=>(productId==null||route.productId===productId)&&routeValidation(route).valid); }
-  function orderedRouteOperations(routeId) { const route=(state.routes||[]).find(item=>item.id===routeId),validation=routeValidation(route);return validation.valid?validation.operations:[]; }
+  function activeRoutesFor(productId=null) { const key=productId||"*";if(renderCache?.activeRoutes.has(key))return renderCache.activeRoutes.get(key);const rows=(state.routes||[]).filter(route=>(productId==null||route.productId===productId)&&routeValidation(route).valid);if(renderCache)renderCache.activeRoutes.set(key,rows);return rows; }
+  function orderedRouteOperations(routeId) { const route=renderIndexes()?.routeById.get(routeId)||(state.routes||[]).find(item=>item.id===routeId),validation=routeValidation(route);return validation.valid?validation.operations:[]; }
   function routeAuditSummary(){const routes=state.routes||[],valid=routes.filter(route=>routeValidation(route).valid),invalidRoutes=routes.filter(route=>!routeValidation(route).valid);return {total:routes.length,valid:valid.length,invalidCount:invalidRoutes.length,invalidRoutes};}
-  function visibleProducts() { return manufacturingProducts().filter(scoped); }
+  function visibleProducts() { const key=ui.company||"all";if(renderCache?.visibleProducts.has(key))return renderCache.visibleProducts.get(key);const rows=manufacturingProducts().filter(scoped);if(renderCache)renderCache.visibleProducts.set(key,rows);return rows; }
   function visibleResources() { return state.resources.filter(resource=>activeResource(resource)&&scoped(resource)); }
   function resourceWorkCenter(resource) { return (state.workCenters||[]).find(center=>center.id===resource?.workCenterId); }
   function resourceOfficialDescription(resource) { return resource?.officialDescription||resourceWorkCenter(resource)?.name||resource?.sector||resource?.description||"Descrição não informada"; }
   function resourceReference(resource) { return resource?.source==="Nomus"?("Nomus · ID "+resource.sourceId):(resource?.code||"Cadastro EAP"); }
   function visibleOperators() { return operationalOperators().filter(o => ui.company === "all" || (o.links || []).some(l => l.companyId === ui.company && l.status !== "Inativo")); }
   function managedOperators() { return state.operators.filter(operator => operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && (ui.company === "all" || link.companyId === ui.company))); }
-  function visibleOperations() { const productIds=new Set(visibleProducts().map(p=>p.id)),routeIds=new Set(activeRoutesFor().filter(route=>productIds.has(route.productId)).map(route=>route.id));return state.operations.filter(operation=>routeIds.has(operation.routeId)&&activeOperation(operation)); }
+  function visibleOperations() { const key=ui.company||"all";if(renderCache?.visibleOperations.has(key))return renderCache.visibleOperations.get(key);const productIds=new Set(visibleProducts().map(p=>p.id)),routeIds=new Set(activeRoutesFor().filter(route=>productIds.has(route.productId)).map(route=>route.id)),rows=state.operations.filter(operation=>routeIds.has(operation.routeId)&&activeOperation(operation));if(renderCache)renderCache.visibleOperations.set(key,rows);return rows; }
 
   function allAlerts() {
+    const cacheKey=ui.company||"all";if(renderCache?.alerts.has(cacheKey))return renderCache.alerts.get(cacheKey);
     const alerts = [];
     visibleProducts().forEach(p => { const r = productCapacity(p); if (r.theoretical < r.demand) alerts.push({level:"Crítico", title:p.code + " abaixo da demanda", cause:"Capacidade teórica de " + fmt(r.theoretical) + " para demanda de " + fmt(r.demand) + ".", impact:"Déficit de " + fmt(r.demand-r.theoretical) + " unidades/dia.", action:"Rebalancear operações ou ampliar disponibilidade.", companyId:p.companyId, entity:p.id}); });
     visibleOperations().filter(o => !Number(o.seconds)).forEach(o => alerts.push({level:"Atenção",title:o.code + " sem tempo validado",cause:"Operação mantida com ciclo igual a zero.",impact:"Excluída do cálculo de capacidade.",action:"Realizar cronoanálise e validar o ciclo.",companyId:state.products.find(p=>p.id===o.productId)?.companyId,entity:o.id}));
     state.resources.filter(r => r.status === "Manutenção").forEach(r => alerts.push({level:"Crítico",title:r.name + " em manutenção",cause:"Recurso indisponível para operação normal.",impact:"Risco de interrupção no fluxo.",action:"Definir recurso alternativo ou prazo de liberação.",companyId:r.companyId,entity:r.id}));
     visibleOperations().forEach(o => { if ((o.enabledOperatorIds || []).filter(id=>operationalOperators().some(operator=>operator.id===id)).length === 1) alerts.push({level:"Atenção",title:"Dependência de operador único",cause:o.name + " depende de " + nameOf(state.operators,o.enabledOperatorIds[0]) + ".",impact:"Ausência pode paralisar a operação.",action:"Priorizar treinamento de substituto.",companyId:state.products.find(p=>p.id===o.productId)?.companyId,entity:o.id}); });
-    return alerts.filter(a => ui.company === "all" || a.companyId === ui.company);
+    const result=alerts.filter(a => ui.company === "all" || a.companyId === ui.company);if(renderCache)renderCache.alerts.set(cacheKey,result);return result;
   }
 
   function workspacePreferences(){return {startView:"dashboard",favorites:["dashboard","planning","studies"],tableDensity:"balanced",navigation:{hiddenGroups:[],hiddenItems:[]}};}
@@ -701,6 +735,7 @@
   function unknownValue(label="Não informado") { return '<span class="unknown-value">'+esc(label)+'</span>'; }
 
   function render() {
+    renderCache={capacity:new Map(),routeValidation:new Map(),activeRoutes:new Map(),visibleProducts:new Map(),visibleOperations:new Map(),alerts:new Map(),indexes:null,manufacturingProducts:null,operationalOperators:null};
     dashboardVisualStop?.(); dashboardVisualStop = null;
     twinAnimationStop?.(); twinAnimationStop = null;
     const activeGroup=activeNavigationGroup();
@@ -724,6 +759,7 @@
     if (ui.view === "digitalTwin") initDigitalTwin();
     $("#sidebar").classList.remove("mobile-open");
     if (ui.view === "structure") setTimeout(enableMapDragging);
+    renderCache=null;
   }
 
   const intro = (title, description, actions = "") => '<div class="page-intro"><div><h2>' + esc(title) + '</h2><p>' + esc(description) + '</p></div><div class="actions">' + actions + '</div></div>';
@@ -1035,7 +1071,7 @@
   function twinCameraStorageKey(){return "eap:twin-camera:v2:"+String(currentUser?.email||"device").toLowerCase();}
   function twinLoadCamera(){try{const saved=JSON.parse(localStorage.getItem(twinCameraStorageKey())||"null");return saved&&Object.keys(TWIN_CAMERA_DEFAULT).every(key=>Number.isFinite(Number(saved[key])))?{...TWIN_CAMERA_DEFAULT,...saved}:{...TWIN_CAMERA_DEFAULT};}catch{return {...TWIN_CAMERA_DEFAULT};}}
   function twinRememberCamera(scene=twinScene){if(!scene)return;const source=scene.target||scene,value={};for(const key of Object.keys(TWIN_CAMERA_DEFAULT))value[key]=Number(source[key]);try{localStorage.setItem(twinCameraStorageKey(),JSON.stringify(value));}catch{}}
-  function twinSetCamera(values,preset=""){if(!twinScene)return;const scene=twinScene;scene.target={...(scene.target||TWIN_CAMERA_DEFAULT),...values};scene.target.zoom=Math.max(.5,Math.min(2.35,scene.target.zoom));scene.target.tilt=Math.max(.26,Math.min(1.46,scene.target.tilt));if(preset)$$('[data-twin-camera]').forEach(button=>button.classList.toggle('active',button.dataset.twinCamera===preset));twinRememberCamera(scene);}
+  function twinSetCamera(values,preset=""){if(!twinScene)return;const scene=twinScene;scene.target={...(scene.target||TWIN_CAMERA_DEFAULT),...values};scene.target.zoom=Math.max(.5,Math.min(2.35,scene.target.zoom));scene.target.tilt=Math.max(.26,Math.min(1.46,scene.target.tilt));if(preset)$$('[data-twin-camera]').forEach(button=>button.classList.toggle('active',button.dataset.twinCamera===preset));twinRememberCamera(scene);scene.requestDraw?.(520);}
   function twinCamera(command){if(!twinScene)return;const scene=twinScene,target={...(scene.target||scene)},leavingWalk=["aerial","top","reset","mezzanine","iso","warehouse","selected","walk-exit"].includes(command);if(leavingWalk&&command!=="walk"){scene.mode="orbit";scene.walk?.keys?.clear();scene.wrap.classList.remove("is-walk-mode");if(document.pointerLockElement===scene.canvas)document.exitPointerLock?.();}if(command==="zoom-in")target.zoom*=1.16;if(command==="zoom-out")target.zoom*=.86;if(command==="rotate-left"||command==="left")target.yaw-=.28;if(command==="rotate-right"||command==="right")target.yaw+=.28;if(command==="pan-left")target.panX-=70;if(command==="pan-right")target.panX+=70;if(command==="aerial"||command==="top"||command==="reset"||command==="walk-exit")Object.assign(target,TWIN_CAMERA_DEFAULT);if(command==="mezzanine"||command==="iso")Object.assign(target,{tilt:.82,yaw:-.48,zoom:.92,panX:0,panY:35,centerX:0,centerZ:0});if(command==="walk"){scene.mode="walk";scene.walk||={x:0,z:-8.7,height:1.65,heading:0,look:0,keys:new Set()};scene.wrap.classList.add("is-walk-mode");Object.assign(target,{tilt:.34,yaw:scene.walk.heading,zoom:2.18,panX:0,panY:112+(scene.walk.height-1.65)*42,centerX:scene.walk.x,centerZ:scene.walk.z});scene.canvas.focus({preventScroll:true});toast("Passeio livre ativado · use WASD ou setas e arraste o mouse para olhar.","success");}if(command==="warehouse")Object.assign(target,{tilt:1.18,yaw:0,zoom:1.48,panX:50,panY:0,centerX:-3.55,centerZ:-2});if(command==="selected"){const station=scene.stations.find(item=>item.operationId===ui.twinOperationId);if(!station)return toast("Selecione primeiro um recurso no ambiente ou no roteiro.","error");Object.assign(target,{tilt:.58,zoom:1.88,panX:0,panY:42,centerX:station.item.x,centerZ:station.item.z});}twinSetCamera(target,["aerial","mezzanine","walk","warehouse","selected"].includes(command)?command:command==="walk-exit"?"aerial":"");}
   function twinFocusArea(areaId){if(!twinScene)return;const area=EAP_TWIN_LAYOUT.zones.find(item=>item.id===areaId);if(!area)return;twinSetCamera({centerX:area.x,centerZ:area.z,zoom:1.48,tilt:.68,panX:0,panY:30});$$('[data-twin-area]').forEach(button=>button.classList.toggle('active',button.dataset.twinArea===areaId));}
   function twinAssignOperator(operationId,operatorId){
@@ -1126,23 +1162,27 @@
       document.querySelector(".twin-live-dock")?.removeAttribute("open");inspector.hidden=false;inspector.innerHTML='<button type="button" class="twin-inspector-close" aria-label="Fechar informações">×</button><span>'+esc(zone?.name||"CHÃO DE FÁBRICA")+'</span><strong>'+esc(resource?.name||item.name)+'</strong><small>'+esc(item.resource?"Recurso "+item.resource+(item.center?" · "+item.center:""):item.name)+'</small><div class="twin-inspector-grid"><div><span>Produto</span><b>'+esc(row?.product?.code||"Não vinculado")+'</b></div><div><span>Operação</span><b>'+esc(row?.operation?.name||"Sem operação vinculada")+'</b></div><div><span>Capacidade</span><b>'+(row?.pending?'Tempo pendente':row?fmt(row.capacity)+' un./dia':'Não calculada')+'</b></div><div><span>Operador</span><b>'+esc(row?.operator?.name||"Nenhum operador")+'</b></div><div><span>Disponibilidade</span><b>'+esc(status)+'</b></div><div><span>Utilização</span><b>'+(row?.pending?'Pendente':row?pct(utilization):'—')+'</b></div><div><span>Capacidade livre</span><b>'+(available==null?'Não calculada':fmt(available)+' un./dia')+'</b></div><div><span>Centro de trabalho</span><b>'+esc(row?.workCenter?.name||item.center||"Não definido")+'</b></div></div>'+(row?'<div class="twin-context-actions"><strong>AJUSTES RÁPIDOS NESTE POSTO</strong><label>Operação<select data-twin-inspector-operation>'+operationOptions+'</select></label><button type="button" data-twin-inspector-resource '+(!resource?'disabled':'')+'>Vincular operação a este recurso</button><label>Operador<select data-twin-inspector-operator><option value="">Selecione</option>'+operatorOptions+'</select></label><button type="button" data-twin-inspector-assign>Vincular operador</button><label>Meta de '+esc(row.product.code)+'<input data-twin-inspector-target type="number" min="0" step="1" value="'+Number(planItem?.targetQty||0)+'"></label></div>':'');
       inspector.querySelector(".twin-inspector-close")?.addEventListener("click",closeInspector);inspector.querySelector("[data-twin-inspector-resource]")?.addEventListener("click",()=>{const operationId=inspector.querySelector("[data-twin-inspector-operation]")?.value;if(operationId&&resource)twinAssignResource(operationId,resource.id);});inspector.querySelector("[data-twin-inspector-assign]")?.addEventListener("click",()=>{const operationId=inspector.querySelector("[data-twin-inspector-operation]")?.value,operatorId=inspector.querySelector("[data-twin-inspector-operator]")?.value;if(!operatorId)return toast("Selecione um operador.","error");twinAssignOperator(operationId,operatorId);});inspector.querySelector("[data-twin-inspector-target]")?.addEventListener("change",event=>twinSetTarget(row.product.id,event.target.value));scene.inspectorPinned=true;
     };
-    let raf=0,lastFrame=0;const cameraKeys=Object.keys(TWIN_CAMERA_DEFAULT),animate=time=>{updateWalk(time);for(const key of cameraKeys){const delta=scene.target[key]-scene[key];scene[key]+=Math.abs(delta)<.0005?delta:delta*.16;}if(document.visibilityState==="visible"&&time-lastFrame>=32){scene.draw(time);lastFrame=time;if(compass)compass.style.setProperty("--twin-yaw",(-scene.yaw)+"rad");}raf=requestAnimationFrame(animate);};raf=requestAnimationFrame(animate);const resizeObserver=new ResizeObserver(resize);twinAnimationStop=()=>{cancelAnimationFrame(raf);resizeObserver.disconnect();document.removeEventListener("keydown",walkKeyDown);document.removeEventListener("keyup",walkKeyUp);document.removeEventListener("mousemove",walkMouseMove);twinRememberCamera(scene);if(twinScene===scene)twinScene=null;};resizeObserver.observe(wrap);resize();
+    let raf=0,lastFrame=0,running=false,animateUntil=0;const cameraKeys=Object.keys(TWIN_CAMERA_DEFAULT);
+    const animate=time=>{updateWalk(time);let moving=false;for(const key of cameraKeys){const delta=scene.target[key]-scene[key];if(Math.abs(delta)>=.0005)moving=true;scene[key]+=Math.abs(delta)<.0005?delta:delta*.16;}const walking=scene.mode==="walk"&&scene.walk.keys.size>0,shouldPaint=scene.needsDraw||moving||walking||time<animateUntil;if(document.visibilityState==="visible"&&shouldPaint&&time-lastFrame>=DEVICE_PROFILE.motionFrameMs){scene.draw(time);scene.needsDraw=false;lastFrame=time;if(compass)compass.style.setProperty("--twin-yaw",(-scene.yaw)+"rad");}if(moving||walking||time<animateUntil){raf=requestAnimationFrame(animate);}else{running=false;raf=0;}};
+    scene.requestDraw=(duration=0)=>{scene.needsDraw=true;animateUntil=Math.max(animateUntil,performance.now()+duration);if(!running){running=true;raf=requestAnimationFrame(animate);}};
+    const resumeTwin=()=>{if(document.visibilityState==="visible")scene.requestDraw(160);};
+    scene.requestDraw(420);const resizeObserver=new ResizeObserver(resize);twinAnimationStop=()=>{cancelAnimationFrame(raf);running=false;resizeObserver.disconnect();document.removeEventListener("keydown",walkKeyDown);document.removeEventListener("keyup",walkKeyUp);document.removeEventListener("mousemove",walkMouseMove);document.removeEventListener("visibilitychange",resumeTwin);twinRememberCamera(scene);if(twinScene===scene)twinScene=null;};document.addEventListener("visibilitychange",resumeTwin);resizeObserver.observe(wrap);resize();
     const nearest=event=>{const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top,hit=[...scene.hits].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0],distance=hit?Math.hypot(hit.x-x,hit.y-y):Infinity;return hit&&distance<(hit.radius||24)?hit:null;};
-    const setImmediateCamera=values=>{Object.assign(scene,values);Object.assign(scene.target,values);};
+    const setImmediateCamera=values=>{Object.assign(scene,values);Object.assign(scene.target,values);scene.requestDraw?.(120);};
     const gestureFromPointers=()=>{const points=[...scene.pointers.values()];if(points.length<2)return null;return {distance:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y),x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2};};
     canvas.addEventListener("contextmenu",event=>event.preventDefault());
     canvas.addEventListener("pointerdown",event=>{canvas.focus({preventScroll:true});scene.pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});scene.dragging=true;scene.moved=false;scene.dragMode=scene.mode==="walk"?"look":event.shiftKey||event.button===1||event.button===2?"pan":"orbit";scene.lastX=event.clientX;scene.lastY=event.clientY;if(scene.pointers.size>1)scene.gesture=gestureFromPointers();canvas.setPointerCapture(event.pointerId);});
-    canvas.addEventListener("pointermove",event=>{if(!scene.dragging){canvas.style.cursor=nearest(event)?"pointer":scene.mode==="walk"?"crosshair":"grab";return;}scene.pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});if(scene.pointers.size>1&&scene.mode!=="walk"){const next=gestureFromPointers(),previous=scene.gesture;if(previous&&next){const ratio=previous.distance?next.distance/previous.distance:1;setImmediateCamera({zoom:Math.max(.5,Math.min(2.35,scene.zoom*ratio)),panX:scene.panX+(next.x-previous.x),panY:scene.panY+(next.y-previous.y)});if(Math.abs(next.distance-previous.distance)+Math.abs(next.x-previous.x)+Math.abs(next.y-previous.y)>2)scene.moved=true;}scene.gesture=next;return;}const dx=event.clientX-scene.lastX,dy=event.clientY-scene.lastY;if(Math.abs(dx)+Math.abs(dy)>3)scene.moved=true;if(scene.dragMode==="look"){scene.walk.heading+=dx*.006;scene.walk.look=Math.max(-.08,Math.min(.26,scene.walk.look-dy*.003));scene.target.yaw=scene.walk.heading;}else if(scene.dragMode==="pan")setImmediateCamera({panX:scene.panX+dx,panY:scene.panY+dy});else setImmediateCamera({yaw:scene.yaw+dx*.006,tilt:Math.max(.26,Math.min(1.46,scene.tilt-dy*.004))});scene.lastX=event.clientX;scene.lastY=event.clientY;});
+    canvas.addEventListener("pointermove",event=>{if(!scene.dragging){canvas.style.cursor=nearest(event)?"pointer":scene.mode==="walk"?"crosshair":"grab";return;}scene.pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});if(scene.pointers.size>1&&scene.mode!=="walk"){const next=gestureFromPointers(),previous=scene.gesture;if(previous&&next){const ratio=previous.distance?next.distance/previous.distance:1;setImmediateCamera({zoom:Math.max(.5,Math.min(2.35,scene.zoom*ratio)),panX:scene.panX+(next.x-previous.x),panY:scene.panY+(next.y-previous.y)});if(Math.abs(next.distance-previous.distance)+Math.abs(next.x-previous.x)+Math.abs(next.y-previous.y)>2)scene.moved=true;}scene.gesture=next;return;}const dx=event.clientX-scene.lastX,dy=event.clientY-scene.lastY;if(Math.abs(dx)+Math.abs(dy)>3)scene.moved=true;if(scene.dragMode==="look"){scene.walk.heading+=dx*.006;scene.walk.look=Math.max(-.08,Math.min(.26,scene.walk.look-dy*.003));scene.target.yaw=scene.walk.heading;scene.requestDraw?.(160);}else if(scene.dragMode==="pan")setImmediateCamera({panX:scene.panX+dx,panY:scene.panY+dy});else setImmediateCamera({yaw:scene.yaw+dx*.006,tilt:Math.max(.26,Math.min(1.46,scene.tilt-dy*.004))});scene.lastX=event.clientX;scene.lastY=event.clientY;});
     const endPointer=event=>{const wasMoved=scene.moved;scene.pointers.delete(event.pointerId);scene.gesture=gestureFromPointers();if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);if(scene.pointers.size){const point=[...scene.pointers.values()][0];scene.lastX=point.x;scene.lastY=point.y;return;}scene.dragging=false;twinRememberCamera(scene);if(wasMoved)return;const hit=nearest(event);if(!hit){closeInspector();return;}describe(hit);if(hit.item.row){if(ui.twinOperatorId){const operatorId=ui.twinOperatorId;ui.twinOperatorId=null;twinAssignOperator(hit.item.row.operation.id,operatorId);}else{ui.twinOperationId=hit.item.row.operation.id;scene.draw(performance.now());}}};
     canvas.addEventListener("pointerup",endPointer);canvas.addEventListener("pointercancel",endPointer);
     canvas.addEventListener("wheel",event=>{event.preventDefault();twinSetCamera({zoom:(scene.target?.zoom||scene.zoom)*(event.deltaY>0?.9:1.11)});},{passive:false});
     canvas.addEventListener("dblclick",event=>{if(scene.mode==="walk"){canvas.requestPointerLock?.();return;}const hit=nearest(event);if(!hit)return;ui.twinOperationId=hit.item.row?.operation.id||ui.twinOperationId;twinSetCamera({centerX:hit.item.x,centerZ:hit.item.z,zoom:1.92,tilt:.56,panX:0,panY:42},"selected");describe(hit);});
-    const walkKeyDown=event=>{if(scene.mode!=="walk")return;const key=String(event.key||"").toLowerCase();if(key==="escape"){event.preventDefault();twinCamera("walk-exit");return;}const allowed=["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift","r","f"];if(!allowed.includes(key))return;event.preventDefault();scene.walk.keys.add(key);if(key==="r"||key==="f")scene.walk.height=Math.max(1.2,Math.min(2.25,scene.walk.height+(key==="r"?.08:-.08)));};
-    const walkKeyUp=event=>scene.walk.keys.delete(String(event.key||"").toLowerCase());
-    const walkMouseMove=event=>{if(scene.mode!=="walk"||document.pointerLockElement!==canvas)return;scene.walk.heading+=event.movementX*.003;scene.walk.look=Math.max(-.08,Math.min(.26,scene.walk.look-event.movementY*.0025));};
+    const walkKeyDown=event=>{if(scene.mode!=="walk")return;const key=String(event.key||"").toLowerCase();if(key==="escape"){event.preventDefault();twinCamera("walk-exit");return;}const allowed=["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift","r","f"];if(!allowed.includes(key))return;event.preventDefault();scene.walk.keys.add(key);if(key==="r"||key==="f")scene.walk.height=Math.max(1.2,Math.min(2.25,scene.walk.height+(key==="r"?.08:-.08)));scene.requestDraw?.(140);};
+    const walkKeyUp=event=>{scene.walk.keys.delete(String(event.key||"").toLowerCase());scene.requestDraw?.(220);};
+    const walkMouseMove=event=>{if(scene.mode!=="walk"||document.pointerLockElement!==canvas)return;scene.walk.heading+=event.movementX*.003;scene.walk.look=Math.max(-.08,Math.min(.26,scene.walk.look-event.movementY*.0025));scene.requestDraw?.(180);};
     document.addEventListener("keydown",walkKeyDown);document.addEventListener("keyup",walkKeyUp);document.addEventListener("mousemove",walkMouseMove);
     walkHud.querySelector("[data-twin-walk-pointer]")?.addEventListener("click",()=>canvas.requestPointerLock?.());
-    walkHud.querySelectorAll("[data-twin-walk-key]").forEach(button=>{const key=button.dataset.twinWalkKey;const start=event=>{event.preventDefault();scene.walk.keys.add(key);canvas.focus({preventScroll:true});};const stop=()=>scene.walk.keys.delete(key);button.addEventListener("pointerdown",start);button.addEventListener("pointerup",stop);button.addEventListener("pointercancel",stop);button.addEventListener("pointerleave",stop);});
+    walkHud.querySelectorAll("[data-twin-walk-key]").forEach(button=>{const key=button.dataset.twinWalkKey;const start=event=>{event.preventDefault();scene.walk.keys.add(key);scene.requestDraw?.(140);canvas.focus({preventScroll:true});};const stop=()=>{scene.walk.keys.delete(key);scene.requestDraw?.(180);};button.addEventListener("pointerdown",start);button.addEventListener("pointerup",stop);button.addEventListener("pointercancel",stop);button.addEventListener("pointerleave",stop);});
     canvas.addEventListener("keydown",event=>{if(scene.mode==="walk")return;const commands={"+":"zoom-in","=":"zoom-in","-":"zoom-out","ArrowLeft":"pan-left","ArrowRight":"pan-right","q":"rotate-left","e":"rotate-right","0":"reset"},command=commands[event.key];if(!command)return;event.preventDefault();twinCamera(command);});
   }
 
@@ -1605,7 +1645,7 @@
     return '<section class="assistant-action-card"><strong>'+labels[plan.action]+'</strong>'+details.map(item=>'<p><span>'+esc(item[0])+'</span><b>'+esc(item[1])+'</b></p>').join('')+'<small>Será registrada autoria, data, origem Atlas Quantum e trilha de auditoria.</small><div class="assistant-action-buttons"><button data-assistant-confirm>Confirmar e executar</button><button data-assistant-cancel>Cancelar</button></div></section>';
   }
   async function assistantReloadState() {
-    const response=await fetch("/api/bootstrap",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível atualizar a base.");state=data.state;state.studies||=[];state.tickets||=[];state.ticketCategories||=[];state.ticketTags||=[];state.ticketNotifications||=[];lastSyncedState=clone(state);version=data.version;audit=data.audit||audit;currentUser=data.user||currentUser;
+    const response=await fetch("/api/bootstrap",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível atualizar a base.");state=data.state;state.studies||=[];state.tickets||=[];state.ticketCategories||=[];state.ticketTags||=[];state.ticketNotifications||=[];lastSyncedSnapshot=JSON.stringify(state);version=data.version;audit=data.audit||audit;currentUser=data.user||currentUser;
   }
   async function executeAssistantPending() {
     const plan=assistantPending;if(!plan||plan.missing?.length)return assistantPlanHtml(plan||{missing:["ação"]});
@@ -1704,7 +1744,7 @@
     const response=await fetch(path,options),contentType=response.headers.get("content-type")||"",data=contentType.includes("application/json")?await response.json():null;
     if(response.status===401){sessionExpired();throw new Error("Sua sessão expirou.");}
     if(!response.ok)throw new Error(data?.error||"Não foi possível concluir a solicitação.");
-    if(data?.version)version=data.version;if(data?.notifications)state.ticketNotifications=data.notifications;if(data?.ticket)replaceTicket(data.ticket);if(data?.deletedTicketId)state.tickets=(state.tickets||[]).filter(item=>item.id!==data.deletedTicketId);lastSyncedState=clone(state);
+    if(data?.version)version=data.version;if(data?.notifications)state.ticketNotifications=data.notifications;if(data?.ticket)replaceTicket(data.ticket);if(data?.deletedTicketId)state.tickets=(state.tickets||[]).filter(item=>item.id!==data.deletedTicketId);lastSyncedSnapshot=JSON.stringify(state);
     return data;
   }
   function filteredTickets(){
