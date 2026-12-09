@@ -51,3 +51,16 @@
 @media(max-width:700px){.twin-planning-head{flex-direction:column;padding:17px}.twin-planning-head .btn{width:100%}.twin-plan-kpis{grid-template-columns:1fr 1fr}.twin-plan-table,.twin-plan-grid>section,.twin-plan-grid>aside{padding:14px}.twin-plan-resources>div{grid-template-columns:1fr}}
 @media(max-width:460px){.twin-plan-kpis{grid-template-columns:1fr}.twin-comparison header,.twin-comparison>div{grid-template-columns:1fr 64px 70px}}
 @media(max-width:700px){.twin-timeline table{min-width:980px}.twin-timeline thead th:first-child,.twin-timeline tbody th{width:250px;min-width:250px;max-width:250px}.twin-timeline tbody th{padding:13px 14px}.twin-timeline td{min-width:86px}}
+
+/* Passeio livre: controles maiores, retorno tátil e posição sempre legível. */
+.twin-walk-hud>div:first-child small{display:block;margin-top:3px;line-height:1.35}
+.twin-walk-hud>div:first-child small b{color:#d4d4d8;font-weight:850}
+.twin-walk-pad button{height:34px;width:34px;touch-action:none;transition:background .12s ease,border-color .12s ease,transform .12s ease}
+.twin-walk-pad button:hover,.twin-walk-pad button:focus-visible,.twin-walk-pad button:active{border-color:#86a995;background:rgba(134,169,149,.24);outline:none;transform:translateY(-1px)}
+.is-walk-mode .twin-view-card header{border-bottom-color:rgba(134,169,149,.45)}
+.is-walk-mode .twin-view-actions [data-twin-camera="walk"]{border-color:#86a995;background:rgba(134,169,149,.2)}
+@media(max-width:760px){.twin-walk-pad button{height:42px;width:42px;font-size:12px}.twin-walk-hud{gap:8px}.twin-walk-exit{min-width:145px}}
+
+/* Pesquisa contextual de produtos no planejamento do Gêmeo Digital. */
+.twin-product-search{margin-top:10px}.twin-product-search label{display:block;margin:0 0 6px;color:var(--ap-panel-muted,#b8b8c0);font-size:.76rem;font-weight:750}.twin-product-search input{width:100%;min-height:39px;border:1px solid var(--ap-line,#34363a);border-radius:10px;padding:0 11px;background:var(--ap-inner,#18191c);color:var(--ap-panel-text,#f4f4f5)}.twin-product-search input::placeholder,.twin-live-product-search input::placeholder{color:var(--ap-panel-muted,#a1a1aa)}
+.twin-live-fields .twin-live-product-search{grid-column:1/-1;display:grid;gap:4px;color:#b8b8c0;font-size:.59rem;font-weight:800}.twin-live-product-search input{min-width:0;width:100%;height:34px;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:0 8px;background:#18191c;color:#f4f4f5;font-size:.65rem}

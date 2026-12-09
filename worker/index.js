@@ -24,6 +24,8 @@ const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
+const CANION_POLICY_ID = "linha-canion-removida-2026-12-09-v1";
+const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
 const TICKET_POLICY_ID = "chamados-gestao-guilherme-jessica-v3";
 const TICKET_ADMIN_EMAIL = "guilhermeeap.audio@gmail.com";
@@ -33,6 +35,8 @@ const TICKET_RESPONSIBLE_SECTOR = "PCP/Sistema";
 const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
 const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","op-assis","op-maria","op-leidiane","op-roberto","op-lucas","op-leonardo","op-emerson"]);
 const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
+const CANION_CONFIRMED_CODES = new Set(["BPNLPP15100", "RPA624R", "L5V-1038R"]);
+const CANION_MODEL_MARKERS = ["PP1570", "PP18120", "PP1585", "PP15100", "PP15120", "CN15100", "CN1585", "CN1580"];
 const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"];
 const ALL_MODULE_IDS = ["dashboard","structure","companies","products","resources","operators","trees","operations","skills","capacity","balance","planning","studies","simulator","digitalTwin","bottlenecks","reports","history","tickets","pop","settings"];
 const ROLE_PERMISSIONS = {
@@ -353,6 +357,7 @@ function applyConsistencyPolicy(state) {
     for (const item of state[collection] || []) {
       if (item.source !== "Nomus" || !activeSourceIds[setKey]?.has(String(item.sourceId))) continue;
       if (sets[setKey]?.has(String(item.sourceId))) continue;
+      if (item.eapExcluded === true) continue;
       if (item.sourceStatus === "Inativo") { item.sourceStatus = "Ativo"; changed = true; }
       if (item.activeInAnalysis === false) { item.activeInAnalysis = true; changed = true; }
     }
@@ -600,6 +605,101 @@ function applyProductPolicy(state) {
   return { changed, summary, initial: beforePolicy?.policyId !== PRODUCT_POLICY_ID };
 }
 
+function isConfirmedCanionProduct(product) {
+  const code = String(product?.code || "").trim().toUpperCase();
+  const searchable = normalizedKey([product?.code, product?.name, product?.description].filter(Boolean).join(" "));
+  if (CANION_CONFIRMED_CODES.has(code)) return true;
+  if (searchable.includes("canion")) return true;
+  return CANION_MODEL_MARKERS.some(marker => searchable.includes(marker.toLowerCase()));
+}
+
+function applyCanionPolicy(state) {
+  state.integrations ||= {};
+  const beforePolicy = state.integrations.canionPolicy;
+  let changed = false;
+  const confirmedProducts = (state.products || []).filter(isConfirmedCanionProduct);
+  const productIds = new Set(confirmedProducts.map(item => item.id));
+  const routeIds = new Set((state.routes || []).filter(route => productIds.has(route.productId)).map(route => route.id));
+  let productsExcluded = 0, routesExcluded = 0, operationsExcluded = 0;
+
+  for (const product of confirmedProducts) {
+    productsExcluded += 1;
+    const reason = "Linha CANION removida do escopo operacional do EAP; histórico preservado";
+    if (product.status !== "Inativo") { product.status = "Inativo"; changed = true; }
+    if (product.activeInAnalysis !== false) { product.activeInAnalysis = false; changed = true; }
+    if (product.isManufactured !== false) { product.isManufactured = false; changed = true; }
+    if (product.eapExcluded !== true) { product.eapExcluded = true; changed = true; }
+    if (product.exclusionReason !== reason) { product.exclusionReason = reason; changed = true; }
+    if (Number(product.demandDaily || 0) !== 0) { product.demandDaily = 0; changed = true; }
+    if (Number(product.demandWeekly || 0) !== 0) { product.demandWeekly = 0; changed = true; }
+    if (Number(product.demandMonthly || 0) !== 0) { product.demandMonthly = 0; changed = true; }
+  }
+  for (const route of state.routes || []) {
+    if (!routeIds.has(route.id)) continue;
+    routesExcluded += 1;
+    if (route.status !== "Inativo") { route.status = "Inativo"; changed = true; }
+    if (route.activeInAnalysis !== false) { route.activeInAnalysis = false; changed = true; }
+    if (route.isStandard !== false) { route.isStandard = false; changed = true; }
+    if (route.isCapacityRoute !== false) { route.isCapacityRoute = false; changed = true; }
+    if (route.eapExcluded !== true) { route.eapExcluded = true; changed = true; }
+  }
+  for (const operation of state.operations || []) {
+    if (!productIds.has(operation.productId) && !routeIds.has(operation.routeId)) continue;
+    operationsExcluded += 1;
+    if (operation.status !== "Inativa") { operation.status = "Inativa"; changed = true; }
+    if (operation.isCapacityOperation !== false) { operation.isCapacityOperation = false; changed = true; }
+    if (operation.eapExcluded !== true) { operation.eapExcluded = true; changed = true; }
+  }
+
+  const summary = {
+    policyId: CANION_POLICY_ID,
+    productsExcluded,
+    routesExcluded,
+    operationsExcluded,
+    confirmedCodes: confirmedProducts.map(item => item.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
+    criterion: "Nome explicitamente CANION/CÂNION, família de modelo CANION confirmada ou código confirmado pela usuária; casos duvidosos não são removidos",
+    historyPreserved: true,
+  };
+  if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
+    state.integrations.canionPolicy = { ...summary, appliedAt: new Date().toISOString() };
+    changed = true;
+  }
+  return { changed, initial: beforePolicy?.policyId !== CANION_POLICY_ID, summary };
+}
+
+function applyTargetResetPolicy(state) {
+  state.integrations ||= {};
+  const beforePolicy = state.integrations.targetResetPolicy;
+  if (beforePolicy?.policyId === TARGET_RESET_POLICY_ID) return { changed: false, initial: false, summary: beforePolicy };
+  let productsReset = 0, studiesReset = 0, scenarioItemsReset = 0;
+  for (const product of state.products || []) {
+    const hadTarget = Number(product.demandDaily || 0) !== 0 || Number(product.demandWeekly || 0) !== 0 || Number(product.demandMonthly || 0) !== 0;
+    product.demandDaily = 0; product.demandWeekly = 0; product.demandMonthly = 0;
+    if (hadTarget) productsReset += 1;
+  }
+  for (const study of state.studies || []) {
+    if (Number(study.demand || 0) !== 0) studiesReset += 1;
+    study.demand = 0;
+  }
+  for (const scenario of state.scenarios || []) {
+    for (const item of scenario.planning?.items || []) {
+      if (Number(item.targetQty || 0) !== 0 || Number(item.plannedQty || 0) !== 0) scenarioItemsReset += 1;
+      item.targetQty = 0;
+      item.plannedQty = 0;
+    }
+  }
+  const summary = {
+    policyId: TARGET_RESET_POLICY_ID,
+    productsReset,
+    studiesReset,
+    scenarioItemsReset,
+    criterion: "Metas e quantidades planejadas anteriores removidas uma única vez; novos valores poderão ser cadastrados posteriormente",
+    appliedAt: new Date().toISOString(),
+  };
+  state.integrations.targetResetPolicy = summary;
+  return { changed: true, initial: true, summary };
+}
+
 function applyResourcePolicy(state) {
   state.integrations ||= {};
   const beforePolicy = state.integrations.resourcePolicy;
@@ -714,8 +814,12 @@ async function loadState(env) {
     }
     const importResult = mergeNomusImport(state);
     if (importResult.changed) changed = true;
+    const targetResetResult = applyTargetResetPolicy(state);
+    if (targetResetResult.changed) changed = true;
     const consistencyResult = applyConsistencyPolicy(state);
     if (consistencyResult.changed) changed = true;
+    const canionPolicyResult = applyCanionPolicy(state);
+    if (canionPolicyResult.changed) changed = true;
     const operatorPolicyResult = applyOperatorPolicy(state);
     if (operatorPolicyResult.changed) changed = true;
     const productPolicyResult = applyProductPolicy(state);
@@ -738,6 +842,10 @@ async function loadState(env) {
           .bind("system", "datahub@eap", "consistency_policy", "database", NOMUS_CONSISTENCY_POLICY.policyId, "Auditoria de coerência aplicada: registros explicitamente inativos foram retirados das análises, preservando o histórico. Operações sem recurso, centro de trabalho ou tempo válido foram colocadas em conferência.", JSON.stringify(consistencyResult.summary).slice(0, 5000), now));
         if (importResult.changed) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Estrutura ativa do Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.routesSelected} roteiros, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.workCentersSelected} centros de trabalho.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
+        if (canionPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "datahub@eap", "canion_exclusion_policy", "product", CANION_POLICY_ID, `Linha CANION retirada das análises: ${canionPolicyResult.summary.productsExcluded} produtos, ${canionPolicyResult.summary.routesExcluded} roteiros e ${canionPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(canionPolicyResult.summary).slice(0, 5000), now));
+        if (targetResetResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "system@eap", "target_reset_policy", "planning", TARGET_RESET_POLICY_ID, "Metas anteriores removidas. Produtos e cenários permanecem pendentes até novo preenchimento autorizado.", JSON.stringify(targetResetResult.summary).slice(0, 5000), now));
         if (operatorPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "operator_policy", "operator", OPERATOR_POLICY_ID, "Cadastro operacional padronizado: " + operatorPolicyResult.summary.activeOperators + " operadores ativos de ES, VRA e FAM, todos classificados como OPERADOR. Registros inativos foram preservados.", JSON.stringify(operatorPolicyResult.summary), now));
         if (productPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -753,6 +861,8 @@ async function loadState(env) {
     }
     return { state, version: row.version, updatedAt: row.updated_at, updatedBy: row.updated_by };
   }
+  applyCanionPolicy(INITIAL_STATE);
+  applyTargetResetPolicy(INITIAL_STATE);
   applyTicketPolicy(INITIAL_STATE);
   const now = new Date().toISOString();
   await env.DB.prepare("INSERT INTO app_state (id, version, data, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)")
@@ -1243,6 +1353,8 @@ async function handleApi(request, env, pathname) {
     // Reaplique o escopo corporativo no servidor para impedir que clientes antigos
     // ou payloads manipulados reintroduzam produtos e operadores fora de ES/VRA/FAM.
     applyOperatorPolicy(body.state);
+    applyCanionPolicy(body.state);
+    applyTargetResetPolicy(body.state);
     applyProductPolicy(body.state);
     const nextVersion = current.version + 1;
     const now = new Date().toISOString();
@@ -1282,10 +1394,10 @@ export default {
       if (url.pathname === "/eap-official-icon-v2-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/eap-official-icon-v2-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/eap-official-icon-v2-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
-      if (url.pathname === "/eap-app-icon-32.png") return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
-      if (url.pathname === "/eap-app-icon-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
-      if (url.pathname === "/eap-app-icon-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
-      if (url.pathname === "/eap-app-icon-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+      if (["/eap-app-icon-32.png","/eap-rounded-icon-v4-32.png"].includes(url.pathname)) return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": "no-cache, must-revalidate", "x-eap-icon-release": RELEASE } });
+      if (["/eap-app-icon-64.png","/eap-rounded-icon-v4-64.png"].includes(url.pathname)) return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": "no-cache, must-revalidate", "x-eap-icon-release": RELEASE } });
+      if (["/eap-app-icon-192.png","/eap-rounded-icon-v4-192.png"].includes(url.pathname)) return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "no-cache, must-revalidate", "x-eap-icon-release": RELEASE } });
+      if (["/eap-app-icon-512.png","/eap-rounded-icon-v4-512.png"].includes(url.pathname)) return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": "no-cache, must-revalidate", "x-eap-icon-release": RELEASE } });
       if (url.pathname === "/eap-factory-2026-32.png") return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
       if (url.pathname === "/eap-factory-2026-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
       if (url.pathname === "/eap-factory-2026-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });

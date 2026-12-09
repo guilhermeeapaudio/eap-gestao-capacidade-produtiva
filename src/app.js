@@ -125,7 +125,7 @@
     const lowPower=saveData||memory<=4||cores<=4;
     return {lowPower,canvasRatio:lowPower?1.15:1.5,motionFrameMs:lowPower?50:33,particleCount:lowPower?150:300};
   })();
-  let state, lastSyncedSnapshot = "", version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, twinAnimationStop, twinScene, modalReturnFocus, deferredInstallPrompt, appearance = clone(DEFAULT_APPEARANCE), shellBound=false, renderCache=null;
+  let state, lastSyncedSnapshot = "", version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, twinAnimationStop, twinScene, modalReturnFocus, deferredInstallPrompt, appearance = clone(DEFAULT_APPEARANCE), shellBound=false, renderCache=null, stateSyncTimer=null, stateSyncInFlight=false, persistInFlight=false;
   const launchView = new URLSearchParams(location.search).get("view");
   const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light", settingsTab:"personal", treeQuery: "", treeDemand: null, treeRoute: "all", treeResource: "all", treeOperator: "all", treeMode: "detail", operationQuery: "", operationPage: 1, productQuery: "", operatorStatus:"active", capacityQuery: "", capacityPage: 1, planningQuery:"", planningPage:1, studyQuery:"", studyTab:"overview", studyId:null, ticketTab:"mine", ticketQuery:"", ticketStatus:"all", ticketCategory:"all", ticketSector:"all", ticketPriority:"all", ticketResponsible:"all", ticketDeletedFrom:"", ticketDeletedTo:"", ticketDeletedBy:"all", ticketRequester:"all", twinOperationId:null, twinOperatorId:null, twinLastMove:null, twinExplicitProductIds:null, twinProductIds:null, twinPendingProductId:null };
   const assistantContext = { productId: null, operationId: null };
@@ -245,7 +245,7 @@
       const preferred=launchView||workspacePreferences().startView;
       if (preferred && NAV.some(item=>item[0]===preferred)&&(allowedNavigationIds().includes(preferred)||REQUIRED_NAV_ITEMS.has(preferred))) ui.view=preferred;
       particleStop?.(); entryBeamStop?.(); $("#entry").hidden = true; $("#app").hidden = false; setAssistantAvailability(true);
-      setupShell(); initAssistant(); render();
+      setupShell(); initAssistant(); render(); startStateSync();
     } catch (error) {
       $("#entry-welcome").hidden = true; $("#login-error").textContent = error.message; $("#login-error").hidden = false;
     }
@@ -568,7 +568,7 @@
 
   async function persist(summary, meta = {}) {
     if(!navigator.onLine){if(lastSyncedSnapshot)state=JSON.parse(lastSyncedSnapshot);setSaveState("error","Sem conexão · alterações bloqueadas");toast("A alteração não foi aplicada. Reconecte-se para gravar no D1.","error");render();return;}
-    clearTimeout(saveTimer); setSaveState("saving", "Salvando no D1…");
+    clearTimeout(saveTimer); persistInFlight=true; setSaveState("saving", "Salvando no D1…");
     try {
       const response = await fetch("/api/state", {method:"PUT", headers:{"content-type":"application/json"}, body:JSON.stringify({state, version, summary, ...meta})});
       const data = await response.json();
@@ -578,6 +578,30 @@
       version = data.version; lastSyncedSnapshot=JSON.stringify(state); setSaveState("", "Sincronizado · versão " + version); if(!meta.silent)toast(summary, "success");
       saveTimer = setTimeout(() => setSaveState("", "Sincronizado"), 3500);
     } catch (error) { if(lastSyncedSnapshot)state=JSON.parse(lastSyncedSnapshot);setSaveState("error", "Falha na sincronização"); toast(error.message, "error");render(); }
+    finally { persistInFlight=false; }
+  }
+
+  async function refreshStateFromServer() {
+    if (!state || !navigator.onLine || document.visibilityState !== "visible" || persistInFlight || stateSyncInFlight) return;
+    stateSyncInFlight = true;
+    try {
+      const response = await fetch("/api/bootstrap", { cache:"no-store" });
+      if (response.status === 401) return sessionExpired();
+      if (!response.ok) return;
+      const data = await response.json();
+      if (Number(data.version || 0) <= Number(version || 0)) return;
+      state = data.state; state.studies ||= []; state.tickets ||= []; state.ticketCategories ||= []; state.ticketTags ||= []; state.ticketNotifications ||= [];
+      lastSyncedSnapshot = JSON.stringify(state); version = data.version; audit = data.audit || audit; currentUser = data.user || currentUser;
+      setupShell(); render(); setSaveState("", "Sincronizado · versão " + version);
+    } catch {}
+    finally { stateSyncInFlight = false; }
+  }
+
+  function startStateSync() {
+    if (stateSyncTimer) return;
+    stateSyncTimer = setInterval(refreshStateFromServer, 30000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshStateFromServer(); });
+    addEventListener("online", refreshStateFromServer);
   }
 
   async function logout() {
@@ -725,18 +749,23 @@
   }
   function productReadiness(product) {
     const routes=activeRoutesFor(product.id),route=routes.find(item=>item.isCapacityRoute)||routes[0],ops=route?orderedRouteOperations(route.id):[],validOps=ops.filter(item=>Number(item.seconds)>0&&item.resourceId&&item.workCenterId),allocations=ops.filter(item=>operationOperatorIds(item).length),qualified=ops.filter(item=>qualifiedOperators(item).length),checks=[
-      ["Roteiro ativo",Boolean(route),route?route.name:"Nenhum roteiro ativo"],
-      ["Operações válidas",ops.length>0&&validOps.length===ops.length,ops.length?validOps.length+" de "+ops.length+" completas":"Sem operações"],
-      ["Tempos de ciclo",ops.length>0&&ops.every(item=>Number(item.seconds)>0),ops.filter(item=>Number(item.seconds)>0).length+" de "+ops.length+" validados"],
-      ["Recursos e centros",ops.length>0&&ops.every(item=>item.resourceId&&item.workCenterId),ops.filter(item=>item.resourceId&&item.workCenterId).length+" de "+ops.length+" vinculados"],
-      ["Demanda",Number(product.demandDaily)>0,Number(product.demandDaily)>0?fmt(product.demandDaily)+" un./dia":"Não informada"],
-      ["Operadores alocados",ops.length>0&&allocations.length===ops.length,allocations.length+" de "+ops.length+" operações"],
-      ["Cobertura de habilidade",ops.length>0&&qualified.length===ops.length,qualified.length+" de "+ops.length+" operações"]
+      ["Roteiro ativo",Boolean(route),route?route.name:"Nenhum roteiro ativo","Cadastre ou ative um roteiro compatível em Cadastros › Operações."],
+      ["Operações válidas",ops.length>0&&validOps.length===ops.length,ops.length?validOps.length+" de "+ops.length+" completas":"Sem operações","Complete sequência, descrição e vínculos das operações do roteiro."],
+      ["Tempos de ciclo",ops.length>0&&ops.every(item=>Number(item.seconds)>0),ops.filter(item=>Number(item.seconds)>0).length+" de "+ops.length+" validados","Informe o tempo padrão de cada operação no cadastro de Operações."],
+      ["Recursos e centros",ops.length>0&&ops.every(item=>item.resourceId&&item.workCenterId),ops.filter(item=>item.resourceId&&item.workCenterId).length+" de "+ops.length+" vinculados","Vincule recurso ativo e centro de trabalho a cada operação."],
+      ["Meta de produção",Number(product.demandDaily)>0,Number(product.demandDaily)>0?fmt(product.demandDaily)+" un./dia":"Pendente de definição","Abra Planejamento e demanda, pesquise o produto e informe a meta diária, semanal ou mensal."],
+      ["Operadores alocados",ops.length>0&&allocations.length===ops.length,allocations.length+" de "+ops.length+" operações","Alocar operadores no Gêmeo Digital ou no Simulador de Cenários."],
+      ["Cobertura de habilidade",ops.length>0&&qualified.length===ops.length,qualified.length+" de "+ops.length+" operações","Atualize as habilitações na Matriz de Habilidades."]
     ];
     const passed=checks.filter(item=>item[1]).length,score=Math.round(passed/checks.length*100),blocking=!route||!ops.length||!validOps.length;
     return {routes,route,ops,checks,score,status:blocking?"Bloqueado":score>=85?"Apto":"Com ressalvas",tone:blocking?"bad":score>=85?"":"warn"};
   }
   function unknownValue(label="Não informado") { return '<span class="unknown-value">'+esc(label)+'</span>'; }
+  function missingDemandNotice(products, context="esta análise") {
+    const rows=(products||[]).filter(product=>!(Number(product.demandDaily)>0||Number(product.demandWeekly)>0||Number(product.demandMonthly)>0));
+    if(!rows.length)return "";
+    return '<div class="callout warn dependency-guidance"><span>!</span><div><strong>Metas pendentes em '+fmt(rows.length)+' produto(s)</strong><p>Os cálculos de '+esc(context)+' ficam sem comparação de atendimento até o preenchimento. Para habilitar: 1) abra Planejamento e demanda; 2) pesquise o produto; 3) informe a meta desejada; 4) aguarde o indicador “Sincronizado”.</p></div></div>';
+  }
 
   function render() {
     renderCache={capacity:new Map(),routeValidation:new Map(),activeRoutes:new Map(),visibleProducts:new Map(),visibleOperations:new Map(),alerts:new Map(),indexes:null,manufacturingProducts:null,operationalOperators:null};
@@ -760,10 +789,37 @@
     enhanceTables();
     if (ui.view === "dashboard") dashboardVisualStop = startDashboardVisuals();
     if (ui.view === "settings") syncAppearanceControls();
-    if (ui.view === "digitalTwin") initDigitalTwin();
+    if (ui.view === "digitalTwin") { initDigitalTwin(); initTwinProductSearch(); }
     $("#sidebar").classList.remove("mobile-open");
     if (ui.view === "structure") setTimeout(enableMapDragging);
     renderCache=null;
+  }
+
+  function initTwinProductSearch() {
+    const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const setups=[
+      {select:$("#twin-product-add"),compact:false,label:"Pesquisar produto ou componente",placeholder:"Digite o código ou a descrição"},
+      {select:$("#twin-layout-product-add"),compact:true,label:"Pesquisar produto",placeholder:"Código ou descrição"}
+    ];
+    for(const setup of setups){
+      const select=setup.select;if(!select||select.dataset.searchReady)continue;
+      select.dataset.searchReady="true";
+      const field=document.createElement(setup.compact?"label":"div");
+      field.className=setup.compact?"twin-live-product-search":"twin-product-search";
+      if(setup.compact)field.append(document.createTextNode(setup.label));
+      else field.innerHTML='<label>'+esc(setup.label)+'</label>';
+      const input=document.createElement("input");
+      input.type="search";input.placeholder=setup.placeholder;input.autocomplete="off";input.setAttribute("aria-label",setup.label);
+      field.append(input);
+      const host=setup.compact?select.closest(".twin-live-fields"):select.closest(".twin-add-product");
+      host?.parentNode?.insertBefore(field,host);
+      input.addEventListener("input",()=>{
+        const query=normalize(input.value).trim();let matches=0;
+        [...select.options].forEach((option,index)=>{if(!index)return;const visible=!query||normalize(option.textContent).includes(query);option.hidden=!visible;option.disabled=!visible;if(visible)matches+=1;});
+        select.value="";ui.twinPendingProductId=null;
+        select.options[0].textContent=query?(matches?"Selecione entre "+matches+" resultado(s)":"Nenhum produto encontrado"):(setup.compact?"Selecione":"Selecione um item");
+      });
+    }
   }
 
   const intro = (title, description, actions = "") => '<div class="page-intro"><div><h2>' + esc(title) + '</h2>' + (description ? '<p>' + esc(description) + '</p>' : '') + '</div><div class="actions">' + actions + '</div></div>';
@@ -947,7 +1003,7 @@
     else if(ui.studyTab==="capacity") body='<div class="study-cards"><article class="card study-card"><span>CAPACIDADE TEÓRICA</span><strong>'+fmt(capacity.theoretical)+'</strong><small>unidades por dia</small></article><article class="card study-card"><span>DEMANDA DIÁRIA</span><strong>'+(capacity.demand?fmt(capacity.demand):"—")+'</strong><small>'+(capacity.demand?"unidades planejadas":"não informada")+'</small></article><article class="card study-card"><span>ATENDIMENTO</span><strong>'+(capacity.demand?pct(capacity.attendance):"—")+'</strong><small>'+(capacity.demand?"capacidade ÷ demanda":"não calculado")+'</small></article></div><section class="card" style="margin-top:12px"><div class="card-head"><div><h3>Memória técnica</h3><p>Resultado calculado somente com operações, recursos e vínculos válidos.</p></div><button class="btn secondary small" data-detail="capacity" data-id="'+product.id+'">Abrir fórmula</button></div><div class="card-body"><div class="mini-stat"><span>Restrição principal</span><strong>'+esc(capacity.bottleneck?.name||"Dados insuficientes")+'</strong></div><div class="mini-stat"><span>Eficiência aplicada</span><strong>'+pct(capacity.efficiency)+'</strong></div><div class="mini-stat"><span>Operações incompletas</span><strong>'+fmt(capacity.incomplete.length)+'</strong></div><div class="mini-stat"><span>Saldo</span><strong>'+(capacity.demand?(capacity.difference>=0?"+":"")+fmt(capacity.difference)+" un.":"Não calculado")+'</strong></div></div></section>';
     else if(ui.studyTab==="scenarios") {const scenarios=state.scenarios.filter(item=>item.productId===product.id);body='<section class="card"><div class="card-head"><div><h3>Cenários vinculados ao produto</h3><p>Hipóteses isoladas, sem alteração do roteiro oficial.</p></div><button class="btn teal small" data-action="new-scenario">Novo cenário</button></div><div class="scenario-board">'+(scenarios.map(scenario=>{const result=scenarioResult(scenario);return '<button class="scenario" data-select-scenario="'+scenario.id+'" data-view="simulator"><div class="scenario-head"><strong>'+esc(scenario.name)+'</strong>'+statusBadge(scenario.status)+'</div><div class="scenario-body"><div class="mini-stat"><span>Capacidade</span><strong>'+fmt(result.theoretical)+'</strong></div><div class="mini-stat"><span>Atendimento</span><strong>'+(result.demand?pct(result.attendance):"N/I")+'</strong></div></div></button>';}).join("")||'<div class="empty">Nenhum cenário criado.</div>')+'</div></section>';}
     else if(ui.studyTab==="history") {const rows=(audit||[]).filter(item=>item.entity_id===product.id||studies.some(study=>study.id===item.entity_id)).slice(0,30);body='<section class="card"><div class="card-head"><div><h3>Rastreabilidade do estudo</h3><p>Alterações relacionadas ao produto e aos casos salvos.</p></div></div><div class="timeline">'+(rows.map(item=>'<div class="timeline-item"><time>'+new Date(item.created_at).toLocaleString("pt-BR")+'</time><span class="timeline-dot"></span><div class="timeline-content"><strong>'+esc(item.summary)+'</strong><p>'+esc(item.actor_email||"Sistema")+'</p></div></div>').join("")||'<div class="empty">Nenhum evento específico registrado.</div>')+'</div></section>';}
-    else body='<div class="readiness-grid">'+readiness.checks.map(check=>'<article class="readiness-check '+(check[1]?"":"warn")+'"><i>'+(check[1]?"✓":"!")+'</i><div><strong>'+esc(check[0])+'</strong><small>'+esc(check[2])+'</small></div></article>').join("")+'</div><section class="card" style="margin-top:14px"><div class="card-head"><div><h3>Casos salvos</h3><p>Separe objetivos, demandas e decisões sem misturar análises.</p></div><button class="btn teal small" data-action="new-study">＋ Novo estudo</button></div><div class="table-wrap"><table><thead><tr><th>Estudo</th><th>Objetivo</th><th>Período</th><th>Demanda</th><th>Status</th><th>Atualização</th></tr></thead><tbody>'+(studies.map(study=>'<tr><td><button class="btn ghost small" data-study-select="'+study.id+'"><strong>'+esc(study.name)+'</strong></button></td><td>'+esc(study.objective||"Não informado")+'</td><td>'+esc(study.period||"Diário")+'</td><td>'+fmt(study.demand||0)+'</td><td>'+statusBadge(study.status||"Rascunho")+'</td><td>'+new Date(study.updatedAt||study.createdAt).toLocaleString("pt-BR")+'</td></tr>').join("")||'<tr><td colspan="6"><div class="empty">Nenhum caso salvo para este produto.</div></td></tr>')+'</tbody></table></div></section>';
+    else body='<div class="readiness-grid">'+readiness.checks.map(check=>'<article class="readiness-check '+(check[1]?"":"warn")+'"><i>'+(check[1]?"✓":"!")+'</i><div><strong>'+esc(check[0])+'</strong><small>'+esc(check[2])+'</small>'+(!check[1]&&check[3]?'<em>'+esc(check[3])+'</em>':'')+'</div></article>').join("")+'</div><section class="card" style="margin-top:14px"><div class="card-head"><div><h3>Casos salvos</h3><p>Separe objetivos, demandas e decisões sem misturar análises.</p></div><button class="btn teal small" data-action="new-study">＋ Novo estudo</button></div><div class="table-wrap"><table><thead><tr><th>Estudo</th><th>Objetivo</th><th>Período</th><th>Demanda</th><th>Status</th><th>Atualização</th></tr></thead><tbody>'+(studies.map(study=>'<tr><td><button class="btn ghost small" data-study-select="'+study.id+'"><strong>'+esc(study.name)+'</strong></button></td><td>'+esc(study.objective||"Não informado")+'</td><td>'+esc(study.period||"Diário")+'</td><td>'+(Number(study.demand)>0?fmt(study.demand):unknownValue("Pendente"))+'</td><td>'+statusBadge(study.status||"Rascunho")+'</td><td>'+new Date(study.updatedAt||study.createdAt).toLocaleString("pt-BR")+'</td></tr>').join("")||'<tr><td colspan="6"><div class="empty">Nenhum caso salvo para este produto.</div></td></tr>')+'</tbody></table></div></section>';
     return intro("Estudos de capacidade","Workspace para preparar, comparar e documentar análises por produto.",'<button class="btn secondary" data-view="simulator">Abrir simulador</button><button class="btn teal" data-action="new-study">＋ Novo estudo</button>')+dataTrustPanel()+'<div class="study-layout"><aside class="card study-catalog"><div class="study-catalog-head"><h3>Produtos fabricados</h3><span>'+fmt(products.length)+' disponível(is)</span><input id="study-search" value="'+esc(ui.studyQuery)+'" placeholder="Código ou nome"></div><div class="study-product-list">'+products.map(item=>{const r=productReadiness(item);return '<button class="study-product '+(item.id===product.id?"active":"")+'" data-study-product="'+item.id+'"><strong>'+esc(item.code)+'</strong><span class="readiness-dot '+r.tone+'"></span><small>'+esc(item.name)+'</small></button>';}).join("")+'</div></aside><main class="study-main"><section class="card study-hero"><div><span class="eyebrow">'+esc(companyOf(product.companyId)?.code||"EAP")+' · '+esc(product.type)+'</span><h2>'+esc(product.code+' · '+product.name)+'</h2><p>'+(selected?'Estudo ativo: '+esc(selected.name):'Selecione ou crie um caso para registrar premissas e decisões.')+'</p></div><div class="readiness-score"><strong>'+readiness.score+'%</strong><span>'+esc(readiness.status)+'</span></div></section><nav class="study-tabs" aria-label="Seções do estudo">'+tabs.map(tab=>'<button class="'+(ui.studyTab===tab[0]?"active":"")+'" data-study-tab="'+tab[0]+'">'+tab[1]+'</button>').join("")+'</nav>'+body+'</main></div>';
   }
 
@@ -1075,7 +1131,39 @@
   function twinLoadCamera(){try{const saved=JSON.parse(localStorage.getItem(twinCameraStorageKey())||"null");return saved&&Object.keys(TWIN_CAMERA_DEFAULT).every(key=>Number.isFinite(Number(saved[key])))?{...TWIN_CAMERA_DEFAULT,...saved}:{...TWIN_CAMERA_DEFAULT};}catch{return {...TWIN_CAMERA_DEFAULT};}}
   function twinRememberCamera(scene=twinScene){if(!scene)return;const source=scene.target||scene,value={};for(const key of Object.keys(TWIN_CAMERA_DEFAULT))value[key]=Number(source[key]);try{localStorage.setItem(twinCameraStorageKey(),JSON.stringify(value));}catch{}}
   function twinSetCamera(values,preset=""){if(!twinScene)return;const scene=twinScene;scene.target={...(scene.target||TWIN_CAMERA_DEFAULT),...values};scene.target.zoom=Math.max(.5,Math.min(2.35,scene.target.zoom));scene.target.tilt=Math.max(.26,Math.min(1.46,scene.target.tilt));if(preset)$$('[data-twin-camera]').forEach(button=>button.classList.toggle('active',button.dataset.twinCamera===preset));twinRememberCamera(scene);scene.requestDraw?.(520);}
-  function twinCamera(command){if(!twinScene)return;const scene=twinScene,target={...(scene.target||scene)},leavingWalk=["aerial","top","reset","mezzanine","iso","warehouse","selected","walk-exit"].includes(command);if(leavingWalk&&command!=="walk"){scene.mode="orbit";scene.walk?.keys?.clear();scene.wrap.classList.remove("is-walk-mode");if(document.pointerLockElement===scene.canvas)document.exitPointerLock?.();}if(command==="zoom-in")target.zoom*=1.16;if(command==="zoom-out")target.zoom*=.86;if(command==="rotate-left"||command==="left")target.yaw-=.28;if(command==="rotate-right"||command==="right")target.yaw+=.28;if(command==="pan-left")target.panX-=70;if(command==="pan-right")target.panX+=70;if(command==="aerial"||command==="top"||command==="reset"||command==="walk-exit")Object.assign(target,TWIN_CAMERA_DEFAULT);if(command==="mezzanine"||command==="iso")Object.assign(target,{tilt:.82,yaw:-.48,zoom:.92,panX:0,panY:35,centerX:0,centerZ:0});if(command==="walk"){scene.mode="walk";scene.walk||={x:0,z:-8.7,height:1.65,heading:0,look:0,keys:new Set()};scene.wrap.classList.add("is-walk-mode");Object.assign(target,{tilt:.34,yaw:scene.walk.heading,zoom:2.18,panX:0,panY:112+(scene.walk.height-1.65)*42,centerX:scene.walk.x,centerZ:scene.walk.z});scene.canvas.focus({preventScroll:true});toast("Passeio livre ativado · use WASD ou setas e arraste o mouse para olhar.","success");}if(command==="warehouse")Object.assign(target,{tilt:1.18,yaw:0,zoom:1.48,panX:50,panY:0,centerX:-3.55,centerZ:-2});if(command==="selected"){const station=scene.stations.find(item=>item.operationId===ui.twinOperationId);if(!station)return toast("Selecione primeiro um recurso no ambiente ou no roteiro.","error");Object.assign(target,{tilt:.58,zoom:1.88,panX:0,panY:42,centerX:station.item.x,centerZ:station.item.z});}twinSetCamera(target,["aerial","mezzanine","walk","warehouse","selected"].includes(command)?command:command==="walk-exit"?"aerial":"");}
+  function twinCamera(command){
+    if(!twinScene)return;
+    const scene=twinScene,target={...(scene.target||scene)},leavingWalk=["aerial","top","reset","mezzanine","iso","warehouse","selected","walk-exit"].includes(command);
+    if(leavingWalk&&command!=="walk"){
+      scene.mode="orbit";scene.walk?.keys?.clear();scene.wrap.classList.remove("is-walk-mode","walk-collision");
+      if(document.pointerLockElement===scene.canvas)document.exitPointerLock?.();
+    }
+    if(command==="zoom-in")target.zoom*=1.16;
+    if(command==="zoom-out")target.zoom*=.86;
+    if(command==="rotate-left"||command==="left")target.yaw-=.28;
+    if(command==="rotate-right"||command==="right")target.yaw+=.28;
+    if(command==="pan-left")target.panX-=70;
+    if(command==="pan-right")target.panX+=70;
+    if(command==="aerial"||command==="top"||command==="reset"||command==="walk-exit")Object.assign(target,TWIN_CAMERA_DEFAULT);
+    if(command==="mezzanine"||command==="iso")Object.assign(target,{tilt:.82,yaw:-.48,zoom:.92,panX:0,panY:35,centerX:0,centerZ:0});
+    if(command==="walk"){
+      scene.mode="walk";
+      scene.walk||={x:0,z:-9.35,height:1.65,heading:0,look:0,keys:new Set()};
+      scene.ensureWalkSpawn?.();
+      scene.wrap.classList.add("is-walk-mode");
+      Object.assign(target,{tilt:.31,yaw:scene.walk.heading,zoom:2.28,panX:0,panY:118+(scene.walk.height-1.65)*42,centerX:scene.walk.x,centerZ:scene.walk.z});
+      scene.canvas.focus({preventScroll:true});
+      scene.updateWalkHud?.();
+      toast("Passeio livre ativado · caminhe com WASD, setas ou os controles na tela.","success");
+    }
+    if(command==="warehouse")Object.assign(target,{tilt:1.18,yaw:0,zoom:1.48,panX:50,panY:0,centerX:-3.55,centerZ:-2});
+    if(command==="selected"){
+      const station=scene.stations.find(item=>item.operationId===ui.twinOperationId);
+      if(!station)return toast("Selecione primeiro um recurso no ambiente ou no roteiro.","error");
+      Object.assign(target,{tilt:.58,zoom:1.88,panX:0,panY:42,centerX:station.item.x,centerZ:station.item.z});
+    }
+    twinSetCamera(target,["aerial","mezzanine","walk","warehouse","selected"].includes(command)?command:command==="walk-exit"?"aerial":"");
+  }
   function twinFocusArea(areaId){if(!twinScene)return;const area=EAP_TWIN_LAYOUT.zones.find(item=>item.id===areaId);if(!area)return;twinSetCamera({centerX:area.x,centerZ:area.z,zoom:1.48,tilt:.68,panX:0,panY:30});$$('[data-twin-area]').forEach(button=>button.classList.toggle('active',button.dataset.twinArea===areaId));}
   function twinAssignOperator(operationId,operatorId){
     if(!can("manage_operations"))return toast("Seu perfil pode consultar o Gêmeo Digital, mas não alterar cenários.","error");
@@ -1124,15 +1212,40 @@
   function initDigitalTwin(){
     const canvas=$("#digital-twin-canvas"),wrap=$("#digital-twin-wrap");if(!canvas||!wrap)return;
     const product=state.products.find(item=>item.id===ui.productId),products=twinSelectedProducts(product),scenario=twinEnsureScenario(product,false,products),metrics=twinMetrics(products,scenario),ctx=canvas.getContext("2d"),inspector=$("#twin-scene-inspector"),compass=$("#twin-compass"),layout=EAP_TWIN_LAYOUT,camera=twinLoadCamera();
-    const scene=twinScene={canvas,ctx,wrap,metrics,...camera,target:{...camera},stations:[],hits:[],pointers:new Map(),dragging:false,gesture:null,mode:"orbit",dragMode:"orbit",lastX:0,lastY:0,moved:false,inspectorPinned:false,walk:{x:0,z:-8.7,height:1.65,heading:0,look:0,keys:new Set()}};
-    const walkHud=document.createElement("div");walkHud.className="twin-walk-hud";walkHud.setAttribute("aria-label","Controles do passeio em primeira pessoa");walkHud.innerHTML='<div><span>PASSEIO LIVRE</span><strong>WASD / setas para caminhar · mouse para olhar</strong><small>R / F ajusta a altura · Shift acelera · colisões ativas</small></div><div class="twin-walk-pad"><button data-twin-walk-key="w">W</button><button data-twin-walk-key="a">A</button><button data-twin-walk-key="s">S</button><button data-twin-walk-key="d">D</button></div><button class="twin-pointer-lock" data-twin-walk-pointer>Capturar mouse</button><button class="twin-walk-exit" data-twin-camera="walk-exit">Voltar à visão geral</button>';wrap.appendChild(walkHud);
+    const scene=twinScene={canvas,ctx,wrap,metrics,...camera,target:{...camera},stations:[],hits:[],pointers:new Map(),dragging:false,gesture:null,mode:"orbit",dragMode:"orbit",lastX:0,lastY:0,moved:false,inspectorPinned:false,walk:{x:0,z:-9.35,height:1.65,heading:0,look:0,keys:new Set()}};
+    const walkHud=document.createElement("div");walkHud.className="twin-walk-hud";walkHud.setAttribute("aria-label","Controles do passeio em primeira pessoa");walkHud.innerHTML='<div><span>PASSEIO LIVRE · CAMINHADA ATIVA</span><strong>WASD / setas para caminhar · arraste para olhar</strong><small><b id="twin-walk-position">Entrada da fábrica</b> · Shift acelera · R/F ajusta altura · Esc sai</small></div><div class="twin-walk-pad" aria-label="Controles direcionais"><button type="button" data-twin-walk-key="w" aria-label="Caminhar para frente">W</button><button type="button" data-twin-walk-key="a" aria-label="Mover para a esquerda">A</button><button type="button" data-twin-walk-key="s" aria-label="Caminhar para trás">S</button><button type="button" data-twin-walk-key="d" aria-label="Mover para a direita">D</button></div><button class="twin-pointer-lock" type="button" data-twin-walk-pointer>Olhar com o mouse</button><button class="twin-walk-exit" type="button" data-twin-camera="walk-exit">Voltar à visão geral</button>';wrap.appendChild(walkHud);
     const stationModels=new Set(["qc","bench","machine","chamber","oven","packer","arch","sealer"]),unusedRows=[...metrics.rows],usedItems=new Set(),norm=value=>normalizedKey(String(value||"")).replace(/[^a-z0-9]/g,"");
     const findRow=item=>{let index=unusedRows.findIndex(row=>{const targets=[row.resource?.code,row.resource?.name].map(norm).filter(Boolean);return item.resource&&targets.some(value=>value===norm(item.resource)||value.includes(norm(item.resource))||norm(item.resource).includes(value));});if(index<0&&item.center)index=unusedRows.findIndex(row=>{const center=norm(row.workCenter?.name);return center&&(center.includes(norm(item.center))||norm(item.center).includes(center));});if(index<0&&stationModels.has(item.model))index=unusedRows.findIndex(()=>true);return index<0?null:unusedRows.splice(index,1)[0];};
     const physicalItems=layout.items.map(item=>{const row=stationModels.has(item.model)?findRow(item):null;if(row)usedItems.add(item.id);return {...item,row};});
     const profiles={rack:[1.9,.82,3.25],pallet:[.9,.72,.62],forklift:[.7,1.18,1.15],cone:[.28,.28,.58],conveyor:[.76,4.6,.82],qc:[1.58,.94,1.62],bench:[1.55,.92,1.5],machine:[1.05,.88,1.58],shelf:[1.08,.68,1.85],chamber:[1.3,1.2,2.25],cart:[.9,.62,1.02],oven:[.98,2.35,1.5],packer:[1.18,1.42,1.05],arch:[1.05,.92,1.28],sealer:[.92,1.35,1.58]};
-    const walkBlocked=(x,z)=>{const radius=.22;if(x<-4.72||x>4.72||z<-9.72||z>9.72)return true;return physicalItems.some(item=>{const [w,d]=profiles[item.model]||[1,1],c=Math.cos(-(item.r||0)),s=Math.sin(-(item.r||0)),dx=x-item.x,dz=z-item.z,lx=dx*c-dz*s,lz=dx*s+dz*c;return Math.abs(lx)<w/2+radius&&Math.abs(lz)<d/2+radius;});};
+    const walkBlocked=(x,z)=>{const radius=.18;if(x<-4.72||x>4.72||z<-9.72||z>9.72)return true;return physicalItems.some(item=>{const [w,d]=profiles[item.model]||[1,1],c=Math.cos(-(item.r||0)),s=Math.sin(-(item.r||0)),dx=x-item.x,dz=z-item.z,lx=dx*c-dz*s,lz=dx*s+dz*c;return Math.abs(lx)<w/2+radius&&Math.abs(lz)<d/2+radius;});};
+    const walkSpawns=[
+      {x:0,z:-9.35,heading:0,label:"Entrada da fábrica"},
+      {x:.82,z:-8.9,heading:0,label:"Corredor da expedição"},
+      {x:1.15,z:-6.35,heading:0,label:"Corredor central"},
+      {x:1.25,z:-3.3,heading:0,label:"Linha de montagem"},
+      {x:1.15,z:3.2,heading:0,label:"Corredor de qualidade"}
+    ];
+    scene.ensureWalkSpawn=()=>{
+      if(!Number.isFinite(scene.walk.x)||!Number.isFinite(scene.walk.z)||walkBlocked(scene.walk.x,scene.walk.z)){
+        const spawn=walkSpawns.find(point=>!walkBlocked(point.x,point.z))||{x:0,z:-9.45,heading:0,label:"Entrada da fábrica"};
+        Object.assign(scene.walk,spawn,{look:0,height:1.65});scene.walk.keys.clear();
+      }
+    };
+    const walkMove=(forward,side,distance)=>{
+      const length=Math.hypot(forward,side)||1,fx=Math.sin(scene.walk.heading),fz=Math.cos(scene.walk.heading),rx=Math.cos(scene.walk.heading),rz=-Math.sin(scene.walk.heading),dx=(fx*forward+rx*side)/length*distance,dz=(fz*forward+rz*side)/length*distance,nextX=scene.walk.x+dx,nextZ=scene.walk.z+dz;
+      let collided=false,moved=false;
+      if(!walkBlocked(nextX,scene.walk.z)){scene.walk.x=nextX;moved=true;}else collided=true;
+      if(!walkBlocked(scene.walk.x,nextZ)){scene.walk.z=nextZ;moved=true;}else collided=true;
+      wrap.classList.toggle("walk-collision",collided);
+      if(collided)setTimeout(()=>wrap.classList.remove("walk-collision"),360);
+      return moved;
+    };
+    scene.updateWalkHud=()=>{const label=walkHud.querySelector("#twin-walk-position"),zone=layout.zones.find(area=>Math.abs(scene.walk.x-area.x)<=area.w/2&&Math.abs(scene.walk.z-area.z)<=area.d/2);if(label)label.textContent=(zone?.name||"Corredor da fábrica")+" · X "+scene.walk.x.toFixed(1)+" · Z "+scene.walk.z.toFixed(1);};
+    scene.walkStep=(key,distance=.52)=>{const moves={w:[1,0],s:[-1,0],a:[0,-1],d:[0,1]},move=moves[key];if(!move)return;scene.ensureWalkSpawn();walkMove(move[0],move[1],distance);scene.target.centerX=scene.walk.x;scene.target.centerZ=scene.walk.z;scene.target.yaw=scene.walk.heading;scene.updateWalkHud();scene.requestDraw?.(240);};
+    scene.ensureWalkSpawn();
     let lastWalkFrame=performance.now();
-    const updateWalk=time=>{if(scene.mode!=="walk")return;const dt=Math.min(.04,Math.max(0,(time-lastWalkFrame)/1000));lastWalkFrame=time;const keys=scene.walk.keys,speed=(keys.has("shift")?3.1:1.75)*dt,forward=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0),side=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0);if(forward||side){const length=Math.hypot(forward,side)||1,fx=Math.sin(scene.walk.heading),fz=Math.cos(scene.walk.heading),rx=Math.cos(scene.walk.heading),rz=-Math.sin(scene.walk.heading),dx=(fx*forward+rx*side)/length*speed,dz=(fz*forward+rz*side)/length*speed,nextX=scene.walk.x+dx,nextZ=scene.walk.z+dz;let collided=false;if(!walkBlocked(nextX,scene.walk.z))scene.walk.x=nextX;else collided=true;if(!walkBlocked(scene.walk.x,nextZ))scene.walk.z=nextZ;else collided=true;wrap.classList.toggle("walk-collision",collided);}scene.target.centerX=scene.walk.x;scene.target.centerZ=scene.walk.z;scene.target.yaw=scene.walk.heading;scene.target.tilt=Math.max(.26,Math.min(.62,.34+scene.walk.look));scene.target.panY=112+(scene.walk.height-1.65)*42;};
+    const updateWalk=time=>{if(scene.mode!=="walk")return;const dt=Math.min(.04,Math.max(0,(time-lastWalkFrame)/1000));lastWalkFrame=time;const keys=scene.walk.keys,speed=(keys.has("shift")?3.1:1.75)*dt,forward=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0),side=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0);if(forward||side)walkMove(forward,side,speed);scene.target.centerX=scene.walk.x;scene.target.centerZ=scene.walk.z;scene.target.yaw=scene.walk.heading;scene.target.tilt=Math.max(.26,Math.min(.62,.31+scene.walk.look));scene.target.panY=118+(scene.walk.height-1.65)*42;scene.updateWalkHud();};
     const resize=()=>{const rect=wrap.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.floor(rect.width*ratio));canvas.height=Math.max(1,Math.floor(rect.height*ratio));canvas.style.width=rect.width+"px";canvas.style.height=rect.height+"px";ctx.setTransform(ratio,0,0,ratio,0,0);scene.width=rect.width;scene.height=rect.height;scene.draw?.();};
     const project=(x,z,y=0)=>{x-=scene.centerX;z-=scene.centerZ;const c=Math.cos(scene.yaw),s=Math.sin(scene.yaw),rx=x*c-z*s,rz=x*s+z*c,unit=Math.min(scene.width/14,scene.height/23)*scene.zoom;return {x:scene.width/2+scene.panX+rx*unit,y:scene.height*.5+scene.panY+(rz*Math.sin(scene.tilt)-y*Math.cos(scene.tilt)*1.62)*unit};};
     const polygon=(points,fill,stroke)=>{ctx.beginPath();points.forEach((point,index)=>index?ctx.lineTo(point.x,point.y):ctx.moveTo(point.x,point.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}};
@@ -1169,7 +1282,7 @@
     const animate=time=>{updateWalk(time);let moving=false;for(const key of cameraKeys){const delta=scene.target[key]-scene[key];if(Math.abs(delta)>=.0005)moving=true;scene[key]+=Math.abs(delta)<.0005?delta:delta*.16;}const walking=scene.mode==="walk"&&scene.walk.keys.size>0,shouldPaint=scene.needsDraw||moving||walking||time<animateUntil;if(document.visibilityState==="visible"&&shouldPaint&&time-lastFrame>=DEVICE_PROFILE.motionFrameMs){scene.draw(time);scene.needsDraw=false;lastFrame=time;if(compass)compass.style.setProperty("--twin-yaw",(-scene.yaw)+"rad");}if(moving||walking||time<animateUntil){raf=requestAnimationFrame(animate);}else{running=false;raf=0;}};
     scene.requestDraw=(duration=0)=>{scene.needsDraw=true;animateUntil=Math.max(animateUntil,performance.now()+duration);if(!running){running=true;raf=requestAnimationFrame(animate);}};
     const resumeTwin=()=>{if(document.visibilityState==="visible")scene.requestDraw(160);};
-    scene.requestDraw(420);const resizeObserver=new ResizeObserver(resize);twinAnimationStop=()=>{cancelAnimationFrame(raf);running=false;resizeObserver.disconnect();document.removeEventListener("keydown",walkKeyDown);document.removeEventListener("keyup",walkKeyUp);document.removeEventListener("mousemove",walkMouseMove);document.removeEventListener("visibilitychange",resumeTwin);twinRememberCamera(scene);if(twinScene===scene)twinScene=null;};document.addEventListener("visibilitychange",resumeTwin);resizeObserver.observe(wrap);resize();
+    scene.requestDraw(420);const resizeObserver=new ResizeObserver(resize);twinAnimationStop=()=>{cancelAnimationFrame(raf);running=false;resizeObserver.disconnect();document.removeEventListener("keydown",walkKeyDown);document.removeEventListener("keyup",walkKeyUp);document.removeEventListener("mousemove",walkMouseMove);document.removeEventListener("pointerlockchange",walkPointerLockChange);document.removeEventListener("visibilitychange",resumeTwin);twinRememberCamera(scene);if(twinScene===scene)twinScene=null;};document.addEventListener("visibilitychange",resumeTwin);resizeObserver.observe(wrap);resize();
     const nearest=event=>{const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top,hit=[...scene.hits].sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0],distance=hit?Math.hypot(hit.x-x,hit.y-y):Infinity;return hit&&distance<(hit.radius||24)?hit:null;};
     const setImmediateCamera=values=>{Object.assign(scene,values);Object.assign(scene.target,values);scene.requestDraw?.(120);};
     const gestureFromPointers=()=>{const points=[...scene.pointers.values()];if(points.length<2)return null;return {distance:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y),x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2};};
@@ -1184,8 +1297,11 @@
     const walkKeyUp=event=>{scene.walk.keys.delete(String(event.key||"").toLowerCase());scene.requestDraw?.(220);};
     const walkMouseMove=event=>{if(scene.mode!=="walk"||document.pointerLockElement!==canvas)return;scene.walk.heading+=event.movementX*.003;scene.walk.look=Math.max(-.08,Math.min(.26,scene.walk.look-event.movementY*.0025));scene.requestDraw?.(180);};
     document.addEventListener("keydown",walkKeyDown);document.addEventListener("keyup",walkKeyUp);document.addEventListener("mousemove",walkMouseMove);
-    walkHud.querySelector("[data-twin-walk-pointer]")?.addEventListener("click",()=>canvas.requestPointerLock?.());
-    walkHud.querySelectorAll("[data-twin-walk-key]").forEach(button=>{const key=button.dataset.twinWalkKey;const start=event=>{event.preventDefault();scene.walk.keys.add(key);scene.requestDraw?.(140);canvas.focus({preventScroll:true});};const stop=()=>{scene.walk.keys.delete(key);scene.requestDraw?.(180);};button.addEventListener("pointerdown",start);button.addEventListener("pointerup",stop);button.addEventListener("pointercancel",stop);button.addEventListener("pointerleave",stop);});
+    const pointerButton=walkHud.querySelector("[data-twin-walk-pointer]");
+    const walkPointerLockChange=()=>{if(pointerButton)pointerButton.textContent=document.pointerLockElement===canvas?"Mouse capturado · Esc libera":"Olhar com o mouse";};
+    document.addEventListener("pointerlockchange",walkPointerLockChange);
+    pointerButton?.addEventListener("click",()=>{canvas.focus({preventScroll:true});canvas.requestPointerLock?.();});
+    walkHud.querySelectorAll("[data-twin-walk-key]").forEach(button=>{const key=button.dataset.twinWalkKey;let pressedAt=0;const start=event=>{event.preventDefault();pressedAt=performance.now();scene.walk.keys.add(key);scene.requestDraw?.(180);canvas.focus({preventScroll:true});};const stop=event=>{event?.preventDefault?.();const quick=performance.now()-pressedAt<260;scene.walk.keys.delete(key);if(quick)scene.walkStep?.(key);else scene.requestDraw?.(180);};button.addEventListener("pointerdown",start);button.addEventListener("pointerup",stop);button.addEventListener("pointercancel",stop);button.addEventListener("pointerleave",event=>{if(event.buttons)stop(event);});});
     canvas.addEventListener("keydown",event=>{if(scene.mode==="walk")return;const commands={"+":"zoom-in","=":"zoom-in","-":"zoom-out","ArrowLeft":"pan-left","ArrowRight":"pan-right","q":"rotate-left","e":"rotate-right","0":"reset"},command=commands[event.key];if(!command)return;event.preventDefault();twinCamera(command);});
   }
 

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 
 const required = ["dist/server/index.js", "dist/.openai/hosting.json", "src/nomus-consistency-policy.json", "drizzle/0000_eap_core.sql", "drizzle/0001_eap_auth.sql"];
 for (const file of required) {
@@ -21,13 +22,13 @@ for (const marker of ["eap-shell-", "updateViaCache", "x-eap-release", "Aplicada
 for (const obsolete of ["eap-shell-v37", "?v=12-0", "?v=12-1", "__EAP_ASSET_VERSION__", "__EAP_RELEASE__", "EAP_UPDATE_READY", "SKIP_WAITING", "controllerchange"]) {
   if (worker.includes(obsolete)) throw new Error(`Referência obsoleta encontrada no artefato: ${obsolete}`);
 }
-for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v3", "roteiros-ativos-completos-compativeis-v1", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
+for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "walkSpawns", "scene.walkStep", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v3", "roteiros-ativos-completos-compativeis-v1", "linha-canion-removida-2026-12-09-v1", "metas-pendentes-2026-12-09-v1", "applyCanionPolicy", "applyTargetResetPolicy", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
   if (!worker.includes(marker)) throw new Error(`Recurso funcional ausente no artefato: ${marker}`);
 }
 for (const marker of ["renderAccessGroups", "accessGroupModal", "CURATED_THEME_IDS", "theme-dot-option", "Grupos e usuários", "Funções por grupos de usuários"]) {
   if (!client.includes(marker)) throw new Error(`Organização e personalização incompletas: ${marker}`);
 }
-for (const marker of ["eap-official-icon-v2-32.png", "eap-official-icon-v2-512.png", "eap-capacidade-produtiva-v3", "chamados-gestao-guilherme-jessica-v3", "skillMatrixArchived", "routeValidation"]) {
+for (const marker of ["eap-rounded-icon-v4-32.png", "eap-rounded-icon-v4-512.png", "eap-capacidade-produtiva-v3", "chamados-gestao-guilherme-jessica-v3", "skillMatrixArchived", "routeValidation", "initTwinProductSearch", "startStateSync"]) {
   if (!worker.includes(marker)) throw new Error(`Identidade ou validação produtiva ausente: ${marker}`);
 }
 for (const obsolete of ["Ajustes avançados", "Meu espaço de trabalho", "Categorias e subcategorias", "renderWorkspaceSettings", "workspaceNameModal"]) {
@@ -46,4 +47,16 @@ const invalidProducts = (nomus.data?.products || []).filter(product => !allowedC
 const invalidOperators = (nomus.data?.operators || []).filter(operator => !(operator.links || []).some(link => allowedCompanies.has(String(link.companyId || "").toLowerCase())));
 if (invalidProducts.length) throw new Error(`DataHub contém ${invalidProducts.length} produto(s) fora de ES, VRA e FAM.`);
 if (invalidOperators.length) throw new Error(`DataHub contém ${invalidOperators.length} operador(es) sem vínculo com ES, VRA ou FAM.`);
+
+function pngCornerAlphas(file) {
+  const bytes=readFileSync(file), signature=bytes.subarray(0,8).toString("hex");
+  if(signature!=="89504e470d0a1a0a")throw new Error(`PNG inválido: ${file}`);
+  let offset=8,width=0,height=0,colorType=0,bitDepth=0;const idat=[];
+  while(offset<bytes.length){const length=bytes.readUInt32BE(offset),type=bytes.subarray(offset+4,offset+8).toString("ascii"),data=bytes.subarray(offset+8,offset+8+length);offset+=12+length;if(type==="IHDR"){width=data.readUInt32BE(0);height=data.readUInt32BE(4);bitDepth=data[8];colorType=data[9];}if(type==="IDAT")idat.push(data);if(type==="IEND")break;}
+  if(bitDepth!==8||colorType!==6)throw new Error(`Ícone deve ser RGBA 8 bits: ${file}`);
+  const raw=inflateSync(Buffer.concat(idat)),bpp=4,stride=width*bpp,rows=[];let cursor=0,previous=Buffer.alloc(stride);
+  for(let y=0;y<height;y++){const filter=raw[cursor++],source=raw.subarray(cursor,cursor+stride),row=Buffer.alloc(stride);cursor+=stride;for(let x=0;x<stride;x++){const left=x>=bpp?row[x-bpp]:0,up=previous[x],upLeft=x>=bpp?previous[x-bpp]:0;let value=source[x];if(filter===1)value=(value+left)&255;else if(filter===2)value=(value+up)&255;else if(filter===3)value=(value+Math.floor((left+up)/2))&255;else if(filter===4){const p=left+up-upLeft,pa=Math.abs(p-left),pb=Math.abs(p-up),pc=Math.abs(p-upLeft);value=(value+(pa<=pb&&pa<=pc?left:pb<=pc?up:upLeft))&255;}row[x]=value;}rows.push(row);previous=row;}
+  return [rows[0][3],rows[0][(width-1)*4+3],rows[height-1][3],rows[height-1][(width-1)*4+3]];
+}
+for(const size of [32,64,192,512]){const alphas=pngCornerAlphas(`src/eap-app-icon-${size}.png`);if(alphas.some(value=>value!==0))throw new Error(`Ícone ${size}px ainda possui canto opaco: ${alphas.join(",")}`);}
 console.log(`OK: artefato Worker, PWA release ${release}, manifesto e migração validados.`);
