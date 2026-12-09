@@ -28,10 +28,12 @@
       ["tickets", "◌", "Chamados e solicitações", "tickets"]
     ]},
     {id:"administration",icon:"⚙",label:"Administração",items:[
-      ["pop", "?", "POP · Central de procedimentos"], ["settings", "⚙", "Configurações"]
+      ["pop", "?", "POP · Central de procedimentos"]
     ]}
   ];
-  const NAV = NAV_GROUPS.flatMap(group => group.items);
+  // Configurações permanece acessível exclusivamente pela engrenagem superior.
+  const AUXILIARY_VIEWS = [["settings", "⚙", "Configurações"]];
+  const NAV = [...NAV_GROUPS.flatMap(group => group.items), ...AUXILIARY_VIEWS];
   const REQUIRED_NAV_ITEMS = new Set(["dashboard","settings"]);
   const TITLES = Object.fromEntries(NAV.map(n => [n[0], n[2]]));
   const LEVELS = ["Não habilitado", "Em treinamento", "Habilitado", "Especialista"];

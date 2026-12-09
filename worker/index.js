@@ -1277,6 +1277,10 @@ export default {
       if (url.pathname === "/app.js") return new Response(CLIENT_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/manifest.webmanifest") return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "no-cache, must-revalidate", "x-eap-release": RELEASE } });
       if (url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache, no-store, must-revalidate", "service-worker-allowed": "/", "x-eap-release": RELEASE } });
+      if (url.pathname === "/eap-official-icon-v2-32.png") return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/eap-official-icon-v2-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/eap-official-icon-v2-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/eap-official-icon-v2-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/eap-app-icon-32.png") return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
       if (url.pathname === "/eap-app-icon-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" } });
       if (url.pathname === "/eap-app-icon-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
