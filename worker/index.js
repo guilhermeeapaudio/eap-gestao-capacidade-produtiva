@@ -25,9 +25,10 @@ const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
-const TICKET_POLICY_ID = "chamados-central-guilherme-v2";
+const TICKET_POLICY_ID = "chamados-gestao-guilherme-jessica-v3";
 const TICKET_ADMIN_EMAIL = "guilhermeeap.audio@gmail.com";
 const TICKET_ADMIN_NAME = "Guilherme Muniz";
+const TICKET_MANAGER_EMAILS = new Set([TICKET_ADMIN_EMAIL, "jessica@estranhoaudioparts.com.br"]);
 const TICKET_RESPONSIBLE_SECTOR = "PCP/Sistema";
 const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
 const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","op-assis","op-maria","op-leidiane","op-roberto","op-lucas","op-leonardo","op-emerson"]);
@@ -661,9 +662,9 @@ function applyTicketPolicy(state) {
   if (!Number.isFinite(Number(state.ticketCounter))) { state.ticketCounter = 0; changed = true; }
   if (initial) {
     for (const profile of state.users || []) {
-      const isGuilherme = String(profile.email || "").toLowerCase() === TICKET_ADMIN_EMAIL;
+      const isTicketManager = TICKET_MANAGER_EMAILS.has(String(profile.email || "").toLowerCase());
       const permissions = new Set(profile.permissionIds || []);
-      if (isGuilherme) permissions.add("manage_tickets"); else permissions.delete("manage_tickets");
+      if (isTicketManager) permissions.add("manage_tickets"); else permissions.delete("manage_tickets");
       profile.permissionIds = [...permissions];
     }
     for (const ticket of state.tickets) {
@@ -671,7 +672,7 @@ function applyTicketPolicy(state) {
       ticket.responsibleName = TICKET_ADMIN_NAME;
       if (ticket.status === "Concluído") ticket.status = "Resolvido";
     }
-    state.integrations.ticketPolicy = { policyId: TICKET_POLICY_ID, administratorEmail: TICKET_ADMIN_EMAIL, visibility: "solicitante-ou-guilherme", storage: "D1 + R2 privado", appliedAt: new Date().toISOString() };
+    state.integrations.ticketPolicy = { policyId: TICKET_POLICY_ID, administratorEmail: TICKET_ADMIN_EMAIL, managerEmails: [...TICKET_MANAGER_EMAILS], visibility: "solicitante-ou-gestores", storage: "D1 + R2 privado", appliedAt: new Date().toISOString() };
     changed = true;
   }
   return { changed, initial, summary: { tickets: state.tickets.length, categories: state.ticketCategories.length, tags: state.ticketTags.length } };
@@ -744,7 +745,7 @@ async function loadState(env) {
         if (resourcePolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "resource_policy", "resource", RESOURCE_POLICY_ID, "Recursos oficiais do Nomus aplicados. Códigos genéricos VRA-Rxx, FAM-Rxx e ES-Rxx foram retirados das análises e preservados somente para rastreabilidade histórica.", JSON.stringify(resourcePolicyResult.summary), now));
         if (ticketPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind("system", "system@eap", "ticket_policy", "ticket", TICKET_POLICY_ID, "Chamados centralizados em Guilherme Muniz. Todos os usuários podem abrir e consultar apenas solicitações próprias; somente Guilherme administra a fila completa.", JSON.stringify(ticketPolicyResult.summary), now));
+          .bind("system", "system@eap", "ticket_policy", "ticket", TICKET_POLICY_ID, "Chamados centralizados em Guilherme Muniz, com gestão de fila e Lixeira compartilhada com Jessica Rodrigues. Demais usuários consultam apenas solicitações próprias.", JSON.stringify(ticketPolicyResult.summary), now));
         if (audits.length) await env.DB.batch(audits);
         return { state, version: nextVersion, updatedAt: now, updatedBy: importResult.changed ? "datahub@eap" : "system-policy" };
       }
@@ -902,7 +903,7 @@ function changesGroupAdministration(currentGroups, nextGroups) {
   });
 }
 
-function ticketManager(profile) { return String(profile?.email || "").toLowerCase() === TICKET_ADMIN_EMAIL && profile?.status !== "Inativo"; }
+function ticketManager(profile) { return TICKET_MANAGER_EMAILS.has(String(profile?.email || "").toLowerCase()) && profile?.status !== "Inativo"; }
 function ticketVisibleTo(profile, ticket) {
   const email = String(profile?.email || "").toLowerCase();
   if (ticketManager(profile)) return true;
@@ -1034,7 +1035,7 @@ async function handleApi(request, env, pathname) {
   }
   const ticketMatch = pathname.match(/^\/api\/tickets\/([^/]+)$/);
   if (ticketMatch && request.method === "DELETE") {
-    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz pode enviar chamados para a Lixeira." },403);
+    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz ou Jessica Rodrigues podem enviar chamados para a Lixeira." },403);
     const current = sessionData, state = current.state, ticket = (state.tickets || []).find(item => item.id === ticketMatch[1]);
     if (!ticket) return json({ error: "Chamado não encontrado." },404);
     if (ticket.deletedAt) return json({ error: "Este chamado já está na Lixeira." },409);
@@ -1046,7 +1047,7 @@ async function handleApi(request, env, pathname) {
   }
   const restoreTicketMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/restore$/);
   if (restoreTicketMatch && request.method === "POST") {
-    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz pode restaurar chamados." },403);
+    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz ou Jessica Rodrigues podem restaurar chamados." },403);
     const current = sessionData, state = current.state, ticket = (state.tickets || []).find(item => item.id === restoreTicketMatch[1]);
     if (!ticket || !ticket.deletedAt) return json({ error: "Chamado não encontrado na Lixeira." },404);
     const before = JSON.parse(JSON.stringify(ticket)), now = new Date().toISOString();
@@ -1058,7 +1059,7 @@ async function handleApi(request, env, pathname) {
   }
   const purgeTicketMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/permanent$/);
   if (purgeTicketMatch && request.method === "DELETE") {
-    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz pode excluir chamados definitivamente." },403);
+    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz ou Jessica Rodrigues podem excluir chamados definitivamente." },403);
     const body = await request.json().catch(()=>({})), current = sessionData, state = current.state, index = (state.tickets || []).findIndex(item => item.id === purgeTicketMatch[1]), ticket = state.tickets[index];
     if (!ticket || !ticket.deletedAt) return json({ error: "O chamado precisa estar na Lixeira antes da exclusão definitiva." },409);
     if (String(body.confirmNumber || "").trim() !== ticket.number) return json({ error: `Digite ${ticket.number} para confirmar a exclusão definitiva.` },400);
@@ -1230,7 +1231,7 @@ async function handleApi(request, env, pathname) {
       if (changedOwner(currentUsers,nextUsers) && !profile.isOwner) return json({ error: "A proprietária principal não pode ser alterada por outro administrador." }, 403);
       if (grantsAdministration(currentUsers,nextUsers) && !hasPermission(profile,"manage_admins")) return json({ error: "Seu perfil não pode conceder ou revogar administração." }, 403);
       if (nextUsers.some(item=>!Array.isArray(item.permissionIds)||item.permissionIds.some(id=>!ALL_PERMISSION_IDS.includes(id)))) return json({ error: "A matriz de permissões contém valores inválidos." }, 400);
-      if (nextUsers.some(item=>String(item.email||"").toLowerCase()!==TICKET_ADMIN_EMAIL&&(item.permissionIds||[]).includes("manage_tickets"))) return json({ error: "A gestão geral de chamados é exclusiva de Guilherme Muniz." }, 400);
+      if (nextUsers.some(item=>!TICKET_MANAGER_EMAILS.has(String(item.email||"").toLowerCase())&&(item.permissionIds||[]).includes("manage_tickets"))) return json({ error: "A gestão geral de chamados é exclusiva de Guilherme Muniz e Jessica Rodrigues." }, 400);
     }
     if(accessGroupsChanged){
       if(entityType!=="access_group"||!hasPermission(profile,"manage_users"))return json({error:"Alterações de grupos exigem a permissão Gerenciar usuários."},403);

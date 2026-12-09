@@ -1,10 +1,10 @@
 {
-  "id": "/",
+  "id": "/eap-capacidade-produtiva-v3",
   "name": "EAP – Capacidade Produtiva",
   "short_name": "EAP Capacidade",
   "description": "Gestão industrial de capacidade produtiva da Estranho Audio Parts.",
   "lang": "pt-BR",
-  "start_url": "/?source=pwa",
+  "start_url": "/?source=pwa&app=v3",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone"],
