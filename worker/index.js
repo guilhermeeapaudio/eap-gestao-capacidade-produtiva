@@ -23,11 +23,11 @@ const PASSWORD_ITERATIONS = 100000;
 const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
-const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-extenso-v3";
+const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-extenso-v4";
 const CANION_POLICY_ID = "escopo-recursos-cn-ec-numericos-e-reparo03-eliminados-2026-12-10-v8";
 const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
-const ACCESS_POLICY_ID = "controle-acesso-administrativo-v2";
+const ACCESS_POLICY_ID = "controle-acesso-historico-centralizado-v3";
 const SKILL_SCALE_POLICY_ID = "matriz-habilidades-produto-operacao-operador-1a5-v2";
 const TICKET_POLICY_ID = "chamados-gestao-guilherme-jessica-v3";
 const TICKET_ADMIN_EMAIL = "guilhermeeap.audio@gmail.com";
@@ -63,17 +63,17 @@ const RESOURCE_OFFICIAL_DESCRIPTION_CATALOG = new Map(Object.entries({
   "FAQ-01":"Máquina de Arquear",
   "SEL-01":"Seladora"
 }).map(([key, value]) => [normalizedKey(key), value]));
-const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","edit_records","inactivate_records","delete_records","archive_records","restore_records","reactivate_records","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"];
-const ALL_MODULE_IDS = ["dashboard","structure","companies","products","resources","operators","trees","operations","skills","capacity","balance","planning","studies","simulator","digitalTwin","bottlenecks","reports","history","tickets","pop","settings"];
+const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","edit_records","inactivate_records","delete_records","archive_records","restore_records","reactivate_records","approve_reallocation","manage_settings","view_own_history","view_audit_all","export_audit","backup_restore","view_all_companies","manage_tickets"];
+const ALL_MODULE_IDS = ["dashboard","structure","companies","products","resources","operators","trees","operations","skills","capacity","balance","planning","studies","simulator","digitalTwin","bottlenecks","reports","tickets","pop","settings"];
 const ROLE_PERMISSIONS = {
   "Direção": ALL_PERMISSION_IDS,
   "Administrador geral": ALL_PERMISSION_IDS,
-  "Gerente Geral": ["manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies"],
-  "Gestor empresarial": ["manage_operations","approve_reallocation","manage_settings","view_audit","view_all_companies"],
-  "Gestor de produção": ["manage_operations","approve_reallocation","view_audit","view_all_companies"],
-  "Assistente administrativo": ["manage_operations","view_all_companies"],
-  "T.I": ["manage_operations","manage_settings","view_audit","backup_restore","view_all_companies"],
-  "Consulta": ["view_all_companies"],
+  "Gerente Geral": ["manage_operations","approve_reallocation","manage_settings","view_own_history","view_audit_all","backup_restore","view_all_companies"],
+  "Gestor empresarial": ["manage_operations","approve_reallocation","manage_settings","view_own_history","view_audit_all","view_all_companies"],
+  "Gestor de produção": ["manage_operations","approve_reallocation","view_own_history","view_audit_all","view_all_companies"],
+  "Assistente administrativo": ["manage_operations","view_own_history","view_all_companies"],
+  "T.I": ["manage_operations","manage_settings","view_own_history","view_audit_all","backup_restore","view_all_companies"],
+  "Consulta": ["view_own_history","view_all_companies"],
 };
 function groupIdForRole(role){return "group-"+normalizedKey(role).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
 function defaultAccessGroups(){return Object.entries(ROLE_PERMISSIONS).map(([name,permissionIds],index)=>({id:groupIdForRole(name),name,description:index<2?"Administração e governança completa do EAP.":`Modelo de acesso baseado nas responsabilidades de ${name}.`,permissionIds:permissionIds.filter(id=>id!=="manage_tickets"),moduleIds:[...ALL_MODULE_IDS],companyIds:["vra","fam","es"],status:"Ativo",system:true}));}
@@ -917,9 +917,9 @@ function applyResourcePolicy(state) {
       const centerName = String(center?.name || resource.workCenter || resource.sector || "").trim();
       const manualDescription = String(resource.description || "").trim();
       const operationNames = operationsByResource.get(resource.id) || [];
-      const validManualDescription = manualDescription && !/^Nomus\s*[·-]?\s*ID\s*\d+$/i.test(manualDescription) && !/^Descri[cç][aã]o (?:n[aã]o informada|pendente)/i.test(manualDescription);
+      const validManualDescription = manualDescription && normalizedKey(manualDescription) !== normalizedKey(centerName) && !/^Nomus\s*[·-]?\s*ID\s*\d+$/i.test(manualDescription) && !/^Descri[cç][aã]o (?:n[aã]o informada|pendente)/i.test(manualDescription);
       const catalogDescription = RESOURCE_OFFICIAL_DESCRIPTION_CATALOG.get(normalizedKey(resource.name)) || "";
-      const officialDescription = catalogDescription || validManualDescription || centerName || "Descrição por extenso não disponibilizada pelo Nomus";
+      const officialDescription = catalogDescription || validManualDescription || "Descrição por extenso pendente de validação";
       const operationalDescription = validManualDescription
         ? manualDescription
         : operationNames.length
@@ -927,7 +927,7 @@ function applyResourcePolicy(state) {
           : centerName
             ? `Recurso vinculado ao centro de trabalho ${centerName}; sem operação ativa vinculada no roteiro oficial`
             : "Descrição operacional pendente de validação";
-      const descriptionStatus = catalogDescription ? "Consolidada do Nomus" : validManualDescription ? "Validada no EAP" : centerName ? "Centro de trabalho do Nomus" : "Pendente de validação";
+      const descriptionStatus = catalogDescription ? "Consolidada do Nomus" : validManualDescription ? "Validada no EAP" : "Pendente de validação";
       if (operationNames.length) describedByOperations += 1; else if (!validManualDescription) pendingDescriptions += 1;
       if (resource.officialDescription !== officialDescription) { resource.officialDescription = officialDescription; changed = true; }
       if (resource.operationalDescription !== operationalDescription) { resource.operationalDescription = operationalDescription; changed = true; }
@@ -1030,8 +1030,9 @@ async function loadState(env) {
       }
     }
     if (!Array.isArray(state.accessGroups) || !state.accessGroups.length) { state.accessGroups = defaultAccessGroups(); changed = true; }
-    if(accessPolicyInitial)for(const group of state.accessGroups){if(["Direção","Administrador geral"].includes(group.name)){group.permissionIds=ALL_PERMISSION_IDS.filter(id=>id!=="manage_tickets");changed=true;}}
+    if(accessPolicyInitial)for(const group of state.accessGroups){const previous=new Set(group.permissionIds||[]),permissions=ROLE_PERMISSIONS[group.name];if(permissions)group.permissionIds=permissions.filter(id=>id!=="manage_tickets");else{if(previous.has("view_audit"))previous.add("view_audit_all");previous.delete("view_audit");previous.add("view_own_history");group.permissionIds=[...previous].filter(id=>ALL_PERMISSION_IDS.includes(id));}group.moduleIds=[...(group.moduleIds||ALL_MODULE_IDS)].filter(id=>id!=="history"&&ALL_MODULE_IDS.includes(id));if(!group.moduleIds.includes("settings"))group.moduleIds.push("settings");changed=true;}
     for (const profile of users) {
+      if(accessPolicyInitial){const previous=new Set(profile.permissionIds||[]);if(previous.has("view_audit"))previous.add("view_audit_all");previous.delete("view_audit");previous.add("view_own_history");profile.permissionIds=[...previous].filter(id=>ALL_PERMISSION_IDS.includes(id));if(Array.isArray(profile.moduleIds))profile.moduleIds=profile.moduleIds.filter(id=>id!=="history"&&ALL_MODULE_IDS.includes(id));changed=true;profilesChanged=true;}
       if (!profile.accessGroupId) { const group=state.accessGroups.find(item=>item.name===profile.role); if(group){profile.accessGroupId=group.id;changed=true;profilesChanged=true;} }
       if (!Array.isArray(profile.moduleIds)) { const group=state.accessGroups.find(item=>item.id===profile.accessGroupId); profile.moduleIds=[...(group?.moduleIds||ALL_MODULE_IDS)]; changed=true;profilesChanged=true; }
     }
@@ -1213,9 +1214,17 @@ async function handleAuth(request, env, pathname) {
 }
 
 async function recentAudit(env, limit = 100) {
-  const result = await env.DB.prepare("SELECT id, actor_id, actor_email, action, entity_type, entity_id, summary, reason, created_at FROM audit_log ORDER BY id DESC LIMIT ?")
+  const result = await env.DB.prepare("SELECT id, actor_id, actor_email, action, entity_type, entity_id, summary, before_value, after_value, reason, created_at FROM audit_log ORDER BY id DESC LIMIT ?")
     .bind(Math.min(Math.max(Number(limit) || 100, 1), 300)).all();
   return result.results || [];
+}
+
+function auditForProfile(rows, state, profile) {
+  const ticketSafe = safeTicketAudit(rows, state, profile);
+  if (hasPermission(profile, "view_audit_all")) return ticketSafe;
+  if (!hasPermission(profile, "view_own_history")) return [];
+  const email = String(profile.email || "").toLowerCase();
+  return ticketSafe.filter(row => String(row.actor_email || "").toLowerCase() === email);
 }
 
 function requiredMutationPermission(entityType, action) {
@@ -1395,13 +1404,13 @@ async function handleApi(request, env, pathname) {
 
   if (pathname === "/api/bootstrap" && request.method === "GET") {
     const data = sessionData;
-    const audit = hasPermission(profile,"view_audit") ? safeTicketAudit(await recentAudit(env, 120),data.state,profile) : [];
+    const audit = hasPermission(profile,"view_audit_all") || hasPermission(profile,"view_own_history") ? auditForProfile(await recentAudit(env, 120),data.state,profile) : [];
     return json({ ...data, state: safeTicketState(data.state, profile), audit, user: { ...user, role: profile.role, permissionIds: permissionIdsFor(profile), isOwner: Boolean(profile.isOwner) } });
   }
   if (pathname === "/api/audit" && request.method === "GET") {
-    if (!hasPermission(profile,"view_audit")) return json({ error: "Seu perfil não possui permissão para consultar a auditoria." }, 403);
+    if (!hasPermission(profile,"view_audit_all") && !hasPermission(profile,"view_own_history")) return json({ error: "Seu perfil não possui permissão para consultar o histórico." }, 403);
     const data = sessionData;
-    return json({ audit: safeTicketAudit(await recentAudit(env, 300),data.state,profile), user });
+    return json({ audit: auditForProfile(await recentAudit(env, 300),data.state,profile), user });
   }
   if (pathname === "/api/tickets" && request.method === "POST") {
     const body = await request.json(), current = sessionData, state = current.state;
