@@ -61,7 +61,12 @@ assert.equal(imported.integrations.nomus.appliedStats.routesCreated + imported.i
 assert.equal(imported.integrations.nomus.appliedStats.operationsCreated + imported.integrations.nomus.appliedStats.operationsUpdated, 4219);
 assert.equal(imported.integrations.nomus.appliedStats.workCentersCreated + imported.integrations.nomus.appliedStats.workCentersUpdated, 52);
 assert.equal(imported.routes.filter(route => route.source === "Nomus").length, 1407);
-assert.equal(imported.workCenters.filter(center => center.source === "Nomus").length, 52);
+assert.equal(imported.workCenters.filter(center => center.source === "Nomus").length, 31);
+const excludedResourcePrefix = /^(?:CN|EC)(?:\s*[-:]|\s+)/i;
+const retainedCenters = new Map(imported.workCenters.map(center => [center.id, center]));
+assert.equal(imported.resources.filter(resource => [resource.name, resource.sector, resource.workCenter, retainedCenters.get(resource.workCenterId)?.name].some(value => excludedResourcePrefix.test(String(value || "").trim()))).length, 0);
+assert.equal(imported.workCenters.filter(center => excludedResourcePrefix.test(String(center.name || "").trim())).length, 0);
+assert.equal(imported.companies.flatMap(company => company.sectors || []).filter(sector => excludedResourcePrefix.test(String(sector || "").trim())).length, 0);
 assert.equal(imported.integrations.operatorPolicy.policyId, "operadores-es-vra-fam-operador-v1");
 assert.equal(imported.integrations.operatorPolicy.activeOperators, 92);
 assert.equal(imported.integrations.operatorPolicy.preservedInactiveOperators, 10);
