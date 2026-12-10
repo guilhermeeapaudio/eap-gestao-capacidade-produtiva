@@ -24,7 +24,7 @@ const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-extenso-v3";
-const CANION_POLICY_ID = "escopo-recursos-cn-ec-numericos-e-reparo03-eliminados-2026-12-10-v7";
+const CANION_POLICY_ID = "escopo-recursos-cn-ec-numericos-e-reparo03-eliminados-2026-12-10-v8";
 const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v2";
@@ -39,7 +39,7 @@ const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","
 const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
 const CANION_CONFIRMED_CODES = new Set(["BPNLPP15100", "RPA624R", "L5V-1038R"]);
 const CANION_MODEL_MARKERS = ["PP1570", "PP18120", "PP1585", "PP15100", "PP15120", "CN15100", "CN1585", "CN1580"];
-const EXPLICIT_REMOVED_RESOURCE_NAMES = new Set(["MONTADOR DO REPARO 03"]);
+const EXPLICIT_REMOVED_RESOURCE_NAMES = new Set(["MONTADOR DO REPARO 03"].map(normalizedKey));
 // Descrições consolidadas a partir do cadastro Nomus e do layout fabril validado.
 // O código permanece como a identificação oficial; este catálogo fornece o nome
 // por extenso sem transformar operações do roteiro em uma descrição do recurso.
