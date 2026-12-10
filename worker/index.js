@@ -24,7 +24,7 @@ const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-operacional-v2";
-const CANION_POLICY_ID = "escopo-recursos-cn-ec-eliminados-2026-12-10-v4";
+const CANION_POLICY_ID = "escopo-recursos-cn-ec-eliminados-2026-12-10-v5";
 const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v2";
@@ -705,6 +705,13 @@ function applyCanionPolicy(state) {
     state.workCenters = (state.workCenters || []).filter(center => !scopedCenterIds.has(center.id));
     changed = true;
   }
+  let sectorsRemoved = 0;
+  for (const company of state.companies || []) {
+    const sectors = Array.isArray(company.sectors) ? company.sectors : [];
+    const retained = sectors.filter(sector => !RESOURCE_SCOPE_PREFIX.test(String(sector || "").trim()));
+    sectorsRemoved += sectors.length - retained.length;
+    if (retained.length !== sectors.length) { company.sectors = retained; changed = true; }
+  }
 
   const summary = {
     policyId: CANION_POLICY_ID,
@@ -714,6 +721,7 @@ function applyCanionPolicy(state) {
     resourcesExcluded: scopedResources.length,
     workCentersExcluded: scopedCenterIds.size,
     operationsRemoved: removedOperations.length,
+    sectorsRemoved,
     resourceNames: scopedResources.map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     workCenterNames: scopedCenterNames.sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     confirmedCodes: confirmedProducts.map(item => item.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),

@@ -17,6 +17,7 @@ assert.match(worker, /state\.resources = \(state\.resources \|\| \[\]\)\.filter\
 assert.match(worker, /state\.workCenters = \(state\.workCenters \|\| \[\]\)\.filter\(center => !scopedCenterIds\.has\(center\.id\)\)/);
 assert.match(worker, /state\.skills = \(state\.skills \|\| \[\]\)\.filter\(skill => !removedOperationIds\.has\(skill\.operationId\)\)/);
 assert.match(worker, /operationIds: \(assignment\.operationIds \|\| \[\]\)\.filter\(operationId => !removedOperationIds\.has\(operationId\)\)/);
+assert.match(worker, /company\.sectors = retained/);
 
 assert.match(app, /Descrição operacional/);
 assert.match(app, /Derivada dos roteiros ativos/);
