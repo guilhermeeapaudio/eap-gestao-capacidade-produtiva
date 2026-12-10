@@ -3,6 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source=fs.readFileSync(new URL("../src/app.js",import.meta.url),"utf8");
+const appearance=fs.readFileSync(new URL("../src/appearance.css",import.meta.url),"utf8");
 const match=source.match(/const THEME_OPTIONS = (\[[\s\S]*?\n  \]);/);
 assert.ok(match,"THEME_OPTIONS não encontrado");
 const themes=vm.runInNewContext(`(${match[1]})`);
@@ -33,4 +34,7 @@ for(const theme of themes){
 assert.deepEqual(problems,[],`Contrastes insuficientes:\n${problems.join("\n")}`);
 assert.match(source,/--ap-primary-text/);
 assert.match(source,/function contrastRatio/);
+for(const selector of [".callout p",".workload p",".assignment-row small",".mini-stat small",".donut-center span",".donut-legend span"]){
+  assert.ok(appearance.includes(selector),`Texto secundário sem token de contraste: ${selector}`);
+}
 console.log(`OK: ${themes.length} temas auditados; texto, superfícies, botões e destaques atendem contraste mínimo de 4,5:1.`);

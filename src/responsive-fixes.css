@@ -541,7 +541,7 @@ td .badge + .badge,
 .access-management-columns .groups-pane .access-group-values{display:flex;align-items:center;flex-wrap:wrap;grid-template-columns:none;grid-auto-flow:initial}.access-management-columns .groups-pane .access-group-values::before{flex:0 0 80px}.access-management-columns .groups-pane .access-group-values::after{display:none}.access-management-columns .groups-pane .access-group-values>*{grid-column:auto}
 @media(max-width:1180px){.access-management-columns{grid-template-columns:1fr}.access-management-pane>.card-head{min-height:0}.access-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:760px){.settings-menu{position:fixed;top:70px;right:12px}.settings-theme-panel{position:static;width:auto;margin:6px 0}.settings-theme-list{grid-template-columns:repeat(4,minmax(0,1fr))}.settings-tabs{grid-template-columns:1fr}.settings-tabs button{min-height:50px}.access-group-grid,.group-module-grid{grid-template-columns:1fr}.settings-shortcut{display:inline-grid}.access-groups .card-body{padding:10px}.access-group-columns,.access-group-row{min-width:720px;grid-template-columns:42px 150px 190px 175px 105px}.access-management-head h2{font-size:17px}.access-management-columns .users-pane .table-wrap{max-height:62vh}}
 
-/* Identidade visual dos operadores: nome em primeiro plano e matrícula como metadado. */
+/* Identidade visual dos operadores: nome principal e número centralizado no quadrado. */
 #workspace:has(.operator-status-filter) .table-wrap table {
   min-width: 1120px;
 }
@@ -572,17 +572,18 @@ td .badge + .badge,
     color-mix(in srgb, var(--ap-panel, #202124) 88%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 8px 20px rgba(0, 0, 0, .18);
   color: var(--ap-panel-text, #f4f4f5);
-  font-size: 13px;
+  font-size: 17px;
   font-weight: 900;
-  letter-spacing: .06em;
+  letter-spacing: -.03em;
+  line-height: 1;
+  overflow: hidden;
 }
 
 #workspace:has(.operator-status-filter) .entity > span:last-child {
-  display: flex;
+  display: grid;
   min-width: 0;
-  flex-direction: column-reverse;
-  align-items: flex-start;
-  gap: 7px;
+  align-items: center;
+  gap: 3px;
 }
 
 #workspace:has(.operator-status-filter) .entity small {
@@ -598,19 +599,14 @@ td .badge + .badge,
 }
 
 #workspace:has(.operator-status-filter) .entity strong {
-  display: inline-flex;
-  align-items: center;
-  min-height: 23px;
-  padding: 3px 8px;
-  border: 1px solid color-mix(in srgb, var(--ap-line, #34363a) 88%, transparent);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--ap-surface, #18191c) 76%, transparent);
-  color: var(--ap-panel-muted, #a1a1aa);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  line-height: 1;
-  text-transform: uppercase;
+  display: block;
+  color: var(--ap-panel-text, #f4f4f5);
+  font-size: 14px;
+  font-weight: 850;
+  letter-spacing: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-transform: none;
 }
 
 #workspace:has(.operator-status-filter) .table-wrap tbody tr {

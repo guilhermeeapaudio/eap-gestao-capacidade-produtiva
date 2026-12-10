@@ -43,7 +43,9 @@ assert.match(app, /product-description/);
 assert.match(app, /Sem habilidade avaliada/);
 assert.match(app, /candidates\.length.*disponíveis/);
 assert.doesNotMatch(app, /resource-description-status[^<]*['"]>[^<]*resourceDescriptionStatus\(r\)/);
-assert.match(app, /title="Matrícula/);
+assert.match(app, /title="Número/);
+assert.doesNotMatch(app, /<small>Matrícula /);
+assert.doesNotMatch(app, /operatorName\.split\(\/\\s\+\/\).*map\(part=>part\[0\]\)/);
 assert.match(app, /EXCLUDED_RESOURCE_NAMES/);
 
 assert.match(app, /data-ticket-trash=/);
