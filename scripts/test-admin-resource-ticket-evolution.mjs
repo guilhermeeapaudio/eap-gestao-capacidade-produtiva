@@ -16,6 +16,8 @@ assert.ok(excludedResources.some(item => item.name === "Router Corte 01"));
 assert.ok(excludedResources.some(item => item.name === "TCK52-SC | 251590"));
 assert.match(worker, /RESOURCE_SCOPE_PREFIX/);
 assert.match(worker, /NUMERIC_RESOURCE_NAME/);
+assert.match(worker, /EXPLICIT_REMOVED_RESOURCE_NAMES/);
+assert.match(worker, /MONTADOR DO REPARO 03/);
 assert.match(worker, /scopedResourceIds\.has\(operation\.resourceId\)/);
 assert.match(worker, /state\.resources = \(state\.resources \|\| \[\]\)\.filter\(resource => !scopedResourceIds\.has\(resource\.id\)\)/);
 assert.match(worker, /state\.workCenters = \(state\.workCenters \|\| \[\]\)\.filter\(center => !scopedCenterIds\.has\(center\.id\)\)/);
@@ -23,11 +25,16 @@ assert.match(worker, /state\.skills = \(state\.skills \|\| \[\]\)\.filter\(skill
 assert.match(worker, /operationIds: \(assignment\.operationIds \|\| \[\]\)\.filter\(operationId => !removedOperationIds\.has\(operationId\)\)/);
 assert.match(worker, /company\.sectors = retained/);
 
-assert.match(app, /Descrição operacional/);
-assert.match(app, /resource-description/);
-assert.match(app, /Derivada dos roteiros ativos/);
-assert.match(worker, /Utilizado nas operações:/);
+assert.match(app, /Descrição por extenso/);
+assert.match(app, /resourceOfficialDescription/);
+assert.match(worker, /Bancada de Apoio 01/);
+assert.match(worker, /RESOURCE_OFFICIAL_DESCRIPTION_CATALOG/);
 assert.match(app, /Identificador interno da integração/);
+assert.match(app, /capacity-date-from/);
+assert.match(app, /Intervalo personalizado/);
+assert.match(app, /balance-scenario/);
+assert.match(app, /Distribuição das operações/);
+assert.match(app, /Procedimentos e ajuda/);
 
 assert.match(app, /data-ticket-trash=/);
 assert.match(app, /ticketClassificationRows/);
@@ -40,4 +47,4 @@ assert.match(worker, /level<1\|\|level>5/);
 assert.match(app, /record-lifecycle/);
 assert.match(worker, /lifecycleMutationAudit/);
 
-console.log(`OK: ${excludedResources.length} recursos CN/EC e ${numericResources.length} recursos numéricos confirmados; descrições e vínculos validados.`);
+console.log(`OK: ${excludedResources.length} recursos CN/EC, ${numericResources.length} recursos numéricos e a remoção explícita confirmados; descrições, calendário, balanceamento e vínculos validados.`);

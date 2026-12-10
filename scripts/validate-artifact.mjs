@@ -22,11 +22,14 @@ for (const marker of ["eap-shell-", "updateViaCache", "x-eap-release", "Aplicada
 for (const obsolete of ["eap-shell-v37", "?v=12-0", "?v=12-1", "__EAP_ASSET_VERSION__", "__EAP_RELEASE__", "EAP_UPDATE_READY", "SKIP_WAITING", "controllerchange"]) {
   if (worker.includes(obsolete)) throw new Error(`Referência obsoleta encontrada no artefato: ${obsolete}`);
 }
-for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "walkSpawns", "scene.walkStep", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v3", "roteiros-ativos-completos-compativeis-v1", "escopo-recursos-cn-ec-numericos-eliminados-2026-12-10-v6", "recursos-oficiais-nomus-descricao-operacional-v2", "cadastros-produtos-finais-semiacabados-2026-12-10-v2", "metas-pendentes-2026-12-09-v1", "applyCanionPolicy", "applyComponentProductPolicy", "applyTargetResetPolicy", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
+for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "walkSpawns", "scene.walkStep", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v3", "roteiros-ativos-completos-compativeis-v1", "escopo-recursos-cn-ec-numericos-e-reparo03-eliminados-2026-12-10-v7", "recursos-oficiais-nomus-descricao-extenso-v3", "cadastros-produtos-finais-semiacabados-2026-12-10-v2", "metas-pendentes-2026-12-09-v1", "applyCanionPolicy", "applyComponentProductPolicy", "applyTargetResetPolicy", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
   if (!worker.includes(marker)) throw new Error(`Recurso funcional ausente no artefato: ${marker}`);
 }
 for (const marker of ["renderAccessGroups", "accessGroupModal", "CURATED_THEME_IDS", "theme-dot-option", "Grupos e usuários", "Funções por grupos de usuários"]) {
   if (!client.includes(marker)) throw new Error(`Organização e personalização incompletas: ${marker}`);
+}
+for (const marker of ["capacity-date-from", "capacity-date-to", "Intervalo personalizado", "businessDaysBetween", "balance-scenario", "Distribuição das operações", "Carga por operador", "POP_MODULES", "Procedimentos e ajuda"]) {
+  if (!client.includes(marker)) throw new Error(`Evolução operacional ou documental incompleta: ${marker}`);
 }
 for (const marker of ["globalSearchItems", "showGlobalSearchSuggestions", "data-global-view", "global-search-results", "allowedNavigationIds"]) {
   if (!worker.includes(marker)) throw new Error(`Pesquisa global inteligente incompleta: ${marker}`);

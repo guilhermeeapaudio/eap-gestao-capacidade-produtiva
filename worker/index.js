@@ -23,8 +23,8 @@ const PASSWORD_ITERATIONS = 100000;
 const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
-const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-operacional-v2";
-const CANION_POLICY_ID = "escopo-recursos-cn-ec-numericos-eliminados-2026-12-10-v6";
+const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-extenso-v3";
+const CANION_POLICY_ID = "escopo-recursos-cn-ec-numericos-e-reparo03-eliminados-2026-12-10-v7";
 const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v2";
@@ -39,6 +39,30 @@ const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","
 const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
 const CANION_CONFIRMED_CODES = new Set(["BPNLPP15100", "RPA624R", "L5V-1038R"]);
 const CANION_MODEL_MARKERS = ["PP1570", "PP18120", "PP1585", "PP15100", "PP15120", "CN15100", "CN1585", "CN1580"];
+const EXPLICIT_REMOVED_RESOURCE_NAMES = new Set(["MONTADOR DO REPARO 03"]);
+// Descrições consolidadas a partir do cadastro Nomus e do layout fabril validado.
+// O código permanece como a identificação oficial; este catálogo fornece o nome
+// por extenso sem transformar operações do roteiro em uma descrição do recurso.
+const RESOURCE_OFFICIAL_DESCRIPTION_CATALOG = new Map(Object.entries({
+  "BCA-01":"Bancada de Apoio 01",
+  "BCA-02":"Bancada de Apoio 02",
+  "BAP-01":"Bancada de Apoio 01",
+  "BAP-02":"Bancada de Apoio 02",
+  "BCD-01":"Bancada de Limpeza",
+  "BCL-01":"Bancada de Luz",
+  "BMD-01":"Bancada de Montagem de Driver",
+  "BEM-01":"Bancada de Embalagem",
+  "QC-01":"Teste de Controle de Qualidade 01",
+  "QC-02":"Teste de Controle de Qualidade 02",
+  "QC-03":"Controle de Qualidade 03",
+  "LGL-01":"Laser de Gravação de Lote",
+  "MGT-01":"Magnetizadora",
+  "GLI-01":"Aplicador de Cola — Ímã e Arruela",
+  "GLD-01":"Aplicador de Cola — Plug e T-Yoke",
+  "CBT-01":"Câmara de Teste Climático 01",
+  "FAQ-01":"Máquina de Arquear",
+  "SEL-01":"Seladora"
+}).map(([key, value]) => [normalizedKey(key), value]));
 const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","edit_records","inactivate_records","delete_records","archive_records","restore_records","reactivate_records","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"];
 const ALL_MODULE_IDS = ["dashboard","structure","companies","products","resources","operators","trees","operations","skills","capacity","balance","planning","studies","simulator","digitalTwin","bottlenecks","reports","history","tickets","pop","settings"];
 const ROLE_PERMISSIONS = {
@@ -639,7 +663,8 @@ function excludedResourceScope(resource, workCenters) {
   const center = workCenters.get(resource?.workCenterId);
   const prefixed = [resource?.name, resource?.sector, resource?.workCenter, center?.name]
     .some(value => RESOURCE_SCOPE_PREFIX.test(String(value || "").trim()));
-  return prefixed || NUMERIC_RESOURCE_NAME.test(String(resource?.name || "").trim());
+  const resourceName = normalizedKey(resource?.name);
+  return prefixed || NUMERIC_RESOURCE_NAME.test(String(resource?.name || "").trim()) || EXPLICIT_REMOVED_RESOURCE_NAMES.has(resourceName);
 }
 
 function applyCanionPolicy(state) {
@@ -654,7 +679,8 @@ function applyCanionPolicy(state) {
   const scopedCenterIds = new Set(scopedCenters.map(center => center.id));
   const prefixedResources = (state.resources || []).filter(resource => scopedCenterIds.has(resource.workCenterId) || [resource?.name, resource?.sector, resource?.workCenter, workCenters.get(resource?.workCenterId)?.name].some(value => RESOURCE_SCOPE_PREFIX.test(String(value || "").trim())));
   const numericResources = (state.resources || []).filter(resource => NUMERIC_RESOURCE_NAME.test(String(resource?.name || "").trim()));
-  const scopedResources = [...new Map([...prefixedResources, ...numericResources].map(resource => [resource.id, resource])).values()];
+  const explicitlyRemovedResources = (state.resources || []).filter(resource => EXPLICIT_REMOVED_RESOURCE_NAMES.has(normalizedKey(resource?.name)));
+  const scopedResources = [...new Map([...prefixedResources, ...numericResources, ...explicitlyRemovedResources].map(resource => [resource.id, resource])).values()];
   const scopedResourceIds = new Set(scopedResources.map(resource => resource.id));
   for (const resource of prefixedResources) if (resource.workCenterId) scopedCenterIds.add(resource.workCenterId);
   const scopedCenterNames = [...scopedCenterIds].map(id => workCenters.get(id)?.name).filter(Boolean);
@@ -725,13 +751,14 @@ function applyCanionPolicy(state) {
     resourcesExcluded: scopedResources.length,
     prefixedResourcesExcluded: prefixedResources.length,
     numericResourcesExcluded: numericResources.length,
+    explicitlyRemovedResources: explicitlyRemovedResources.length,
     workCentersExcluded: scopedCenterIds.size,
     operationsRemoved: removedOperations.length,
     sectorsRemoved,
     resourceNames: scopedResources.map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     workCenterNames: scopedCenterNames.sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     confirmedCodes: confirmedProducts.map(item => item.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
-    criterion: "Recursos cujo nome, setor ou centro de trabalho começa com CN ou EC, além de recursos com nome exclusivamente numérico, são eliminados do cadastro operacional junto com operações, habilidades e alocações dependentes; gargalos, indicadores, capacidade e simulações não recebem esses dados",
+    criterion: "Recursos cujo nome, setor ou centro de trabalho começa com CN ou EC, recursos com nome exclusivamente numérico e o recurso MONTADOR DO REPARO 03 são eliminados do cadastro operacional junto com operações, habilidades e alocações dependentes; gargalos, indicadores, capacidade e simulações não recebem esses dados",
     historyPreserved: "Somente resumo técnico da limpeza, sem conservar os registros CN/EC no estado operacional",
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
@@ -891,7 +918,8 @@ function applyResourcePolicy(state) {
       const manualDescription = String(resource.description || "").trim();
       const operationNames = operationsByResource.get(resource.id) || [];
       const validManualDescription = manualDescription && !/^Nomus\s*[·-]?\s*ID\s*\d+$/i.test(manualDescription) && !/^Descri[cç][aã]o (?:n[aã]o informada|pendente)/i.test(manualDescription);
-      const officialDescription = centerName || "Centro de trabalho não informado no Nomus";
+      const catalogDescription = RESOURCE_OFFICIAL_DESCRIPTION_CATALOG.get(normalizedKey(resource.name)) || "";
+      const officialDescription = catalogDescription || validManualDescription || centerName || "Descrição por extenso não disponibilizada pelo Nomus";
       const operationalDescription = validManualDescription
         ? manualDescription
         : operationNames.length
@@ -899,7 +927,7 @@ function applyResourcePolicy(state) {
           : centerName
             ? `Recurso vinculado ao centro de trabalho ${centerName}; sem operação ativa vinculada no roteiro oficial`
             : "Descrição operacional pendente de validação";
-      const descriptionStatus = validManualDescription ? "Validada no EAP" : operationNames.length ? "Derivada dos roteiros ativos" : "Pendente de validação";
+      const descriptionStatus = catalogDescription ? "Consolidada do Nomus" : validManualDescription ? "Validada no EAP" : centerName ? "Centro de trabalho do Nomus" : "Pendente de validação";
       if (operationNames.length) describedByOperations += 1; else if (!validManualDescription) pendingDescriptions += 1;
       if (resource.officialDescription !== officialDescription) { resource.officialDescription = officialDescription; changed = true; }
       if (resource.operationalDescription !== operationalDescription) { resource.operationalDescription = operationalDescription; changed = true; }
@@ -919,7 +947,7 @@ function applyResourcePolicy(state) {
     retiredLegacyResources,
     describedByOperations,
     pendingDescriptions,
-    criterion: "Nome oficial do Nomus, centro de trabalho e descrição operacional comprovada pelas operações dos roteiros; casos sem evidência suficiente ficam pendentes de validação",
+    criterion: "Sigla oficial e descrição por extenso consolidada no catálogo Nomus/EAP; operações dos roteiros permanecem em campo separado e nunca substituem o nome do recurso",
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
     state.integrations.resourcePolicy = { ...summary, appliedAt: new Date().toISOString() };
