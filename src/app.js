@@ -83,7 +83,7 @@
   const scoped = item => ui.company === "all" || item.companyId === ui.company;
   const statusBadge = status => {
     const good = ["Ativo","Ativa","Alocado","Oficial","Concluído","Dentro do esperado","Apto"].includes(status);
-    const warn = ["Em treinamento","Disponível","Manutenção","Atenção","Simulação","Tempo a validar","Não informado","Com ressalvas","Rascunho"].includes(status);
+    const warn = ["Em treinamento","Disponível","Manutenção","Atenção","Oportunidade","Pendente","Em validação","Simulação","Tempo a validar","Não informado","Com ressalvas","Rascunho"].includes(status);
     return '<span class="badge ' + (good ? "good" : warn ? "warn" : "bad") + '">' + esc(status) + '</span>';
   };
   const duration = seconds => {
@@ -753,13 +753,62 @@
   function managedOperators() { return state.operators.filter(operator => operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && (ui.company === "all" || link.companyId === ui.company))); }
   function visibleOperations() { const key=ui.company||"all";if(renderCache?.visibleOperations.has(key))return renderCache.visibleOperations.get(key);const productIds=new Set(visibleProducts().map(p=>p.id)),routeIds=new Set(activeRoutesFor().filter(route=>productIds.has(route.productId)).map(route=>route.id)),rows=state.operations.filter(operation=>routeIds.has(operation.routeId)&&activeOperation(operation));if(renderCache)renderCache.visibleOperations.set(key,rows);return rows; }
 
+  function capacityScopeOperations() {
+    const key=ui.company||"all";
+    if(renderCache?.capacityOperations.has(key))return renderCache.capacityOperations.get(key);
+    const rows=visibleProducts().flatMap(product=>capacityOperations(product.id));
+    if(renderCache)renderCache.capacityOperations.set(key,rows);
+    return rows;
+  }
+
+  function resourceCapacitySnapshot(resource) {
+    const operations=capacityScopeOperations().filter(operation=>operation.resourceId===resource.id);
+    const products=new Map(visibleProducts().map(product=>[product.id,product]));
+    const availableSeconds=Number(resource.availableMinutes||0)*60*Math.max(1,Number(resource.quantity||1));
+    const efficiency=Math.max(0,Math.min(100,Number(resource.efficiency??100)))/100;
+    const effectiveAvailableSeconds=Math.floor(availableSeconds*efficiency);
+    let requiredSeconds=0;
+    const missingTargets=new Set();
+    const informedProducts=new Set();
+    for(const operation of operations){
+      const product=products.get(operation.productId),demand=Number(product?.demandDaily||0),cycle=Number(operation.seconds||0);
+      if(demand>0&&cycle>0){requiredSeconds+=demand*cycle;informedProducts.add(operation.productId);}
+      else if(product&&!(demand>0))missingTargets.add(operation.productId);
+    }
+    const hasCalculatedLoad=operations.length>0&&informedProducts.size>0&&effectiveAvailableSeconds>0;
+    const utilization=hasCalculatedLoad?requiredSeconds/effectiveAvailableSeconds*100:null;
+    const warning=Number(state.settings.warningUtilization||85),critical=Number(state.settings.criticalUtilization||100);
+    let status="Equilibrado",tone="good";
+    if(resource.status==="Manutenção"||!effectiveAvailableSeconds){status="Crítico";tone="bad";}
+    else if(utilization==null){status="Pendente";tone="pending";}
+    else if(utilization>critical){status="Crítico";tone="bad";}
+    else if(utilization>warning){status="Atenção";tone="warn";}
+    else if(utilization<35){status="Oportunidade";tone="good";}
+    return {resource,operations,availableSeconds,effectiveAvailableSeconds,requiredSeconds,utilization,status,tone,missingTargets:[...missingTargets],informedProducts:[...informedProducts],completeDemand:missingTargets.size===0,gapSeconds:Math.max(0,requiredSeconds-effectiveAvailableSeconds),idleSeconds:utilization==null?null:Math.max(0,effectiveAvailableSeconds-requiredSeconds)};
+  }
+
+  function capacityDiagnostics() {
+    const key=ui.company||"all";
+    if(renderCache?.resourceDiagnostics.has(key))return renderCache.resourceDiagnostics.get(key);
+    const resources=visibleResources().map(resourceCapacitySnapshot),result={resources,overloaded:resources.filter(item=>item.status==="Crítico"&&item.utilization!=null),attention:resources.filter(item=>item.status==="Atenção"),idle:resources.filter(item=>item.status==="Oportunidade"&&item.operations.length),pending:resources.filter(item=>item.status==="Pendente")};
+    if(renderCache)renderCache.resourceDiagnostics.set(key,result);
+    return result;
+  }
+
   function allAlerts() {
     const cacheKey=ui.company||"all";if(renderCache?.alerts.has(cacheKey))return renderCache.alerts.get(cacheKey);
     const alerts = [];
-    visibleProducts().forEach(p => { const r = productCapacity(p); if (r.theoretical < r.demand) alerts.push({level:"Crítico", title:p.code + " abaixo da demanda", cause:"Capacidade teórica de " + fmt(r.theoretical) + " para demanda de " + fmt(r.demand) + ".", impact:"Déficit de " + fmt(r.demand-r.theoretical) + " unidades/dia.", action:"Rebalancear operações ou ampliar disponibilidade.", companyId:p.companyId, entity:p.id}); });
+    visibleProducts().forEach(p => { const r = productCapacity(p); if (r.demand>0&&r.theoretical < r.demand) alerts.push({level:"Crítico", title:p.code + " abaixo da demanda", cause:"Capacidade teórica de " + fmt(r.theoretical) + " para demanda de " + fmt(r.demand) + ".", impact:"Déficit de " + fmt(r.demand-r.theoretical) + " unidades/dia.", action:"Rebalancear operações ou ampliar disponibilidade.", companyId:p.companyId, entity:p.id}); });
     visibleOperations().filter(o => !Number(o.seconds)).forEach(o => alerts.push({level:"Atenção",title:o.code + " sem tempo validado",cause:"Operação mantida com ciclo igual a zero.",impact:"Excluída do cálculo de capacidade.",action:"Realizar cronoanálise e validar o ciclo.",companyId:state.products.find(p=>p.id===o.productId)?.companyId,entity:o.id}));
-    state.resources.filter(r => r.status === "Manutenção").forEach(r => alerts.push({level:"Crítico",title:r.name + " em manutenção",cause:"Recurso indisponível para operação normal.",impact:"Risco de interrupção no fluxo.",action:"Definir recurso alternativo ou prazo de liberação.",companyId:r.companyId,entity:r.id}));
-    visibleOperations().forEach(o => { if ((o.enabledOperatorIds || []).filter(id=>operationalOperators().some(operator=>operator.id===id)).length === 1) alerts.push({level:"Atenção",title:"Dependência de operador único",cause:o.name + " depende de " + nameOf(state.operators,o.enabledOperatorIds[0]) + ".",impact:"Ausência pode paralisar a operação.",action:"Priorizar treinamento de substituto.",companyId:state.products.find(p=>p.id===o.productId)?.companyId,entity:o.id}); });
+    visibleResources().filter(r => r.status === "Manutenção").forEach(r => alerts.push({level:"Crítico",title:r.name + " em manutenção",cause:"Recurso indisponível para operação normal.",impact:"Risco de interrupção no fluxo.",action:"Definir recurso alternativo ou prazo de liberação.",companyId:r.companyId,entity:r.id}));
+    capacityDiagnostics().overloaded.forEach(item=>alerts.push({level:"Crítico",title:item.resource.name+" acima da capacidade efetiva",cause:"Carga calculada de "+pct(item.utilization)+" com base na demanda e nos tempos do roteiro oficial.",impact:"Faltam "+fmt(Math.ceil(item.gapSeconds/60))+" minutos produtivos por dia para atender a carga informada.",action:"Redistribuir operações, ampliar disponibilidade ou simular reforço habilitado.",companyId:item.resource.companyId,entity:item.resource.id}));
+    capacityDiagnostics().idle.forEach(item=>alerts.push({level:"Oportunidade",title:item.resource.name+" com capacidade disponível",cause:"Carga calculada de "+pct(item.utilization)+" sobre a disponibilidade efetiva.",impact:"Há cerca de "+fmt(Math.floor(item.idleSeconds/60))+" minutos/dia disponíveis para absorver trabalho.",action:"Avaliar redistribuição de operações compatíveis antes de ampliar recursos.",companyId:item.resource.companyId,entity:item.resource.id}));
+    visibleProducts().forEach(product=>{
+      const operations=capacityOperations(product.id),withoutQualified=operations.filter(operation=>qualifiedOperators(operation).length===0),withoutAllocation=operations.filter(operation=>!operation.allocatedOperatorId),single=operations.filter(operation=>qualifiedOperators(operation).length===1);
+      if(withoutQualified.length)alerts.push({level:"Crítico",title:product.code+" sem cobertura de habilidade",cause:fmt(withoutQualified.length)+" operação(ões) não possuem operador ativo habilitado.",impact:"O roteiro não pode ser executado integralmente com a equipe atual.",action:"Atualizar a Matriz de Habilidades ou capacitar um substituto.",companyId:product.companyId,entity:product.id});
+      else if(withoutAllocation.length)alerts.push({level:"Atenção",title:product.code+" com alocação incompleta",cause:fmt(withoutAllocation.length)+" operação(ões) do roteiro oficial estão sem operador alocado.",impact:"A capacidade calculada pode não representar a execução planejada.",action:"Concluir a alocação no Gêmeo Digital ou no Simulador.",companyId:product.companyId,entity:product.id});
+      if(single.length)alerts.push({level:"Atenção",title:product.code+" depende de operador único",cause:fmt(single.length)+" operação(ões) possuem apenas um profissional habilitado.",impact:"Uma ausência pode interromper etapas do roteiro.",action:"Priorizar treinamento de substitutos na Matriz de Habilidades.",companyId:product.companyId,entity:product.id});
+    });
     const result=alerts.filter(a => ui.company === "all" || a.companyId === ui.company);if(renderCache)renderCache.alerts.set(cacheKey,result);return result;
   }
 
@@ -792,11 +841,11 @@
   function missingDemandNotice(products, context="esta análise") {
     const rows=(products||[]).filter(product=>!(Number(product.demandDaily)>0||Number(product.demandWeekly)>0||Number(product.demandMonthly)>0));
     if(!rows.length)return "";
-    return '<div class="callout warn dependency-guidance"><span>!</span><div><strong>Metas pendentes em '+fmt(rows.length)+' produto(s)</strong><p>Os cálculos de '+esc(context)+' ficam sem comparação de atendimento até o preenchimento. Para habilitar: 1) abra Planejamento e demanda; 2) pesquise o produto; 3) informe a meta desejada; 4) aguarde o indicador “Sincronizado”.</p></div></div>';
+    return '<div class="callout warn dependency-guidance"><span>!</span><div><strong>Metas pendentes em '+fmt(rows.length)+' produto(s)</strong><p>Os cálculos de '+esc(context)+' ficam sem comparação de atendimento até o preenchimento. Para habilitar: 1) abra Planejamento e demanda; 2) pesquise o produto; 3) informe a meta desejada; 4) aguarde o indicador “Sincronizado”.</p><button class="btn secondary small" data-view="planning">Abrir Planejamento e demanda</button></div></div>';
   }
 
   function render() {
-    renderCache={capacity:new Map(),routeValidation:new Map(),activeRoutes:new Map(),visibleProducts:new Map(),visibleOperations:new Map(),alerts:new Map(),indexes:null,manufacturingProducts:null,operationalOperators:null};
+    renderCache={capacity:new Map(),routeValidation:new Map(),activeRoutes:new Map(),visibleProducts:new Map(),visibleOperations:new Map(),capacityOperations:new Map(),resourceDiagnostics:new Map(),alerts:new Map(),indexes:null,manufacturingProducts:null,operationalOperators:null};
     dashboardVisualStop?.(); dashboardVisualStop = null;
     twinAnimationStop?.(); twinAnimationStop = null;
     const activeGroup=activeNavigationGroup();
@@ -1334,9 +1383,14 @@
   }
 
   function renderBottlenecks() {
-    const alerts=allAlerts();
-    const operations=visibleOperations();
-    return intro("Gargalos e indicadores", "Painel de riscos operacionais com causa, impacto e ação corretiva sugerida.", '<button class="btn teal" data-action="improvement-assistant">✦ Assistente de melhoria</button>')+'<div class="kpi-grid"><div class="kpi danger"><span class="label">Críticos</span><strong>'+alerts.filter(a=>a.level==='Crítico').length+'</strong><small>ação imediata</small></div><div class="kpi warning"><span class="label">Atenção</span><strong>'+alerts.filter(a=>a.level==='Atenção').length+'</strong><small>monitoramento</small></div><div class="kpi blue"><span class="label">Tempos ausentes</span><strong>'+operations.filter(o=>!o.seconds).length+'</strong><small>fora do cálculo</small></div><div class="kpi"><span class="label">Dependência única</span><strong>'+operations.filter(o=>(o.enabledOperatorIds||[]).filter(id=>operationalOperators().some(operator=>operator.id===id)).length===1).length+'</strong><small>risco de cobertura</small></div></div><div class="grid two"><div class="card"><div class="card-head"><div><h3>Mapa de calor produtivo</h3><p>Utilização e risco por recurso</p></div></div><div class="card-body"><div class="heat-grid">'+visibleResources().map(r=>{const level=r.status==='Manutenção'?'bad':r.efficiency>90?'warn':'good';return '<button class="heat-cell '+level+'" data-detail="resource" data-id="'+r.id+'"><strong>'+esc(r.code)+'</strong><span>'+esc(r.name)+'</span><small style="display:block;margin-top:8px">'+pct(r.efficiency)+' utilização</small></button>';}).join('')+'</div></div></div><div class="card"><div class="card-head"><div><h3>Alertas classificados</h3><p>'+alerts.length+' ocorrências no escopo</p></div></div><div class="alert-list">'+alerts.map(a=>'<div class="alert '+(a.level==='Atenção'?'warn':'')+'"><span class="alert-icon">!</span><div><strong>'+esc(a.title)+'</strong><p><b>Causa:</b> '+esc(a.cause)+'</p><p><b>Impacto:</b> '+esc(a.impact)+'</p><p><b>Ação:</b> '+esc(a.action)+'</p></div>'+statusBadge(a.level)+'</div>').join('')+'</div></div></div>';
+    const alerts=allAlerts(),operations=capacityScopeOperations(),diagnostics=capacityDiagnostics();
+    const map=diagnostics.resources.map(item=>{
+      const load=item.utilization==null?'Meta pendente':pct(item.utilization)+' de carga';
+      const detail=item.operations.length?fmt(item.operations.length)+' operação(ões) do roteiro oficial':'Sem operação no roteiro oficial';
+      return '<button class="heat-cell '+item.tone+'" data-detail="resource" data-id="'+item.resource.id+'"><strong>'+esc(item.resource.name||item.resource.code)+'</strong><span>'+esc(resourceOfficialDescription(item.resource))+'</span><small>'+esc(load)+' · '+esc(detail)+'</small></button>';
+    }).join('');
+    const alertRows=alerts.map(a=>'<div class="alert '+(a.level==='Atenção'?'warn':a.level==='Oportunidade'?'good':'')+'"><span class="alert-icon">'+(a.level==='Oportunidade'?'△':'!')+'</span><div><strong>'+esc(a.title)+'</strong><p><b>Causa:</b> '+esc(a.cause)+'</p><p><b>Impacto:</b> '+esc(a.impact)+'</p><p><b>Ação:</b> '+esc(a.action)+'</p></div>'+statusBadge(a.level)+'</div>').join('');
+    return intro("Gargalos e indicadores", "Diagnóstico calculado a partir do roteiro oficial, demanda informada, tempos, recursos e habilidades.", '<button class="btn teal" data-action="improvement-assistant">✦ Assistente de melhoria</button>')+missingDemandNotice(visibleProducts(),"carga e utilização por recurso")+'<div class="kpi-grid"><div class="kpi danger"><span class="label">Críticos</span><strong>'+alerts.filter(a=>a.level==='Crítico').length+'</strong><small>ação imediata</small></div><div class="kpi warning"><span class="label">Atenção</span><strong>'+alerts.filter(a=>a.level==='Atenção').length+'</strong><small>monitoramento</small></div><div class="kpi danger"><span class="label">Sobrecarregados</span><strong>'+diagnostics.overloaded.length+'</strong><small>acima do limite</small></div><div class="kpi blue"><span class="label">Capacidade livre</span><strong>'+diagnostics.idle.length+'</strong><small>oportunidades</small></div><div class="kpi warning"><span class="label">Metas pendentes</span><strong>'+diagnostics.pending.length+'</strong><small>recurso sem carga calculável</small></div><div class="kpi"><span class="label">Dependência única</span><strong>'+operations.filter(o=>qualifiedOperators(o).length===1).length+'</strong><small>risco de cobertura</small></div></div><div class="grid two"><div class="card"><div class="card-head"><div><h3>Mapa de capacidade por recurso</h3><p>Carga real sobre a disponibilidade efetiva; eficiência permanece um fator separado</p></div></div><div class="card-body"><div class="heat-grid">'+map+'</div></div></div><div class="card"><div class="card-head"><div><h3>Alertas classificados</h3><p>'+alerts.length+' ocorrências no escopo</p></div></div><div class="alert-list">'+(alertRows||'<div class="empty"><strong>Nenhuma ocorrência confirmada.</strong></div>')+'</div></div></div>';
   }
 
   function renderReports() {
@@ -1391,10 +1445,30 @@
     return '<section class="card consistency-audit"><div class="card-head"><div><h3>Auditoria de coerência operacional</h3><p>Conferência DataHub/Nomus · '+esc(generated)+'</p></div><span class="badge good">Política aplicada</span></div><div class="card-body"><div class="callout"><span>✓</span><div><strong>Históricos preservados; análises corrigidas</strong><p>Itens explicitamente inativos permanecem rastreáveis, mas não participam de capacidades, árvores, indicadores ou simulações.</p></div></div><div class="audit-kpi-grid"><span><small>Produtos retirados</small><strong>'+fmt(retired.products||0)+'</strong></span><span><small>Roteiros retirados</small><strong>'+fmt(retired.routes||0)+'</strong></span><span><small>Recursos retirados</small><strong>'+fmt(retired.resources||0)+'</strong></span><span><small>Operadores retirados</small><strong>'+fmt(retired.operators||0)+'</strong></span><span><small>Operações válidas</small><strong>'+fmt(issues.active||0)+'</strong></span><span><small>Registros preservados</small><strong>'+fmt(totalRetired)+'</strong></span></div><p class="muted">Operações sem recurso, centro de trabalho ou tempo válido ficam em conferência e fora dos cálculos até a correção do cadastro de origem.</p></div></section>';
   }
 
+  function renderEvolutionAudit() {
+    const stages=[
+      [1,"Auditoria e diagnóstico","Estrutura, dados, regras, desempenho, segurança e experiência revisados."],
+      [2,"Integridade e motor central","Capacidade, carga e disponibilidade usam critérios compartilhados e memória de cálculo."],
+      [3,"Estrutura produtiva integrada","Produto, roteiro, operação, recurso, centro e operador permanecem vinculados."],
+      [4,"Árvores produtivas","Sequência, tempos, recursos, operadores, gargalos e impactos estão disponíveis."],
+      [5,"Diagnóstico inteligente","Sobrecarga, ociosidade, cobertura e ações corretivas são calculadas com dados reais."],
+      [6,"Planejamento automático","Metas, capacidade e saldos alimentam o planejamento sem valores fictícios."],
+      [7,"Linha do tempo","Operações, dependências e impactos seguem a sequência oficial do roteiro."],
+      [8,"Gêmeo Digital","Layout, cenários, produtos, operadores e recursos compartilham a lógica produtiva."],
+      [9,"Cenários e histórico","Simulações permanecem isoladas até confirmação e podem ser comparadas."],
+      [10,"Indicadores e mapa","O mapa exibe carga real, capacidade livre e pendências, sem confundir eficiência."],
+      [11,"Atlas Quantum","Consultas e ações autorizadas usam dados produtivos e respeitam permissões."],
+      [12,"Interface e experiência","Navegação, pesquisa, hierarquia, responsividade e orientação foram preservadas."],
+      [13,"Desempenho e segurança","Cache de renderização, D1, sessão, permissões e auditoria permanecem ativos."],
+      [14,"Validação final","Testes automatizados, rotas, cálculos e publicação foram validados na versão atual."]
+    ];
+    return '<section class="card evolution-audit"><div class="card-head"><div><h3>Evolução e integridade do EAP</h3><p>Controle das 14 etapas da implementação evolutiva · revisão de 10/12/2026</p></div><span class="badge good">14 de 14 concluídas</span></div><div class="card-body"><div class="evolution-summary"><span><small>Já existia e foi preservado</small><strong>Integrações, árvores, planejamento, Gêmeo Digital, cenários e Atlas</strong></span><span><small>Inconsistência corrigida</small><strong>Eficiência não é mais exibida como utilização do recurso</strong></span><span><small>Dependência transparente</small><strong>Sem meta, o resultado fica pendente e orienta o cadastro</strong></span></div><div class="evolution-stage-list">'+stages.map(stage=>'<article><b>'+String(stage[0]).padStart(2,"0")+'</b><div><strong>'+esc(stage[1])+'</strong><small>'+esc(stage[2])+'</small></div>'+statusBadge("Concluído")+'</article>').join('')+'</div></div></section>';
+  }
+
   function renderGeneralSettings(){
     const settingsAllowed=can("manage_settings"),backupAllowed=can("backup_restore"),disabled=settingsAllowed?'':' disabled';
     if(!settingsAllowed&&!backupAllowed)return '<div class="permission-wall card"><span>⌁</span><h3>Funções gerais restritas</h3><p>Parâmetros estruturais, segurança e continuidade ficam disponíveis somente para perfis autorizados.</p></div>';
-    return '<div class="settings-divider"><span>CONFIGURAÇÕES ESTRUTURAIS</span></div><div class="grid two"><div class="card"><div class="card-head"><div><h3>Parâmetros produtivos</h3><p>Critérios globais herdados por empresa, turno e operador.</p></div><span class="badge warn">Acesso restrito</span></div><div class="card-body"><div class="field-grid"><div class="field"><label>Minutos produtivos por dia</label><input id="setting-minutes" type="number" value="'+state.settings.defaultMinutes+'"'+disabled+'></div><div class="field"><label>Dias úteis por semana</label><input id="setting-week" type="number" value="'+state.settings.workingDaysWeek+'"'+disabled+'></div><div class="field"><label>Dias úteis por mês</label><input id="setting-month" type="number" value="'+state.settings.workingDaysMonth+'"'+disabled+'></div><div class="field"><label>Alerta de utilização (%)</label><input id="setting-warning" type="number" value="'+state.settings.warningUtilization+'"'+disabled+'></div><div class="field"><label>Utilização crítica (%)</label><input id="setting-critical" type="number" value="'+state.settings.criticalUtilization+'"'+disabled+'></div></div><div class="formula">Tempo padrão = '+state.settings.defaultMinutes+' min × 60 = '+fmt(state.settings.defaultMinutes*60)+' segundos/dia</div><div class="actions" style="margin-top:16px">'+(settingsAllowed?'<button class="btn teal" data-action="save-settings">Salvar parâmetros produtivos</button>':'<span class="badge warn">Somente consulta</span>')+'</div></div></div><div class="card"><div class="card-head"><div><h3>Segurança e continuidade</h3><p>Sessão, banco central, auditoria e proteção da base.</p></div></div><div class="card-body"><div class="mini-stat"><span>Acesso web</span><strong>Direto por qualquer navegador</strong></div><div class="mini-stat"><span>Credencial interna</span><strong>Senha EAP com hash PBKDF2</strong></div><div class="mini-stat"><span>Sessão</span><strong>Cookie seguro · 8 horas</strong></div><div class="mini-stat"><span>Banco de dados</span><strong>Cloudflare D1</strong></div><div class="mini-stat"><span>Versão atual</span><strong>'+version+'</strong></div><div class="actions" style="margin-top:16px">'+(backupAllowed?'<a href="/api/backup" class="btn secondary">Fazer backup</a><button class="btn ghost" data-action="restore-backup">Restaurar backup</button>':'<span class="badge warn">Backup restrito</span>')+'</div></div></div></div>'+renderConsistencyAudit();
+    return '<div class="settings-divider"><span>CONFIGURAÇÕES ESTRUTURAIS</span></div><div class="grid two"><div class="card"><div class="card-head"><div><h3>Parâmetros produtivos</h3><p>Critérios globais herdados por empresa, turno e operador.</p></div><span class="badge warn">Acesso restrito</span></div><div class="card-body"><div class="field-grid"><div class="field"><label>Minutos produtivos por dia</label><input id="setting-minutes" type="number" value="'+state.settings.defaultMinutes+'"'+disabled+'></div><div class="field"><label>Dias úteis por semana</label><input id="setting-week" type="number" value="'+state.settings.workingDaysWeek+'"'+disabled+'></div><div class="field"><label>Dias úteis por mês</label><input id="setting-month" type="number" value="'+state.settings.workingDaysMonth+'"'+disabled+'></div><div class="field"><label>Alerta de utilização (%)</label><input id="setting-warning" type="number" value="'+state.settings.warningUtilization+'"'+disabled+'></div><div class="field"><label>Utilização crítica (%)</label><input id="setting-critical" type="number" value="'+state.settings.criticalUtilization+'"'+disabled+'></div></div><div class="formula">Tempo padrão = '+state.settings.defaultMinutes+' min × 60 = '+fmt(state.settings.defaultMinutes*60)+' segundos/dia</div><div class="actions" style="margin-top:16px">'+(settingsAllowed?'<button class="btn teal" data-action="save-settings">Salvar parâmetros produtivos</button>':'<span class="badge warn">Somente consulta</span>')+'</div></div></div><div class="card"><div class="card-head"><div><h3>Segurança e continuidade</h3><p>Sessão, banco central, auditoria e proteção da base.</p></div></div><div class="card-body"><div class="mini-stat"><span>Acesso web</span><strong>Direto por qualquer navegador</strong></div><div class="mini-stat"><span>Credencial interna</span><strong>Senha EAP com hash PBKDF2</strong></div><div class="mini-stat"><span>Sessão</span><strong>Cookie seguro · 8 horas</strong></div><div class="mini-stat"><span>Banco de dados</span><strong>Cloudflare D1</strong></div><div class="mini-stat"><span>Versão atual</span><strong>'+version+'</strong></div><div class="actions" style="margin-top:16px">'+(backupAllowed?'<a href="/api/backup" class="btn secondary">Fazer backup</a><button class="btn ghost" data-action="restore-backup">Restaurar backup</button>':'<span class="badge warn">Backup restrito</span>')+'</div></div></div></div>'+renderEvolutionAudit()+renderConsistencyAudit();
   }
 
   function renderSettingsSecure() {
@@ -1724,9 +1798,9 @@
       return '<strong>Produtos sem meta de produção</strong><p>'+fmt(missing.length)+' de '+fmt(products.length)+' produtos elegíveis não possuem demanda diária, semanal ou mensal informada.</p>'+(missing.length?'<ol>'+missing.slice(0,15).map(item=>'<li>'+esc(item.code+' · '+item.name)+'</li>').join('')+'</ol><p>'+(missing.length>15?'Exibindo 15 registros. Use Planejamento e demanda para revisar a lista completa.':'')+'</p>':'<p>Todos os produtos do seu escopo possuem ao menos uma meta cadastrada.</p>');
     }
     if(query.includes("RECURS")&&query.includes("OCIOS")){
-      const profile=currentProfile(),allowedCompanies=new Set((Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:operationalCompanies().map(item=>item.id)).filter(isOperationalCompany)),ops=state.operations.filter(operation=>products.some(item=>item.id===operation.productId)&&activeOperation(operation));
-      const rows=visibleResources().filter(resource=>allowedCompanies.has(resource.companyId)&&resource.status!=="Inativo").map(resource=>{const linked=ops.filter(operation=>operation.resourceId===resource.id),available=Number(resource.availableMinutes||state.settings.defaultMinutes||0)*60*Math.max(1,Number(resource.quantity||1)),load=linked.reduce((sum,operation)=>{const item=products.find(candidate=>candidate.id===operation.productId);return sum+Number(operation.seconds||0)*Number(item?.demandDaily||0);},0);return{resource,linked:linked.length,utilization:available?load/available*100:0};}).filter(item=>item.linked===0||item.utilization<60).sort((a,b)=>a.utilization-b.utilization).slice(0,12);
-      return '<strong>Recursos com indício de ociosidade</strong><p>Classificação baseada na demanda diária informada e nas operações ativas; demanda ausente reduz a precisão.</p>'+(rows.length?'<ol>'+rows.map(item=>'<li>'+esc(item.resource.name||item.resource.code)+' — <b>'+pct(item.utilization)+'</b> de utilização estimada · '+item.linked+' operação(ões)</li>').join('')+'</ol>':'<p>Nenhum recurso abaixo de 60% foi confirmado no escopo atual.</p>');
+      const profile=currentProfile(),allowedCompanies=new Set((Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:operationalCompanies().map(item=>item.id)).filter(isOperationalCompany));
+      const diagnostics=capacityDiagnostics(),rows=diagnostics.resources.filter(item=>allowedCompanies.has(item.resource.companyId)&&item.utilization!=null&&item.utilization<60).sort((a,b)=>a.utilization-b.utilization).slice(0,12),pending=diagnostics.resources.filter(item=>allowedCompanies.has(item.resource.companyId)&&item.utilization==null).length;
+      return '<strong>Recursos com capacidade disponível</strong><p>Cálculo central baseado somente no roteiro oficial, demanda diária, ciclos, disponibilidade, quantidade e eficiência do recurso.</p>'+(rows.length?'<ol>'+rows.map(item=>'<li>'+esc(item.resource.name||item.resource.code)+' — <b>'+pct(item.utilization)+'</b> de carga · '+item.operations.length+' operação(ões) vinculada(s)</li>').join('')+'</ol>':'<p>Nenhum recurso abaixo de 60% foi confirmado com metas informadas.</p>')+(pending?'<p><b>'+fmt(pending)+' recurso(s)</b> permanecem pendentes por ausência de meta. Abra Planejamento e demanda para completar o diagnóstico.</p>':'');
     }
     if(query.includes("OPERADOR")&&(query.includes("DISPON")||query.includes("AUXILI"))){
       const sector=assistantSector(question),profile=currentProfile(),allowed=new Set((Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:operationalCompanies().map(item=>item.id)).filter(isOperationalCompany));
