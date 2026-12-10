@@ -24,7 +24,7 @@ const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-operacional-v2";
-const CANION_POLICY_ID = "escopo-recursos-cn-ec-removidos-2026-12-10-v3";
+const CANION_POLICY_ID = "escopo-recursos-cn-ec-eliminados-2026-12-10-v4";
 const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v2";
@@ -653,7 +653,8 @@ function applyCanionPolicy(state) {
   const scopedResources = (state.resources || []).filter(resource => scopedCenterIds.has(resource.workCenterId) || excludedResourceScope(resource, workCenters));
   const scopedResourceIds = new Set(scopedResources.map(resource => resource.id));
   for (const resource of scopedResources) if (resource.workCenterId) scopedCenterIds.add(resource.workCenterId);
-  let productsExcluded = 0, routesExcluded = 0, operationsExcluded = 0, resourcesExcluded = 0, workCentersExcluded = 0;
+  const scopedCenterNames = [...scopedCenterIds].map(id => workCenters.get(id)?.name).filter(Boolean);
+  let productsExcluded = 0, routesExcluded = 0, operationsExcluded = 0;
 
   for (const product of confirmedProducts) {
     productsExcluded += 1;
@@ -676,27 +677,33 @@ function applyCanionPolicy(state) {
     if (route.isCapacityRoute !== false) { route.isCapacityRoute = false; changed = true; }
     if (route.eapExcluded !== true) { route.eapExcluded = true; changed = true; }
   }
+  const removedOperations = (state.operations || []).filter(operation => scopedResourceIds.has(operation.resourceId) || scopedCenterIds.has(operation.workCenterId));
+  const removedOperationIds = new Set(removedOperations.map(operation => operation.id));
   for (const operation of state.operations || []) {
-    if (!productIds.has(operation.productId) && !routeIds.has(operation.routeId) && !scopedResourceIds.has(operation.resourceId) && !scopedCenterIds.has(operation.workCenterId)) continue;
+    if (removedOperationIds.has(operation.id) || (!productIds.has(operation.productId) && !routeIds.has(operation.routeId))) continue;
     operationsExcluded += 1;
     if (operation.status !== "Inativa") { operation.status = "Inativa"; changed = true; }
     if (operation.isCapacityOperation !== false) { operation.isCapacityOperation = false; changed = true; }
     if (operation.eapExcluded !== true) { operation.eapExcluded = true; changed = true; }
-    if ((scopedResourceIds.has(operation.resourceId) || scopedCenterIds.has(operation.workCenterId)) && operation.exclusionReason !== "Recurso ou centro CN/EC removido do escopo operacional") { operation.exclusionReason = "Recurso ou centro CN/EC removido do escopo operacional"; changed = true; }
   }
-  for (const resource of scopedResources) {
-    resourcesExcluded += 1;
-    if (resource.status !== "Inativo") { resource.status = "Inativo"; changed = true; }
-    if (resource.activeInAnalysis !== false) { resource.activeInAnalysis = false; changed = true; }
-    if (resource.eapExcluded !== true) { resource.eapExcluded = true; changed = true; }
-    if (resource.exclusionReason !== "Recurso ou centro CN/EC removido do escopo operacional; histórico preservado") { resource.exclusionReason = "Recurso ou centro CN/EC removido do escopo operacional; histórico preservado"; changed = true; }
+
+  if (removedOperations.length) {
+    operationsExcluded += removedOperations.length;
+    state.operations = (state.operations || []).filter(operation => !removedOperationIds.has(operation.id));
+    state.skills = (state.skills || []).filter(skill => !removedOperationIds.has(skill.operationId));
+    for (const route of state.routes || []) route.operationIds = (route.operationIds || []).filter(operationId => !removedOperationIds.has(operationId));
+    for (const scenario of state.scenarios || []) {
+      scenario.assignments = (scenario.assignments || []).map(assignment => ({ ...assignment, operationIds: (assignment.operationIds || []).filter(operationId => !removedOperationIds.has(operationId)) })).filter(assignment => assignment.operationIds.length);
+    }
+    changed = true;
   }
-  for (const center of state.workCenters || []) {
-    if (!scopedCenterIds.has(center.id)) continue;
-    workCentersExcluded += 1;
-    if (center.status !== "Inativo") { center.status = "Inativo"; changed = true; }
-    if (center.activeInAnalysis !== false) { center.activeInAnalysis = false; changed = true; }
-    if (center.eapExcluded !== true) { center.eapExcluded = true; changed = true; }
+  if (scopedResources.length) {
+    state.resources = (state.resources || []).filter(resource => !scopedResourceIds.has(resource.id));
+    changed = true;
+  }
+  if (scopedCenterIds.size) {
+    state.workCenters = (state.workCenters || []).filter(center => !scopedCenterIds.has(center.id));
+    changed = true;
   }
 
   const summary = {
@@ -704,13 +711,14 @@ function applyCanionPolicy(state) {
     productsExcluded,
     routesExcluded,
     operationsExcluded,
-    resourcesExcluded,
-    workCentersExcluded,
+    resourcesExcluded: scopedResources.length,
+    workCentersExcluded: scopedCenterIds.size,
+    operationsRemoved: removedOperations.length,
     resourceNames: scopedResources.map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
-    workCenterNames: (state.workCenters || []).filter(item => scopedCenterIds.has(item.id)).map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
+    workCenterNames: scopedCenterNames.sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     confirmedCodes: confirmedProducts.map(item => item.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
-    criterion: "Produtos CANION confirmados e recursos cujo nome, setor ou centro de trabalho começa com CN ou EC; operações, gargalos, indicadores e centros dependentes são retirados do escopo operacional, preservando histórico",
-    historyPreserved: true,
+    criterion: "Recursos cujo nome, setor ou centro de trabalho começa com CN ou EC são eliminados do cadastro operacional, junto com centros, operações, habilidades e alocações dependentes; gargalos, indicadores, capacidade e simulações não recebem esses dados",
+    historyPreserved: "Somente resumo técnico da limpeza, sem conservar os registros CN/EC no estado operacional",
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
     state.integrations.canionPolicy = { ...summary, appliedAt: new Date().toISOString() };

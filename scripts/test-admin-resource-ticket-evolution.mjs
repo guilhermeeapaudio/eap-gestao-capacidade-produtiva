@@ -12,8 +12,11 @@ assert.equal(excludedResources.length, 35);
 assert.ok(excludedResources.some(item => item.name === "Router Corte 01"));
 assert.ok(excludedResources.some(item => item.name === "TCK52-SC | 251590"));
 assert.match(worker, /RESOURCE_SCOPE_PREFIX/);
-assert.match(worker, /resource\.activeInAnalysis !== false/);
 assert.match(worker, /scopedResourceIds\.has\(operation\.resourceId\)/);
+assert.match(worker, /state\.resources = \(state\.resources \|\| \[\]\)\.filter\(resource => !scopedResourceIds\.has\(resource\.id\)\)/);
+assert.match(worker, /state\.workCenters = \(state\.workCenters \|\| \[\]\)\.filter\(center => !scopedCenterIds\.has\(center\.id\)\)/);
+assert.match(worker, /state\.skills = \(state\.skills \|\| \[\]\)\.filter\(skill => !removedOperationIds\.has\(skill\.operationId\)\)/);
+assert.match(worker, /operationIds: \(assignment\.operationIds \|\| \[\]\)\.filter\(operationId => !removedOperationIds\.has\(operationId\)\)/);
 
 assert.match(app, /Descrição operacional/);
 assert.match(app, /Derivada dos roteiros ativos/);
