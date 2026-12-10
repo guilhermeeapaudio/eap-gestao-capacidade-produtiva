@@ -70,9 +70,13 @@ const previewExcludedRouteIds=new Set((state.routes||[]).filter(route=>previewEx
 for(const product of state.products||[])if(previewExcludedProductIds.has(product.id))Object.assign(product,{status:"Inativo",activeInAnalysis:false,isManufactured:false,eapExcluded:true,demandDaily:0,demandWeekly:0,demandMonthly:0});
 for(const route of state.routes||[])if(previewExcludedRouteIds.has(route.id))Object.assign(route,{status:"Inativo",activeInAnalysis:false,isCapacityRoute:false,isStandard:false,eapExcluded:true});
 for(const operation of state.operations||[])if(previewExcludedProductIds.has(operation.productId)||previewExcludedRouteIds.has(operation.routeId))Object.assign(operation,{status:"Inativa",isCapacityOperation:false,eapExcluded:true});
-const previewCanionResourceIds = new Set((state.resources || []).filter(resource => /^CN\s*-/i.test(String(resource.name || "").trim())).map(resource => resource.id));
-for (const resource of state.resources || []) if (previewCanionResourceIds.has(resource.id)) Object.assign(resource,{status:"Inativo",activeInAnalysis:false,eapExcluded:true,exclusionReason:"Recurso CN/CANION removido do escopo operacional; histórico preservado"});
-for (const operation of state.operations || []) if (previewCanionResourceIds.has(operation.resourceId)) Object.assign(operation,{status:"Inativa",isCapacityOperation:false,eapExcluded:true,exclusionReason:"Recurso CN/CANION removido do escopo operacional"});
+const previewResourcePrefix=/^(?:CN|EC)(?:\s*[-:]|\s+)/i;
+const previewCenterMap=new Map((state.workCenters||[]).map(center=>[center.id,center]));
+const previewExcludedCenterIds=new Set((state.workCenters||[]).filter(center=>previewResourcePrefix.test(String(center.name||"").trim())).map(center=>center.id));
+const previewExcludedResourceIds = new Set((state.resources || []).filter(resource => previewExcludedCenterIds.has(resource.workCenterId)||[resource.name,resource.sector,resource.workCenter,previewCenterMap.get(resource.workCenterId)?.name].some(value=>previewResourcePrefix.test(String(value||"").trim()))).map(resource => resource.id));
+for(const resource of state.resources||[])if(previewExcludedResourceIds.has(resource.id)){if(resource.workCenterId)previewExcludedCenterIds.add(resource.workCenterId);Object.assign(resource,{status:"Inativo",activeInAnalysis:false,eapExcluded:true,exclusionReason:"Recurso ou centro CN/EC removido do escopo operacional; histórico preservado"});}
+for(const center of state.workCenters||[])if(previewExcludedCenterIds.has(center.id))Object.assign(center,{status:"Inativo",activeInAnalysis:false,eapExcluded:true});
+for (const operation of state.operations || []) if (previewExcludedResourceIds.has(operation.resourceId)||previewExcludedCenterIds.has(operation.workCenterId)) Object.assign(operation,{status:"Inativa",isCapacityOperation:false,eapExcluded:true,exclusionReason:"Recurso ou centro CN/EC removido do escopo operacional"});
 let version = 1;
 let previewPassword = process.env.EAP_PREVIEW_PASSWORD || null;
 const sessions = new Set();

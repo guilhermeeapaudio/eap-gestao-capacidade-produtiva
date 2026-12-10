@@ -23,8 +23,8 @@ const PASSWORD_ITERATIONS = 100000;
 const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
-const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
-const CANION_POLICY_ID = "linha-canion-recursos-e-vinculos-removidos-2026-12-10-v2";
+const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-operacional-v2";
+const CANION_POLICY_ID = "escopo-recursos-cn-ec-removidos-2026-12-10-v3";
 const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v2";
@@ -633,6 +633,13 @@ function isConfirmedCanionProduct(product) {
   return CANION_MODEL_MARKERS.some(marker => searchable.includes(marker.toLowerCase()));
 }
 
+const RESOURCE_SCOPE_PREFIX = /^(?:CN|EC)(?:\s*[-:]|\s+)/i;
+function excludedResourceScope(resource, workCenters) {
+  const center = workCenters.get(resource?.workCenterId);
+  return [resource?.name, resource?.sector, resource?.workCenter, center?.name]
+    .some(value => RESOURCE_SCOPE_PREFIX.test(String(value || "").trim()));
+}
+
 function applyCanionPolicy(state) {
   state.integrations ||= {};
   const beforePolicy = state.integrations.canionPolicy;
@@ -640,9 +647,12 @@ function applyCanionPolicy(state) {
   const confirmedProducts = (state.products || []).filter(isConfirmedCanionProduct);
   const productIds = new Set(confirmedProducts.map(item => item.id));
   const routeIds = new Set((state.routes || []).filter(route => productIds.has(route.productId)).map(route => route.id));
-  const canionResources = (state.resources || []).filter(resource => /^CN\s*-/i.test(String(resource?.name || "").trim()));
-  const canionResourceIds = new Set(canionResources.map(resource => resource.id));
-  const canionCenterIds = new Set(canionResources.map(resource => resource.workCenterId).filter(Boolean));
+  const workCenters = new Map((state.workCenters || []).map(center => [center.id, center]));
+  const scopedCenters = (state.workCenters || []).filter(center => RESOURCE_SCOPE_PREFIX.test(String(center?.name || "").trim()));
+  const scopedCenterIds = new Set(scopedCenters.map(center => center.id));
+  const scopedResources = (state.resources || []).filter(resource => scopedCenterIds.has(resource.workCenterId) || excludedResourceScope(resource, workCenters));
+  const scopedResourceIds = new Set(scopedResources.map(resource => resource.id));
+  for (const resource of scopedResources) if (resource.workCenterId) scopedCenterIds.add(resource.workCenterId);
   let productsExcluded = 0, routesExcluded = 0, operationsExcluded = 0, resourcesExcluded = 0, workCentersExcluded = 0;
 
   for (const product of confirmedProducts) {
@@ -667,25 +677,22 @@ function applyCanionPolicy(state) {
     if (route.eapExcluded !== true) { route.eapExcluded = true; changed = true; }
   }
   for (const operation of state.operations || []) {
-    if (!productIds.has(operation.productId) && !routeIds.has(operation.routeId) && !canionResourceIds.has(operation.resourceId)) continue;
+    if (!productIds.has(operation.productId) && !routeIds.has(operation.routeId) && !scopedResourceIds.has(operation.resourceId) && !scopedCenterIds.has(operation.workCenterId)) continue;
     operationsExcluded += 1;
     if (operation.status !== "Inativa") { operation.status = "Inativa"; changed = true; }
     if (operation.isCapacityOperation !== false) { operation.isCapacityOperation = false; changed = true; }
     if (operation.eapExcluded !== true) { operation.eapExcluded = true; changed = true; }
-    if (canionResourceIds.has(operation.resourceId) && operation.exclusionReason !== "Recurso CN/CANION removido do escopo operacional") { operation.exclusionReason = "Recurso CN/CANION removido do escopo operacional"; changed = true; }
+    if ((scopedResourceIds.has(operation.resourceId) || scopedCenterIds.has(operation.workCenterId)) && operation.exclusionReason !== "Recurso ou centro CN/EC removido do escopo operacional") { operation.exclusionReason = "Recurso ou centro CN/EC removido do escopo operacional"; changed = true; }
   }
-  for (const resource of canionResources) {
+  for (const resource of scopedResources) {
     resourcesExcluded += 1;
     if (resource.status !== "Inativo") { resource.status = "Inativo"; changed = true; }
     if (resource.activeInAnalysis !== false) { resource.activeInAnalysis = false; changed = true; }
     if (resource.eapExcluded !== true) { resource.eapExcluded = true; changed = true; }
-    if (resource.exclusionReason !== "Recurso CN/CANION removido do escopo operacional; histórico preservado") { resource.exclusionReason = "Recurso CN/CANION removido do escopo operacional; histórico preservado"; changed = true; }
+    if (resource.exclusionReason !== "Recurso ou centro CN/EC removido do escopo operacional; histórico preservado") { resource.exclusionReason = "Recurso ou centro CN/EC removido do escopo operacional; histórico preservado"; changed = true; }
   }
   for (const center of state.workCenters || []) {
-    if (!canionCenterIds.has(center.id)) continue;
-    const hasNonCanionResource = (state.resources || []).some(resource => resource.workCenterId === center.id && !canionResourceIds.has(resource.id));
-    const hasUnrelatedOperation = (state.operations || []).some(operation => operation.workCenterId === center.id && !canionResourceIds.has(operation.resourceId) && !productIds.has(operation.productId) && !routeIds.has(operation.routeId));
-    if (hasNonCanionResource || hasUnrelatedOperation) continue;
+    if (!scopedCenterIds.has(center.id)) continue;
     workCentersExcluded += 1;
     if (center.status !== "Inativo") { center.status = "Inativo"; changed = true; }
     if (center.activeInAnalysis !== false) { center.activeInAnalysis = false; changed = true; }
@@ -699,9 +706,10 @@ function applyCanionPolicy(state) {
     operationsExcluded,
     resourcesExcluded,
     workCentersExcluded,
-    resourceNames: canionResources.map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
+    resourceNames: scopedResources.map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
+    workCenterNames: (state.workCenters || []).filter(item => scopedCenterIds.has(item.id)).map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     confirmedCodes: confirmedProducts.map(item => item.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
-    criterion: "Produtos CANION confirmados e recursos cujo próprio nome começa com CN- ou CN -; operações e centros exclusivamente dependentes são retirados dos cálculos e gargalos, preservando histórico",
+    criterion: "Produtos CANION confirmados e recursos cujo nome, setor ou centro de trabalho começa com CN ou EC; operações, gargalos, indicadores e centros dependentes são retirados do escopo operacional, preservando histórico",
     historyPreserved: true,
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
@@ -841,15 +849,39 @@ function applyTargetResetPolicy(state) {
 function applyResourcePolicy(state) {
   state.integrations ||= {};
   const beforePolicy = state.integrations.resourcePolicy;
-  let changed = false, retiredLegacyResources = 0, officialResources = 0;
+  let changed = false, retiredLegacyResources = 0, officialResources = 0, describedByOperations = 0, pendingDescriptions = 0;
   const workCenters = new Map((state.workCenters || []).map(center => [center.id, center]));
+  const operationsByResource = new Map();
+  for (const operation of state.operations || []) {
+    if (!operation.resourceId || operation.eapExcluded || operation.activeInAnalysis === false || ["Inativo","Inativa"].includes(operation.status)) continue;
+    const name = String(operation.name || "").trim();
+    if (!name) continue;
+    if (!operationsByResource.has(operation.resourceId)) operationsByResource.set(operation.resourceId, []);
+    const names = operationsByResource.get(operation.resourceId);
+    if (!names.includes(name)) names.push(name);
+  }
 
   for (const resource of state.resources || []) {
     if (resource.source === "Nomus") {
       officialResources += 1;
       const center = workCenters.get(resource.workCenterId);
-      const officialDescription = center?.name || resource.sector || resource.description || "Descrição não informada no Nomus";
+      const centerName = String(center?.name || resource.workCenter || resource.sector || "").trim();
+      const manualDescription = String(resource.description || "").trim();
+      const operationNames = operationsByResource.get(resource.id) || [];
+      const validManualDescription = manualDescription && !/^Nomus\s*[·-]?\s*ID\s*\d+$/i.test(manualDescription) && !/^Descri[cç][aã]o (?:n[aã]o informada|pendente)/i.test(manualDescription);
+      const officialDescription = centerName || "Centro de trabalho não informado no Nomus";
+      const operationalDescription = validManualDescription
+        ? manualDescription
+        : operationNames.length
+          ? `Utilizado nas operações: ${operationNames.slice(0, 4).join("; ")}${operationNames.length > 4 ? `; +${operationNames.length - 4} outra(s)` : ""}`
+          : centerName
+            ? `Recurso vinculado ao centro de trabalho ${centerName}; sem operação ativa vinculada no roteiro oficial`
+            : "Descrição operacional pendente de validação";
+      const descriptionStatus = validManualDescription ? "Validada no EAP" : operationNames.length ? "Derivada dos roteiros ativos" : "Pendente de validação";
+      if (operationNames.length) describedByOperations += 1; else if (!validManualDescription) pendingDescriptions += 1;
       if (resource.officialDescription !== officialDescription) { resource.officialDescription = officialDescription; changed = true; }
+      if (resource.operationalDescription !== operationalDescription) { resource.operationalDescription = operationalDescription; changed = true; }
+      if (resource.descriptionStatus !== descriptionStatus) { resource.descriptionStatus = descriptionStatus; changed = true; }
       continue;
     }
     if (!LEGACY_SEED_RESOURCE_IDS.has(resource.id)) continue;
@@ -863,7 +895,9 @@ function applyResourcePolicy(state) {
     policyId: RESOURCE_POLICY_ID,
     officialResources,
     retiredLegacyResources,
-    criterion: "Nome e descrição oficiais do Nomus; recursos genéricos preservados apenas no histórico",
+    describedByOperations,
+    pendingDescriptions,
+    criterion: "Nome oficial do Nomus, centro de trabalho e descrição operacional comprovada pelas operações dos roteiros; casos sem evidência suficiente ficam pendentes de validação",
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
     state.integrations.resourcePolicy = { ...summary, appliedAt: new Date().toISOString() };
@@ -990,7 +1024,7 @@ async function loadState(env) {
         if (importResult.changed) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Estrutura ativa do Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.routesSelected} roteiros, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.workCentersSelected} centros de trabalho.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
         if (canionPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind("system", "datahub@eap", "canion_exclusion_policy", "product", CANION_POLICY_ID, `Linha CANION retirada das análises: ${canionPolicyResult.summary.productsExcluded} produtos, ${canionPolicyResult.summary.resourcesExcluded} recursos CN, ${canionPolicyResult.summary.routesExcluded} roteiros e ${canionPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(canionPolicyResult.summary).slice(0, 5000), now));
+          .bind("system", "datahub@eap", "resource_scope_policy", "resource", CANION_POLICY_ID, `Escopo CN/EC retirado das análises: ${canionPolicyResult.summary.productsExcluded} produtos CANION, ${canionPolicyResult.summary.resourcesExcluded} recursos, ${canionPolicyResult.summary.workCentersExcluded} centros e ${canionPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(canionPolicyResult.summary).slice(0, 5000), now));
         if (componentProductPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "component_product_exclusion_policy", "product", COMPONENT_PRODUCT_POLICY_ID, `${componentProductPolicyResult.summary.productsExcluded} itens auxiliares/componentes retirados do catálogo produtivo ativo (${componentProductPolicyResult.summary.productsNewlyExcluded} novas retiradas), com ${componentProductPolicyResult.summary.routesExcluded} roteiros e ${componentProductPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(componentProductPolicyResult.summary).slice(0, 5000), now));
         if (targetResetResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -1002,7 +1036,7 @@ async function loadState(env) {
         if (productPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "product_policy", "product", PRODUCT_POLICY_ID, "Base produtiva filtrada: " + productPolicyResult.summary.eligibleProducts + " produtos fabricados elegíveis, " + productPolicyResult.summary.reviewProducts + " em revisão e " + productPolicyResult.summary.excludedProducts + " preservados fora das análises.", JSON.stringify(productPolicyResult.summary), now));
         if (resourcePolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind("system", "datahub@eap", "resource_policy", "resource", RESOURCE_POLICY_ID, "Recursos oficiais do Nomus aplicados. Códigos genéricos VRA-Rxx, FAM-Rxx e ES-Rxx foram retirados das análises e preservados somente para rastreabilidade histórica.", JSON.stringify(resourcePolicyResult.summary), now));
+          .bind("system", "datahub@eap", "resource_policy", "resource", RESOURCE_POLICY_ID, "Descrições dos recursos revisadas com o nome oficial do Nomus, centro de trabalho e operações ativas dos roteiros. Casos sem evidência suficiente permanecem identificados para validação.", JSON.stringify(resourcePolicyResult.summary), now));
         if (ticketPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "ticket_policy", "ticket", TICKET_POLICY_ID, "Chamados centralizados em Guilherme Muniz, com gestão de fila e Lixeira compartilhada com Jessica Rodrigues. Demais usuários consultam apenas solicitações próprias.", JSON.stringify(ticketPolicyResult.summary), now));
         if (audits.length) await env.DB.batch(audits);
@@ -1015,6 +1049,7 @@ async function loadState(env) {
   applyCanionPolicy(INITIAL_STATE);
   applyComponentProductPolicy(INITIAL_STATE);
   applyTargetResetPolicy(INITIAL_STATE);
+  applyResourcePolicy(INITIAL_STATE);
   applySkillScalePolicy(INITIAL_STATE);
   applyTicketPolicy(INITIAL_STATE);
   const now = new Date().toISOString();
@@ -1571,6 +1606,7 @@ async function handleApi(request, env, pathname) {
     applyComponentProductPolicy(body.state);
     applyTargetResetPolicy(body.state);
     applyProductPolicy(body.state);
+    applyResourcePolicy(body.state);
     applySkillScalePolicy(body.state);
     const skillKeys=new Set(),operationById=new Map((body.state.operations||[]).map(operation=>[operation.id,operation])),operatorIds=new Set((body.state.operators||[]).map(operator=>operator.id));
     for(const skill of body.state.skills||[]){

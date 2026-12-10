@@ -5,14 +5,19 @@ const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../worker/index.js", import.meta.url), "utf8");
 const nomus = JSON.parse(readFileSync(new URL("../src/nomus-import-v2.json", import.meta.url), "utf8"));
 
-const cnResources = (nomus.data?.resources || []).filter(resource => /^CN\s*-/i.test(String(resource.name || "").trim()));
-assert.deepEqual(cnResources.map(item => item.name).sort(), ["CN-Bancada de apoio", "CN-Router de rebaixo", "CN-Tamboreador"]);
-assert.match(worker, /canionResources[\s\S]*?\^CN\\s\*-/);
+const centers = new Map((nomus.data?.workCenters || []).map(center => [center.id, center]));
+const excludedPrefix = /^(?:CN|EC)(?:\s*[-:]|\s+)/i;
+const excludedResources = (nomus.data?.resources || []).filter(resource => [resource.name, resource.sector, resource.workCenter, centers.get(resource.workCenterId)?.name].some(value => excludedPrefix.test(String(value || "").trim())));
+assert.equal(excludedResources.length, 35);
+assert.ok(excludedResources.some(item => item.name === "Router Corte 01"));
+assert.ok(excludedResources.some(item => item.name === "TCK52-SC | 251590"));
+assert.match(worker, /RESOURCE_SCOPE_PREFIX/);
 assert.match(worker, /resource\.activeInAnalysis !== false/);
-assert.match(worker, /canionResourceIds\.has\(operation\.resourceId\)/);
+assert.match(worker, /scopedResourceIds\.has\(operation\.resourceId\)/);
 
-assert.match(app, /Descrição pendente de validação no Nomus/);
-assert.match(app, /Aplicação nos roteiros/);
+assert.match(app, /Descrição operacional/);
+assert.match(app, /Derivada dos roteiros ativos/);
+assert.match(worker, /Utilizado nas operações:/);
 assert.match(app, /Identificador interno da integração/);
 
 assert.match(app, /data-ticket-trash=/);
@@ -26,4 +31,4 @@ assert.match(worker, /level<1\|\|level>5/);
 assert.match(app, /record-lifecycle/);
 assert.match(worker, /lifecycleMutationAudit/);
 
-console.log(`OK: ${cnResources.length} recursos CN confirmados; chamados, classificações, descrições, habilidades e ciclo de vida validados.`);
+console.log(`OK: ${excludedResources.length} recursos CN/EC confirmados; chamados, classificações, descrições, habilidades e ciclo de vida validados.`);
