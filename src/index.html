@@ -76,7 +76,7 @@
       <header class="topbar">
         <div class="top-left"><button class="mobile-menu" id="mobile-menu">☰</button><div><p class="breadcrumb" id="breadcrumb">GRUPO EAP / VISÃO EXECUTIVA</p><h1 id="page-title">Painel executivo</h1></div></div>
         <div class="top-actions">
-          <label class="search"><span>⌕</span><input id="global-search" placeholder="Pesquisar em toda a plataforma" autocomplete="off"><kbd>⌘ K</kbd></label>
+          <div class="global-search-wrap"><label class="search"><span>⌕</span><input id="global-search" placeholder="Pesquisar em toda a plataforma" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="global-search-results" aria-expanded="false"><kbd>⌘ K</kbd></label><div class="global-search-results" id="global-search-results" role="listbox" aria-label="Sugestões da pesquisa" hidden></div></div>
           <label class="company-select"><span>Empresa</span><select id="company-filter"><option value="all">Visão geral do Grupo EAP</option></select></label>
           <button class="top-icon" id="notifications" aria-label="Alertas"><span>3</span>◌</button>
           <div class="settings-menu-wrap">

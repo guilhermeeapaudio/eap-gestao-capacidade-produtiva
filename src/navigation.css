@@ -1,4 +1,5 @@
 /* EAP — navegação hierárquica configurável */
+.global-search-wrap{position:relative;z-index:6}.global-search-results{position:absolute;top:calc(100% + 8px);left:0;width:min(520px,calc(100vw - 32px));max-height:min(620px,72vh);overflow:auto;padding:8px;border:1px solid color-mix(in srgb,var(--ap-line,#34363a) 76%,transparent);border-radius:14px;background:color-mix(in srgb,var(--ap-panel,#18191c) 96%,transparent);box-shadow:0 24px 70px rgba(0,0,0,.48);backdrop-filter:blur(18px);color:var(--ap-panel-text,#f4f4f5)}.global-search-results[hidden]{display:none}.global-search-group{display:grid;gap:3px;padding:4px}.global-search-group+ .global-search-group{margin-top:5px;padding-top:9px;border-top:1px solid color-mix(in srgb,var(--ap-line,#34363a) 62%,transparent)}.global-search-group>span{padding:2px 8px 5px;color:var(--ap-panel-muted,#a1a1aa);font-size:9px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}.global-search-option{width:100%;min-height:49px;display:grid;grid-template-columns:31px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 9px;border:1px solid transparent;border-radius:10px;background:transparent;color:inherit;text-align:left}.global-search-option:hover,.global-search-option.is-active,.global-search-option:focus-visible{border-color:color-mix(in srgb,var(--ap-primary,#d4d4d8) 30%,transparent);background:color-mix(in srgb,var(--ap-panel-text,#f4f4f5) 8%,transparent);outline:0}.global-search-option>i{width:31px;height:31px;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--ap-panel-text,#f4f4f5) 8%,transparent);font-style:normal}.global-search-option>span{min-width:0}.global-search-option strong,.global-search-option small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.global-search-option strong{font-size:12px}.global-search-option small{margin-top:2px;color:var(--ap-panel-muted,#a1a1aa);font-size:10px}.global-search-option>em{color:var(--ap-panel-muted,#a1a1aa);font-size:9px;font-style:normal}.global-search-empty{display:grid;gap:3px;padding:20px;text-align:center}.global-search-empty small{color:var(--ap-panel-muted,#a1a1aa)}
 .sidebar nav {
   display: grid;
   gap: 4px;
@@ -187,6 +188,7 @@
 }
 
 @media (max-width: 720px) {
+  .global-search-results{position:fixed;top:72px;left:10px;right:10px;width:auto;max-height:calc(100dvh - 92px)}
   .sidebar.mobile-open .nav-group-label,
   .sidebar.mobile-open .nav-group-count,
   .sidebar.mobile-open .nav-chevron {

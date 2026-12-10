@@ -125,7 +125,7 @@
     const lowPower=saveData||memory<=4||cores<=4;
     return {lowPower,canvasRatio:lowPower?1.15:1.5,motionFrameMs:lowPower?50:33,particleCount:lowPower?150:300};
   })();
-  let state, lastSyncedSnapshot = "", version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, twinAnimationStop, twinScene, modalReturnFocus, deferredInstallPrompt, appearance = clone(DEFAULT_APPEARANCE), shellBound=false, renderCache=null, stateSyncTimer=null, stateSyncInFlight=false, persistInFlight=false;
+  let state, lastSyncedSnapshot = "", version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, twinAnimationStop, twinScene, modalReturnFocus, deferredInstallPrompt, appearance = clone(DEFAULT_APPEARANCE), shellBound=false, renderCache=null, stateSyncTimer=null, stateSyncInFlight=false, persistInFlight=false, globalSearchActiveIndex=-1;
   const launchView = new URLSearchParams(location.search).get("view");
   const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", mapZoom: 1, dashboardTab: "command", dashboardPeriod: "daily", glassTheme: "light", settingsTab:"personal", treeQuery: "", treeDemand: null, treeRoute: "all", treeResource: "all", treeOperator: "all", treeMode: "detail", operationQuery: "", operationPage: 1, productQuery: "", operatorStatus:"active", capacityQuery: "", capacityPage: 1, planningQuery:"", planningPage:1, studyQuery:"", studyTab:"overview", studyId:null, ticketTab:"mine", ticketQuery:"", ticketStatus:"all", ticketCategory:"all", ticketSector:"all", ticketPriority:"all", ticketResponsible:"all", ticketDeletedFrom:"", ticketDeletedTo:"", ticketDeletedBy:"all", ticketRequester:"all", twinOperationId:null, twinOperatorId:null, twinLastMove:null, twinExplicitProductIds:null, twinProductIds:null, twinPendingProductId:null };
   const assistantContext = { productId: null, operationId: null };
@@ -501,6 +501,32 @@
     const group=accessGroupFor(profile),configured=Array.isArray(profile.moduleIds)?profile.moduleIds:group?.moduleIds;
     return Array.isArray(configured)&&configured.length?[...new Set(configured)].filter(id=>NAV.some(item=>item[0]===id)):NAV.map(item=>item[0]);
   }
+  function globalSearchItems(query) {
+    const q=normalizedKey(query);if(!q)return [];
+    const allowed=new Set([...allowedNavigationIds(),...REQUIRED_NAV_ITEMS]),items=[];
+    for(const item of NAV){if(allowed.has(item[0])&&normalizedKey(item[2]).includes(q))items.push({category:"Telas",kind:"screen",view:item[0],icon:item[1],title:item[2],subtitle:activeNavigationGroup(item[0])?.label||"Acesso direto"});}
+    for(const group of NAV_GROUPS){const available=group.items.filter(item=>allowed.has(item[0]));if(available.length&&normalizedKey(group.label).includes(q))items.push({category:"Módulos",kind:"module",view:available[0][0],icon:group.icon,title:group.label,subtitle:available.length+" tela(s) disponível(is)"});}
+    const entitySources=[
+      ["products","product","Produtos",visibleProducts()],
+      ["resources","resource","Recursos",visibleResources()],
+      ["operators","operator","Operadores",visibleOperators()],
+      ["operations","operation","Operações",visibleOperations()],
+      ["companies","company","Empresas",operationalCompanies()],
+    ];
+    for(const [view,type,category,rows] of entitySources){if(!allowed.has(view))continue;for(const row of rows){const searchable=normalizedKey([row.code,row.name,row.description,row.family].filter(Boolean).join(" "));if(searchable.includes(q))items.push({category,kind:"entity",view,type,id:row.id,icon:ICONS[type],title:row.code||row.name,subtitle:row.name||row.description||TYPE_LABELS[type]});}}
+    const order={Telas:0,Módulos:1,Produtos:2,Operações:3,Recursos:4,Operadores:5,Empresas:6};
+    return items.sort((a,b)=>(order[a.category]??9)-(order[b.category]??9)||Number(!normalizedKey(a.title).startsWith(q))-Number(!normalizedKey(b.title).startsWith(q))||a.title.localeCompare(b.title,"pt-BR")).slice(0,28);
+  }
+  function hideGlobalSearchSuggestions(){const panel=$("#global-search-results"),input=$("#global-search");if(panel)panel.hidden=true;if(input)input.setAttribute("aria-expanded","false");globalSearchActiveIndex=-1;}
+  function markGlobalSearchSuggestion(index){const buttons=$$(".global-search-option",$("#global-search-results"));if(!buttons.length)return;globalSearchActiveIndex=Math.max(0,Math.min(index,buttons.length-1));buttons.forEach((button,i)=>button.classList.toggle("is-active",i===globalSearchActiveIndex));buttons[globalSearchActiveIndex]?.scrollIntoView({block:"nearest"});}
+  function showGlobalSearchSuggestions(query){
+    const panel=$("#global-search-results"),input=$("#global-search");if(!panel||!input)return;
+    const items=globalSearchItems(query);globalSearchActiveIndex=-1;
+    if(!String(query||"").trim()){hideGlobalSearchSuggestions();return;}
+    if(!items.length){panel.innerHTML='<div class="global-search-empty"><strong>Nenhuma tela ou registro encontrado</strong><small>Tente outra palavra, código ou nome.</small></div>';}
+    else{const groups=new Map();for(const item of items){if(!groups.has(item.category))groups.set(item.category,[]);groups.get(item.category).push(item);}panel.innerHTML=[...groups].map(([category,rows])=>'<section class="global-search-group"><span>'+esc(category)+'</span>'+rows.map(item=>'<button class="global-search-option" type="button" role="option" '+(item.kind==="entity"?'data-global-detail="'+item.type+'" data-id="'+item.id+'" data-global-view="'+item.view+'"':'data-global-view="'+item.view+'"')+'><i>'+item.icon+'</i><span><strong>'+esc(item.title)+'</strong><small>'+esc(item.subtitle)+'</small></span><em>'+esc(item.kind==="module"?"Módulo":item.kind==="screen"?"Tela":TYPE_LABELS[item.type])+'</em></button>').join("")+'</section>').join("");}
+    panel.hidden=false;input.setAttribute("aria-expanded","true");
+  }
   function navigationGroupItems(group,preferences=navigationPreferences()) {
     const hidden=new Set(preferences.hiddenItems),groupHidden=preferences.hiddenGroups.includes(group.id),allowed=new Set(allowedNavigationIds());
     return group.items.filter(item=>(allowed.has(item[0])||REQUIRED_NAV_ITEMS.has(item[0]))&&(REQUIRED_NAV_ITEMS.has(item[0])||(!groupHidden&&!hidden.has(item[0]))));
@@ -555,9 +581,11 @@
     $("#settings-shortcut")?.addEventListener("click",event=>{event.stopPropagation();toggleSettingsMenu();});
     $("#notifications").addEventListener("click", () => { setAssistantOpen(false); openNotificationCenter(); });
     $("#company-filter").addEventListener("change", e => { ui.company = e.target.value; render(); });
-    $("#global-search").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim()) searchAll(e.target.value.trim()); });
+    $("#global-search").addEventListener("input",e=>showGlobalSearchSuggestions(e.target.value));
+    $("#global-search").addEventListener("focus",e=>{if(e.target.value.trim())showGlobalSearchSuggestions(e.target.value);});
+    $("#global-search").addEventListener("keydown",e=>{const buttons=$$(".global-search-option",$("#global-search-results"));if(e.key==="ArrowDown"&&buttons.length){e.preventDefault();markGlobalSearchSuggestion(globalSearchActiveIndex+1);}else if(e.key==="ArrowUp"&&buttons.length){e.preventDefault();markGlobalSearchSuggestion(globalSearchActiveIndex<0?buttons.length-1:globalSearchActiveIndex-1);}else if(e.key==="Enter"&&e.target.value.trim()){e.preventDefault();const target=buttons[globalSearchActiveIndex<0?0:globalSearchActiveIndex];if(target)target.click();else searchAll(e.target.value.trim());}else if(e.key==="Escape")hideGlobalSearchSuggestions();});
     document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#global-search").focus(); } if(e.key==="Escape"){if(!$("#modal").hidden)closeModal();else if(!$("#drawer").hidden)closeDrawer();else if(!$("#settings-menu")?.hidden)closeSettingsMenu();else setAssistantOpen(false);} });
-    document.addEventListener("click",event=>{if(!event.target.closest(".settings-menu-wrap"))closeSettingsMenu();});
+    document.addEventListener("click",event=>{if(!event.target.closest(".settings-menu-wrap"))closeSettingsMenu();if(!event.target.closest(".global-search-wrap"))hideGlobalSearchSuggestions();});
     renderSettingsMenuThemes();
     bindGlobalEvents();
   }
@@ -1942,7 +1970,8 @@
 
   function bindGlobalEvents() {
     document.addEventListener("click", async e => {
-      const t=e.target.closest("[data-nav-group],[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection],[data-dashboard-tab],[data-dashboard-period],[data-theme-choice],[data-style-choice],[data-settings-tab],[data-settings-menu-target],[data-settings-theme-toggle],[data-appearance-mode-toggle],[data-tree-product],[data-operation-page],[data-capacity-page],[data-planning-page],[data-study-product],[data-study-tab],[data-study-select],[data-ticket-open],[data-ticket-tab],[data-ticket-trash],[data-ticket-restore],[data-ticket-purge],[data-operator-filter],[data-operator-toggle],[data-twin-camera],[data-twin-area],[data-twin-operation],[data-twin-operator],[data-twin-unassign],[data-twin-remove-product],[data-twin-fullscreen]"); if(!t)return;
+      const t=e.target.closest("[data-global-view],[data-global-detail],[data-nav-group],[data-view],[data-detail],[data-add],[data-edit],[data-delete],[data-action],[data-close-modal],[data-close-drawer],[data-skill-operator],[data-select-scenario],[data-move-operation],[data-map-zoom],[data-report],[data-relation-id],[data-edit-connection],[data-remove-connection],[data-dashboard-tab],[data-dashboard-period],[data-theme-choice],[data-style-choice],[data-settings-tab],[data-settings-menu-target],[data-settings-theme-toggle],[data-appearance-mode-toggle],[data-tree-product],[data-operation-page],[data-capacity-page],[data-planning-page],[data-study-product],[data-study-tab],[data-study-select],[data-ticket-open],[data-ticket-tab],[data-ticket-trash],[data-ticket-restore],[data-ticket-purge],[data-operator-filter],[data-operator-toggle],[data-twin-camera],[data-twin-area],[data-twin-operation],[data-twin-operator],[data-twin-unassign],[data-twin-remove-product],[data-twin-fullscreen]"); if(!t)return;
+      if(t.dataset.globalView){const view=t.dataset.globalView;if(!allowedNavigationIds().includes(view)&&!REQUIRED_NAV_ITEMS.has(view))return toast("Este módulo não está liberado para o seu grupo de usuários.","error");ui.view=view;hideGlobalSearchSuggestions();$("#global-search").value="";closeDrawer();render();if(t.dataset.globalDetail)openDetail(t.dataset.globalDetail,t.dataset.id);return;}
       if(t.dataset.navGroup){toggleNavigationGroup(t.dataset.navGroup);return;}
       if(t.dataset.settingsMenuTarget){ui.view="settings";ui.settingsTab=t.dataset.settingsMenuTarget;closeSettingsMenu();render();return;}
       if(t.hasAttribute("data-settings-theme-toggle")){toggleSettingsThemePanel();return;}

@@ -22,11 +22,17 @@ for (const marker of ["eap-shell-", "updateViaCache", "x-eap-release", "Aplicada
 for (const obsolete of ["eap-shell-v37", "?v=12-0", "?v=12-1", "__EAP_ASSET_VERSION__", "__EAP_RELEASE__", "EAP_UPDATE_READY", "SKIP_WAITING", "controllerchange"]) {
   if (worker.includes(obsolete)) throw new Error(`Referência obsoleta encontrada no artefato: ${obsolete}`);
 }
-for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "walkSpawns", "scene.walkStep", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v3", "roteiros-ativos-completos-compativeis-v1", "linha-canion-removida-2026-12-09-v1", "componentes-laterais-bases-tampos-blocos-caixas-2026-12-10-v1", "metas-pendentes-2026-12-09-v1", "applyCanionPolicy", "applyComponentProductPolicy", "applyTargetResetPolicy", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
+for (const marker of ["filteredTrashTickets", "delete_permanent", "manualOperationalStatus", "walkBlocked", "walkSpawns", "scene.walkStep", "Passeio livre ativado", "products.map(item=>", "produtos-fabricados-es-vra-fam-v3", "roteiros-ativos-completos-compativeis-v1", "linha-canion-removida-2026-12-09-v1", "cadastros-produtos-finais-semiacabados-2026-12-10-v2", "metas-pendentes-2026-12-09-v1", "applyCanionPolicy", "applyComponentProductPolicy", "applyTargetResetPolicy", "outsideCompanyProducts", "isOperationalCompany(product.companyId)"]) {
   if (!worker.includes(marker)) throw new Error(`Recurso funcional ausente no artefato: ${marker}`);
 }
 for (const marker of ["renderAccessGroups", "accessGroupModal", "CURATED_THEME_IDS", "theme-dot-option", "Grupos e usuários", "Funções por grupos de usuários"]) {
   if (!client.includes(marker)) throw new Error(`Organização e personalização incompletas: ${marker}`);
+}
+for (const marker of ["globalSearchItems", "showGlobalSearchSuggestions", "data-global-view", "global-search-results", "allowedNavigationIds"]) {
+  if (!worker.includes(marker)) throw new Error(`Pesquisa global inteligente incompleta: ${marker}`);
+}
+for (const marker of [".bot-mini .bot-head{left:18%;top:16%;width:64%;height:41%}", "cadastros-produtos-finais-semiacabados-2026-12-10-v2", "plug-de-fase", "familia-componentes-caixas"]) {
+  if (!worker.includes(marker)) throw new Error(`Revisão visual ou produtiva incompleta: ${marker}`);
 }
 for (const marker of ["eap-rounded-icon-v4-32.png", "eap-rounded-icon-v4-512.png", "eap-capacidade-produtiva-v3", "chamados-gestao-guilherme-jessica-v3", "skillMatrixArchived", "routeValidation", "initTwinProductSearch", "startStateSync"]) {
   if (!worker.includes(marker)) throw new Error(`Identidade ou validação produtiva ausente: ${marker}`);
@@ -48,12 +54,12 @@ const invalidOperators = (nomus.data?.operators || []).filter(operator => !(oper
 if (invalidProducts.length) throw new Error(`DataHub contém ${invalidProducts.length} produto(s) fora de ES, VRA e FAM.`);
 if (invalidOperators.length) throw new Error(`DataHub contém ${invalidOperators.length} operador(es) sem vínculo com ES, VRA ou FAM.`);
 const normalizedProductText=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim();
-const componentReason=product=>{const code=normalizedProductText(product.code),name=normalizedProductText(product.name);if(code==="TPA1030Q")return"codigo-confirmado";if(/(^|\b)LATERAL(?:\b|$)/.test(name))return"lateral";if(/(^|\b)BASES?(?:\b|$)/.test(name))return"base";if(/(^|\b)TAMP[AO]S?(?:\b|$)/.test(name))return"tampo-tampa";if(name.includes("TRAVAMENTO")&&name.includes("BLOCO"))return"travamento-de-bloco";if(/(^|\b)BLOCOS?(?:\b|$)/.test(name))return"bloco";if(/(^|\b)CAIXAS?(?:\b|$)/.test(name))return"caixa";return"";};
+const componentReason=product=>{const code=normalizedProductText(product.code),name=normalizedProductText(product.name),family=normalizedProductText(product.family).replace(/[^A-Z0-9]+/g," ");if(code==="TPA1030Q")return"codigo-confirmado";if(/(^|\b)LATERAL(?:\b|$)/.test(name))return"lateral";if(/(^|\b)BASES?(?:\b|$)/.test(name))return"base";if(/(^|\b)TAMP[AO]S?(?:\b|$)/.test(name))return"tampo-tampa";if(/(^|\b)REFORCOS?(?:\b|$)/.test(name))return"reforco";if(/(^|\b)PLUGS?(?:\b|$)/.test(name)&&name.includes("FASE"))return"plug-de-fase";if(/(^|\b)DISCOS?(?:\b|$)/.test(name))return"disco";if(/(^|\b)RAMPAS?(?:\b|$)/.test(name))return"rampa";if(/(^|\b)DIVISORI[AO]S?(?:\b|$)/.test(name))return"divisoria";if(/(^|\b)TRAVAMENTOS?(?:\b|$)/.test(name))return"travamento";if(/(^|\b)BLOCOS?(?:\b|$)/.test(name))return"bloco";if(/(^|\b)CAIXAS?(?:\b|$)/.test(name))return"caixa";if(family.includes("COMPONENTES CAIXAS"))return"familia-componentes-caixas";return"";};
 const importedOperations=nomus.data?.operations||[], importedRoutes=nomus.data?.routes||[];
 const routesWithOperations=new Set(importedOperations.map(operation=>operation.routeId));
 const productiveProductIds=new Set(importedRoutes.filter(route=>routesWithOperations.has(route.id)).map(route=>route.productId));
 const componentCandidates=(nomus.data?.products||[]).filter(product=>componentReason(product)&&productiveProductIds.has(product.id));
-if(componentCandidates.length!==296)throw new Error(`Auditoria de componentes divergente: esperados 296, encontrados ${componentCandidates.length}.`);
+if(componentCandidates.length!==397)throw new Error(`Auditoria de componentes divergente: esperados 397, encontrados ${componentCandidates.length}.`);
 if(!componentCandidates.some(product=>product.code==="TPA1030Q"))throw new Error("TPA1030Q não foi incluído na política confirmada de remoção.");
 if(componentReason({code:"P400-8",name:"Driver P400-8"}))throw new Error("Produto final não relacionado foi incluído indevidamente na política de componentes.");
 
