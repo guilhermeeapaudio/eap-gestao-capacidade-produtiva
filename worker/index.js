@@ -85,16 +85,12 @@ const MANAGED_PROFILES = [
   { id: "user-igor", email: "igor@chamactive.com", name: "Igor Pierre", role: "T.I", companyIds: ["vra", "fam", "es"], status: "Ativo", permissionIds: ROLE_PERMISSIONS["T.I"] },
 ];
 const INVITE_HASHES = {
-  "jessica@estranhoaudioparts.com.br": "943bb5b4bf618acc18a02368fe2fe042c8eba6e980141d0ab8a19fa68577154f",
+  "jessica@estranhoaudioparts.com.br": "a6cd5408dd6eb65bf299f55267cb67e80bee9a80310342e4c7263b508400e52a",
   "guilhermeeap.audio@gmail.com": "4b8095443ec3a2cdf0859bed6e33373a5923b0ab9c18e08b42bfac66cad705cf",
   "carla@estranhoaudioparts.com.br": "b7dbbaf541e026695498cc4d651cef63eccf132b32f1b2c5dec03aa337f63c31",
   "lucianoeapalmoxarifado@gmail.com": "6727b5d89cb0be36b078a92de4115552532a14ab2541c177e7137d3fe7a23620",
   "igor@chamactive.com": "d6284f0ce9f7e19ead3eae5a759d678153477a67df8a21157be3455e2b8313bf",
 };
-const CREDENTIAL_RESET_POLICY_ID = "jessica-primeiro-acesso-2026-12-10-v2";
-const CREDENTIAL_RESET_EMAIL = "jessica@estranhoaudioparts.com.br";
-const CREDENTIAL_RESET_HASH = "b778c862cc280601663335581d25f162075af757c36158a02b25c780da85c559";
-
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
@@ -1169,29 +1165,6 @@ async function handleAuth(request, env, pathname) {
   }
 
   if (!sameOrigin(request)) return json({ error: "Origem da solicitação não autorizada." }, 403);
-
-  if (pathname === "/api/auth/recovery/reset" && request.method === "POST") {
-    const body = await request.json();
-    const email = String(body.email || "").trim().toLowerCase();
-    const received = typeof body.recovery === "string" ? await sha256Hex(body.recovery) : "";
-    if (email !== CREDENTIAL_RESET_EMAIL || received !== CREDENTIAL_RESET_HASH) {
-      return json({ error: "Solicitação de redefinição inválida." }, 403);
-    }
-    const prior = await env.DB.prepare("SELECT id FROM audit_log WHERE action = ? AND entity_type = ? AND entity_id = ? LIMIT 1")
-      .bind("credential_reset", "authentication", CREDENTIAL_RESET_POLICY_ID).first();
-    if (prior) return json({ error: "Esta solicitação de redefinição já foi utilizada." }, 410);
-    const profile = await authorizedProfile(env, email);
-    if (!profile || profile.id !== "owner") return json({ error: "Conta autorizada não localizada." }, 404);
-    const credential = await credentialFor(env, profile.id);
-    const now = new Date().toISOString();
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM auth_sessions WHERE user_id = ?").bind(profile.id),
-      env.DB.prepare("DELETE FROM auth_credentials WHERE user_id = ?").bind(profile.id),
-      env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, before_value, after_value, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(profile.id, profile.email, "credential_reset", "authentication", CREDENTIAL_RESET_POLICY_ID, "Senha da conta de Jessica Rodrigues redefinida e sessões anteriores encerradas. Novo convite de primeiro acesso liberado.", credential ? JSON.stringify({ credentialConfigured: true, sessionsRevoked: true }) : JSON.stringify({ credentialConfigured: false, sessionsRevoked: true }), JSON.stringify({ credentialConfigured: false, inviteRotated: true }), "Solicitação explícita da proprietária da conta.", now),
-    ]);
-    return json({ ok: true, account: profile.email, inviteRotated: true, sessionsRevoked: true });
-  }
 
   if ((pathname === "/api/auth/setup" || pathname === "/api/auth/login") && request.method === "POST") {
     const body = await request.json();

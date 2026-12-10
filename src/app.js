@@ -185,7 +185,8 @@
       if (!response.ok) throw new Error(data.error || "Não foi possível validar sua identidade.");
       $("#boot")?.remove();
       showEntry(data);
-      if (data.authenticated) await welcomeAndEnter(data.user);
+      const hasInvite = Boolean(new URLSearchParams(location.search).get("convite"));
+      if (data.authenticated && !hasInvite) await welcomeAndEnter(data.user);
     } catch (error) {
       $("#boot").classList.add("error"); $("#boot p").textContent = error.message + " Recarregue a página.";
     }
@@ -199,10 +200,11 @@
 
   function showEntry(auth) {
     const entry = $("#entry");
-    const params = new URLSearchParams(location.search), invite = params.get("convite") || "", invitedEmail = params.get("usuario") || "", setup = Boolean(invite) && !auth.authenticated;
+    const params = new URLSearchParams(location.search), invite = params.get("convite") || "", invitedEmail = params.get("usuario") || "", setup = Boolean(invite);
     setAssistantAvailability(false);
     entry.hidden = false;
-    $("#login-email").value = auth.user?.email || invitedEmail;
+    $("#login-email").value = setup ? invitedEmail : (auth.user?.email || invitedEmail);
+    $("#login-email").readOnly = setup && Boolean(invitedEmail);
     $("#login-form").dataset.mode = setup ? "setup" : "login";
     $("#login-mode").textContent = setup ? "PRIMEIRO ACESSO" : "ACESSO RESTRITO";
     $("#password-label").textContent = setup ? "Crie sua senha EAP" : "Senha";
