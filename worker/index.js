@@ -24,10 +24,11 @@ const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
-const CANION_POLICY_ID = "linha-canion-removida-2026-12-09-v1";
+const CANION_POLICY_ID = "linha-canion-recursos-e-vinculos-removidos-2026-12-10-v2";
 const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
-const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
+const ACCESS_POLICY_ID = "controle-acesso-administrativo-v2";
+const SKILL_SCALE_POLICY_ID = "matriz-habilidades-produto-operacao-operador-1a5-v2";
 const TICKET_POLICY_ID = "chamados-gestao-guilherme-jessica-v3";
 const TICKET_ADMIN_EMAIL = "guilhermeeap.audio@gmail.com";
 const TICKET_ADMIN_NAME = "Guilherme Muniz";
@@ -38,7 +39,7 @@ const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","
 const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
 const CANION_CONFIRMED_CODES = new Set(["BPNLPP15100", "RPA624R", "L5V-1038R"]);
 const CANION_MODEL_MARKERS = ["PP1570", "PP18120", "PP1585", "PP15100", "PP15120", "CN15100", "CN1585", "CN1580"];
-const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"];
+const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","edit_records","inactivate_records","delete_records","archive_records","restore_records","reactivate_records","approve_reallocation","manage_settings","view_audit","backup_restore","view_all_companies","manage_tickets"];
 const ALL_MODULE_IDS = ["dashboard","structure","companies","products","resources","operators","trees","operations","skills","capacity","balance","planning","studies","simulator","digitalTwin","bottlenecks","reports","history","tickets","pop","settings"];
 const ROLE_PERMISSIONS = {
   "Direção": ALL_PERMISSION_IDS,
@@ -528,6 +529,24 @@ function applyOperatorPolicy(state) {
   return { changed, summary, initial: beforePolicy?.policyId !== OPERATOR_POLICY_ID, standardized, deactivated };
 }
 
+function applySkillScalePolicy(state) {
+  state.integrations ||= {};
+  state.skills ||= [];
+  const beforePolicy=state.integrations.skillMatrixPolicy,initial=beforePolicy?.policyId!==SKILL_SCALE_POLICY_ID,operationById=new Map((state.operations||[]).map(operation=>[operation.id,operation]));
+  let changed=false,migrated=0,linked=0;
+  for(const skill of state.skills){
+    const previous=Number(skill.level||0);let next=Math.max(1,Math.min(5,previous||1));
+    if(initial&&Number(skill.scaleVersion||0)<2){next=previous>=4?5:previous===3?4:Math.max(1,Math.min(2,previous||1));migrated+=1;}
+    if(skill.level!==next){skill.level=next;changed=true;}
+    const productId=operationById.get(skill.operationId)?.productId;
+    if(productId&&skill.productId!==productId){skill.productId=productId;linked+=1;changed=true;}
+    if(skill.scaleVersion!==2){skill.scaleVersion=2;changed=true;}
+  }
+  const summary={policyId:SKILL_SCALE_POLICY_ID,scale:{1:"Inicial",2:"Básico",3:"Intermediário",4:"Avançado",5:"Especialista"},relationship:"Produto → Operação → Operador",records:state.skills.length,migrated,linked,qualificationThreshold:2,appliedAt:beforePolicy?.appliedAt||new Date().toISOString()};
+  if(!beforePolicy||!sameJson(beforePolicy,summary)){state.integrations.skillMatrixPolicy=summary;changed=true;}
+  return {changed,initial,summary};
+}
+
 function validateProductiveRoute(state, route) {
   const issues = [], products = new Map((state.products || []).map(item => [item.id, item]));
   const resources = new Map((state.resources || []).map(item => [item.id, item]));
@@ -621,7 +640,10 @@ function applyCanionPolicy(state) {
   const confirmedProducts = (state.products || []).filter(isConfirmedCanionProduct);
   const productIds = new Set(confirmedProducts.map(item => item.id));
   const routeIds = new Set((state.routes || []).filter(route => productIds.has(route.productId)).map(route => route.id));
-  let productsExcluded = 0, routesExcluded = 0, operationsExcluded = 0;
+  const canionResources = (state.resources || []).filter(resource => /^CN\s*-/i.test(String(resource?.name || "").trim()));
+  const canionResourceIds = new Set(canionResources.map(resource => resource.id));
+  const canionCenterIds = new Set(canionResources.map(resource => resource.workCenterId).filter(Boolean));
+  let productsExcluded = 0, routesExcluded = 0, operationsExcluded = 0, resourcesExcluded = 0, workCentersExcluded = 0;
 
   for (const product of confirmedProducts) {
     productsExcluded += 1;
@@ -645,11 +667,29 @@ function applyCanionPolicy(state) {
     if (route.eapExcluded !== true) { route.eapExcluded = true; changed = true; }
   }
   for (const operation of state.operations || []) {
-    if (!productIds.has(operation.productId) && !routeIds.has(operation.routeId)) continue;
+    if (!productIds.has(operation.productId) && !routeIds.has(operation.routeId) && !canionResourceIds.has(operation.resourceId)) continue;
     operationsExcluded += 1;
     if (operation.status !== "Inativa") { operation.status = "Inativa"; changed = true; }
     if (operation.isCapacityOperation !== false) { operation.isCapacityOperation = false; changed = true; }
     if (operation.eapExcluded !== true) { operation.eapExcluded = true; changed = true; }
+    if (canionResourceIds.has(operation.resourceId) && operation.exclusionReason !== "Recurso CN/CANION removido do escopo operacional") { operation.exclusionReason = "Recurso CN/CANION removido do escopo operacional"; changed = true; }
+  }
+  for (const resource of canionResources) {
+    resourcesExcluded += 1;
+    if (resource.status !== "Inativo") { resource.status = "Inativo"; changed = true; }
+    if (resource.activeInAnalysis !== false) { resource.activeInAnalysis = false; changed = true; }
+    if (resource.eapExcluded !== true) { resource.eapExcluded = true; changed = true; }
+    if (resource.exclusionReason !== "Recurso CN/CANION removido do escopo operacional; histórico preservado") { resource.exclusionReason = "Recurso CN/CANION removido do escopo operacional; histórico preservado"; changed = true; }
+  }
+  for (const center of state.workCenters || []) {
+    if (!canionCenterIds.has(center.id)) continue;
+    const hasNonCanionResource = (state.resources || []).some(resource => resource.workCenterId === center.id && !canionResourceIds.has(resource.id));
+    const hasUnrelatedOperation = (state.operations || []).some(operation => operation.workCenterId === center.id && !canionResourceIds.has(operation.resourceId) && !productIds.has(operation.productId) && !routeIds.has(operation.routeId));
+    if (hasNonCanionResource || hasUnrelatedOperation) continue;
+    workCentersExcluded += 1;
+    if (center.status !== "Inativo") { center.status = "Inativo"; changed = true; }
+    if (center.activeInAnalysis !== false) { center.activeInAnalysis = false; changed = true; }
+    if (center.eapExcluded !== true) { center.eapExcluded = true; changed = true; }
   }
 
   const summary = {
@@ -657,8 +697,11 @@ function applyCanionPolicy(state) {
     productsExcluded,
     routesExcluded,
     operationsExcluded,
+    resourcesExcluded,
+    workCentersExcluded,
+    resourceNames: canionResources.map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     confirmedCodes: confirmedProducts.map(item => item.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
-    criterion: "Nome explicitamente CANION/CÂNION, família de modelo CANION confirmada ou código confirmado pela usuária; casos duvidosos não são removidos",
+    criterion: "Produtos CANION confirmados e recursos cujo próprio nome começa com CN- ou CN -; operações e centros exclusivamente dependentes são retirados dos cálculos e gargalos, preservando histórico",
     historyPreserved: true,
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
@@ -897,8 +940,13 @@ async function loadState(env) {
         existing.isOwner = true; existing.role = "Direção"; existing.status = "Ativo"; existing.permissionIds = [...ALL_PERMISSION_IDS];
         changed = true; profilesChanged = true;
       }
+      if (managed.isSystemAdmin && (!existing.isSystemAdmin || !sameJson(permissionIdsFor(existing), ALL_PERMISSION_IDS))) {
+        existing.isSystemAdmin = true; existing.role = "Administrador geral"; existing.status = "Ativo"; existing.permissionIds = [...ALL_PERMISSION_IDS];
+        changed = true; profilesChanged = true;
+      }
     }
     if (!Array.isArray(state.accessGroups) || !state.accessGroups.length) { state.accessGroups = defaultAccessGroups(); changed = true; }
+    if(accessPolicyInitial)for(const group of state.accessGroups){if(["Direção","Administrador geral"].includes(group.name)){group.permissionIds=ALL_PERMISSION_IDS.filter(id=>id!=="manage_tickets");changed=true;}}
     for (const profile of users) {
       if (!profile.accessGroupId) { const group=state.accessGroups.find(item=>item.name===profile.role); if(group){profile.accessGroupId=group.id;changed=true;profilesChanged=true;} }
       if (!Array.isArray(profile.moduleIds)) { const group=state.accessGroups.find(item=>item.id===profile.accessGroupId); profile.moduleIds=[...(group?.moduleIds||ALL_MODULE_IDS)]; changed=true;profilesChanged=true; }
@@ -919,6 +967,8 @@ async function loadState(env) {
     if (componentProductPolicyResult.changed) changed = true;
     const operatorPolicyResult = applyOperatorPolicy(state);
     if (operatorPolicyResult.changed) changed = true;
+    const skillScaleResult = applySkillScalePolicy(state);
+    if (skillScaleResult.changed) changed = true;
     const productPolicyResult = applyProductPolicy(state);
     if (productPolicyResult.changed) changed = true;
     const resourcePolicyResult = applyResourcePolicy(state);
@@ -940,13 +990,15 @@ async function loadState(env) {
         if (importResult.changed) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Estrutura ativa do Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.routesSelected} roteiros, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.workCentersSelected} centros de trabalho.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
         if (canionPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind("system", "datahub@eap", "canion_exclusion_policy", "product", CANION_POLICY_ID, `Linha CANION retirada das análises: ${canionPolicyResult.summary.productsExcluded} produtos, ${canionPolicyResult.summary.routesExcluded} roteiros e ${canionPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(canionPolicyResult.summary).slice(0, 5000), now));
+          .bind("system", "datahub@eap", "canion_exclusion_policy", "product", CANION_POLICY_ID, `Linha CANION retirada das análises: ${canionPolicyResult.summary.productsExcluded} produtos, ${canionPolicyResult.summary.resourcesExcluded} recursos CN, ${canionPolicyResult.summary.routesExcluded} roteiros e ${canionPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(canionPolicyResult.summary).slice(0, 5000), now));
         if (componentProductPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "component_product_exclusion_policy", "product", COMPONENT_PRODUCT_POLICY_ID, `${componentProductPolicyResult.summary.productsExcluded} itens auxiliares/componentes retirados do catálogo produtivo ativo (${componentProductPolicyResult.summary.productsNewlyExcluded} novas retiradas), com ${componentProductPolicyResult.summary.routesExcluded} roteiros e ${componentProductPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(componentProductPolicyResult.summary).slice(0, 5000), now));
         if (targetResetResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "target_reset_policy", "planning", TARGET_RESET_POLICY_ID, "Metas anteriores removidas. Produtos e cenários permanecem pendentes até novo preenchimento autorizado.", JSON.stringify(targetResetResult.summary).slice(0, 5000), now));
         if (operatorPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "operator_policy", "operator", OPERATOR_POLICY_ID, "Cadastro operacional padronizado: " + operatorPolicyResult.summary.activeOperators + " operadores ativos de ES, VRA e FAM, todos classificados como OPERADOR. Registros inativos foram preservados.", JSON.stringify(operatorPolicyResult.summary), now));
+        if (skillScaleResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "system@eap", "skill_scale_policy", "skill", SKILL_SCALE_POLICY_ID, "Matriz de Habilidades migrada com preservação dos registros para a relação Produto → Operação → Operador e escala de 1 a 5.", JSON.stringify(skillScaleResult.summary), now));
         if (productPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "product_policy", "product", PRODUCT_POLICY_ID, "Base produtiva filtrada: " + productPolicyResult.summary.eligibleProducts + " produtos fabricados elegíveis, " + productPolicyResult.summary.reviewProducts + " em revisão e " + productPolicyResult.summary.excludedProducts + " preservados fora das análises.", JSON.stringify(productPolicyResult.summary), now));
         if (resourcePolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -963,6 +1015,7 @@ async function loadState(env) {
   applyCanionPolicy(INITIAL_STATE);
   applyComponentProductPolicy(INITIAL_STATE);
   applyTargetResetPolicy(INITIAL_STATE);
+  applySkillScalePolicy(INITIAL_STATE);
   applyTicketPolicy(INITIAL_STATE);
   const now = new Date().toISOString();
   await env.DB.prepare("INSERT INTO app_state (id, version, data, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)")
@@ -1087,6 +1140,12 @@ function requiredMutationPermission(entityType, action) {
   if (entityType === "settings") return "manage_settings";
   if (entityType === "database") return "backup_restore";
   if (entityType === "reallocation" && action === "approve") return "approve_reallocation";
+  if (["update","edit","evaluate","clear"].includes(action) && ["company","product","resource","operator","operation","skill"].includes(entityType)) return action==="evaluate"||action==="clear"?"manage_operations":"edit_records";
+  if (["inactivate","deactivate"].includes(action)) return "inactivate_records";
+  if (action === "delete") return "delete_records";
+  if (action === "archive") return "archive_records";
+  if (action === "restore") return "restore_records";
+  if (action === "reactivate") return "reactivate_records";
   return "manage_operations";
 }
 
@@ -1111,6 +1170,45 @@ function changesGroupAdministration(currentGroups, nextGroups) {
     const before=new Set(current?.permissionIds||[]),after=new Set(next.permissionIds||[]);
     return ["manage_users","manage_admins"].some(id=>before.has(id)!==after.has(id));
   });
+}
+
+const LIFECYCLE_COLLECTIONS = { products:"product", resources:"resource", operators:"operator", operations:"operation" };
+function lifecycleState(record) {
+  if (record?.archivedAt) return "archived";
+  if (["INATIVO","INATIVA"].includes(normalizedKey(record?.status)) || record?.activeInAnalysis === false || record?.isOperational === false) return "inactive";
+  return "active";
+}
+function lifecycleMutationAudit(currentState,nextState) {
+  const permissions = new Set(), removed = [];
+  for (const [collection,type] of Object.entries(LIFECYCLE_COLLECTIONS)) {
+    const current = new Map((currentState[collection] || []).map(item=>[item.id,item])), next = new Map((nextState[collection] || []).map(item=>[item.id,item]));
+    for (const [id,before] of current) {
+      const after = next.get(id);
+      if (!after) { permissions.add("delete_records"); removed.push({type,id,item:before}); continue; }
+      const from = lifecycleState(before), to = lifecycleState(after);
+      if (from !== to) {
+        if (to === "archived") permissions.add("archive_records");
+        else if (from === "archived") permissions.add("restore_records");
+        else if (to === "inactive") permissions.add("inactivate_records");
+        else if (to === "active") permissions.add("reactivate_records");
+      }
+    }
+  }
+  return {permissions,removed};
+}
+function deletionDependencies(state,removed) {
+  const item=removed.item,id=removed.id;
+  if(removed.type==="product")return [
+    ...(state.routes||[]).filter(row=>row.productId===id),
+    ...(state.operations||[]).filter(row=>row.productId===id),
+    ...(state.products||[]).filter(row=>(row.semiFinishedIds||[]).includes(id)),
+    ...(state.studies||[]).filter(row=>row.productId===id),
+    ...(state.scenarios||[]).filter(row=>row.productId===id||(row.productIds||[]).includes(id))
+  ];
+  if(removed.type==="resource")return (state.operations||[]).filter(row=>row.resourceId===id);
+  if(removed.type==="operator")return [...(state.operations||[]).filter(row=>row.allocatedOperatorId===id||(row.enabledOperatorIds||[]).includes(id)),...(state.skills||[]).filter(row=>row.operatorId===id)];
+  if(removed.type==="operation")return [...(state.routes||[]).filter(row=>(row.operationIds||[]).includes(id)),...(state.skills||[]).filter(row=>row.operationId===id)];
+  return item?[]:[];
 }
 
 function ticketManager(profile) { return TICKET_MANAGER_EMAILS.has(String(profile?.email || "").toLowerCase()) && profile?.status !== "Inativo"; }
@@ -1334,6 +1432,19 @@ async function handleApi(request, env, pathname) {
     const saved = await saveTicketState(env,current,state,profile,"create_classification",null,`${key === "ticketCategories" ? "Categoria" : "Etiqueta"} de chamados criada: ${label}.`);
     return json({ok:true,item,...saved},201);
   }
+  const ticketClassificationMatch = pathname.match(/^\/api\/ticket-(categories|tags)\/([^/]+)$/);
+  if (ticketClassificationMatch && request.method === "PATCH") {
+    if (!ticketManager(profile)) return json({ error: "Somente Guilherme Muniz ou Jessica Rodrigues podem gerenciar classificações." },403);
+    const body = await request.json(), current = sessionData, state = current.state, key = ticketClassificationMatch[1] === "categories" ? "ticketCategories" : "ticketTags", item = (state[key] || []).find(entry => entry.id === ticketClassificationMatch[2]);
+    if (!item) return json({ error: "Classificação não encontrada." },404);
+    const before = JSON.parse(JSON.stringify(item)), label = body.label == null ? item.label : cleanText(body.label,60), color = body.color == null ? item.color : String(body.color), active = body.active == null ? item.active !== false : Boolean(body.active);
+    if (label.length < 2) return json({ error: "Informe um nome com pelo menos 2 caracteres." },400);
+    if ((state[key] || []).some(entry => entry.id !== item.id && normalizedKey(entry.label) === normalizedKey(label))) return json({ error: "Já existe outra classificação com este nome." },409);
+    if (key === "ticketCategories" && !active && (state.ticketCategories || []).filter(entry => entry.active !== false && entry.id !== item.id).length === 0) return json({ error: "Mantenha pelo menos uma categoria ativa para permitir a abertura de chamados." },409);
+    item.label = label; item.color = /^#[0-9a-f]{6}$/i.test(color) ? color : item.color; item.active = active; item.updatedAt = new Date().toISOString(); item.updatedBy = profile.email;
+    const saved = await saveTicketState(env,current,state,profile,"update_classification",null,`${key === "ticketCategories" ? "Categoria" : "Etiqueta"} ${item.label} ${active ? "ativada/atualizada" : "inativada"}.`,before);
+    return json({ok:true,item,...saved});
+  }
   const attachmentMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/attachments$/);
   if (attachmentMatch && request.method === "POST") {
     if (!env.BUCKET) return json({ error: "Armazenamento de anexos indisponível." },503);
@@ -1426,6 +1537,9 @@ async function handleApi(request, env, pathname) {
     const action = String(body.action || "update").slice(0, 40);
     const requiredPermission = requiredMutationPermission(entityType, action);
     if (requiredPermission && !hasPermission(profile,requiredPermission)) return json({ error: "Seu perfil não possui permissão para realizar esta alteração." }, 403);
+    const lifecycleAudit=lifecycleMutationAudit(current.state,body.state);
+    for(const permission of lifecycleAudit.permissions)if(!hasPermission(profile,permission))return json({error:"A alteração de ciclo de vida exige a permissão administrativa correspondente."},403);
+    for(const removed of lifecycleAudit.removed)if(deletionDependencies(current.state,removed).length)return json({error:"Exclusão definitiva bloqueada: o registro possui vínculos ou histórico. Inative ou arquive o registro."},409);
     const currentUsers = current.state.users || [], nextUsers = body.state.users || [];
     const usersChanged = !sameUsers(currentUsers,nextUsers,true);
     const currentGroups=current.state.accessGroups||[],nextGroups=body.state.accessGroups||[];
@@ -1457,6 +1571,13 @@ async function handleApi(request, env, pathname) {
     applyComponentProductPolicy(body.state);
     applyTargetResetPolicy(body.state);
     applyProductPolicy(body.state);
+    applySkillScalePolicy(body.state);
+    const skillKeys=new Set(),operationById=new Map((body.state.operations||[]).map(operation=>[operation.id,operation])),operatorIds=new Set((body.state.operators||[]).map(operator=>operator.id));
+    for(const skill of body.state.skills||[]){
+      const key=String(skill.operatorId||"")+":"+String(skill.operationId||""),operation=operationById.get(skill.operationId),level=Number(skill.level);
+      if(!operatorIds.has(skill.operatorId)||!operation||skill.productId!==operation.productId||!Number.isInteger(level)||level<1||level>5||skillKeys.has(key))return json({error:"A avaliação de habilidade deve vincular um operador existente a uma operação do mesmo produto, com nível de 1 a 5 e sem duplicidade."},400);
+      skillKeys.add(key);
+    }
     const nextVersion = current.version + 1;
     const now = new Date().toISOString();
     const summary = String(body.summary || "Dados produtivos atualizados").slice(0, 500);
