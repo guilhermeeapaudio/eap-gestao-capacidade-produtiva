@@ -25,6 +25,7 @@ const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-v1";
 const CANION_POLICY_ID = "linha-canion-removida-2026-12-09-v1";
+const COMPONENT_PRODUCT_POLICY_ID = "componentes-laterais-bases-tampos-blocos-caixas-2026-12-10-v1";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v1";
 const TICKET_POLICY_ID = "chamados-gestao-guilherme-jessica-v3";
@@ -667,6 +668,91 @@ function applyCanionPolicy(state) {
   return { changed, initial: beforePolicy?.policyId !== CANION_POLICY_ID, summary };
 }
 
+function componentProductMatchReason(product) {
+  const code = String(product?.code || "").trim().toUpperCase();
+  const name = String(product?.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+  if (code === "TPA1030Q") return "codigo-confirmado";
+  if (/(^|\b)LATERAL(?:\b|$)/.test(name)) return "lateral";
+  if (/(^|\b)BASES?(?:\b|$)/.test(name)) return "base";
+  if (/(^|\b)TAMP[AO]S?(?:\b|$)/.test(name)) return "tampo-tampa";
+  if (name.includes("TRAVAMENTO") && name.includes("BLOCO")) return "travamento-de-bloco";
+  if (/(^|\b)BLOCOS?(?:\b|$)/.test(name)) return "bloco";
+  if (/(^|\b)CAIXAS?(?:\b|$)/.test(name)) return "caixa";
+  return "";
+}
+
+function addExclusionPolicy(record, policyId) {
+  const current = Array.isArray(record.exclusionPolicies) ? record.exclusionPolicies : [];
+  if (current.includes(policyId)) return false;
+  record.exclusionPolicies = [...current, policyId];
+  return true;
+}
+
+function applyComponentProductPolicy(state) {
+  state.integrations ||= {};
+  const beforePolicy = state.integrations.componentProductPolicy;
+  const routes = Array.isArray(state.routes) ? state.routes : [];
+  const operations = Array.isArray(state.operations) ? state.operations : [];
+  const routeIdsWithOperations = new Set(operations.map(operation => operation.routeId).filter(Boolean));
+  const productiveProductIds = new Set(routes.filter(route => routeIdsWithOperations.has(route.id)).map(route => route.productId));
+  const literalMatches = (state.products || []).filter(product => componentProductMatchReason(product));
+  const confirmedProducts = literalMatches.filter(product => productiveProductIds.has(product.id));
+  const productIds = new Set(confirmedProducts.map(product => product.id));
+  const routeIds = new Set(routes.filter(route => productIds.has(route.productId)).map(route => route.id));
+  const categories = {};
+  let changed = false, routesExcluded = 0, operationsExcluded = 0;
+
+  for (const product of confirmedProducts) {
+    const category = componentProductMatchReason(product);
+    categories[category] = (categories[category] || 0) + 1;
+    const reason = "Componente estrutural ou caixa retirado do escopo produtivo ativo por solicitação da usuária; histórico preservado";
+    if (product.status !== "Inativo") { product.status = "Inativo"; changed = true; }
+    if (product.activeInAnalysis !== false) { product.activeInAnalysis = false; changed = true; }
+    if (product.isManufactured !== false) { product.isManufactured = false; changed = true; }
+    if (product.eapExcluded !== true) { product.eapExcluded = true; changed = true; }
+    if (!product.exclusionReason) { product.exclusionReason = reason; changed = true; }
+    if (addExclusionPolicy(product, COMPONENT_PRODUCT_POLICY_ID)) changed = true;
+    if (Number(product.demandDaily || 0) !== 0) { product.demandDaily = 0; changed = true; }
+    if (Number(product.demandWeekly || 0) !== 0) { product.demandWeekly = 0; changed = true; }
+    if (Number(product.demandMonthly || 0) !== 0) { product.demandMonthly = 0; changed = true; }
+  }
+  for (const route of routes) {
+    if (!routeIds.has(route.id)) continue;
+    routesExcluded += 1;
+    if (route.status !== "Inativo") { route.status = "Inativo"; changed = true; }
+    if (route.activeInAnalysis !== false) { route.activeInAnalysis = false; changed = true; }
+    if (route.isStandard !== false) { route.isStandard = false; changed = true; }
+    if (route.isCapacityRoute !== false) { route.isCapacityRoute = false; changed = true; }
+    if (route.eapExcluded !== true) { route.eapExcluded = true; changed = true; }
+    if (addExclusionPolicy(route, COMPONENT_PRODUCT_POLICY_ID)) changed = true;
+  }
+  for (const operation of operations) {
+    if (!productIds.has(operation.productId) && !routeIds.has(operation.routeId)) continue;
+    operationsExcluded += 1;
+    if (operation.status !== "Inativa") { operation.status = "Inativa"; changed = true; }
+    if (operation.isCapacityOperation !== false) { operation.isCapacityOperation = false; changed = true; }
+    if (operation.eapExcluded !== true) { operation.eapExcluded = true; changed = true; }
+    if (addExclusionPolicy(operation, COMPONENT_PRODUCT_POLICY_ID)) changed = true;
+  }
+
+  const summary = {
+    policyId: COMPONENT_PRODUCT_POLICY_ID,
+    productsExcluded: confirmedProducts.length,
+    routesExcluded,
+    operationsExcluded,
+    categories,
+    confirmedCodes: confirmedProducts.map(product => product.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
+    literalMatchesWithoutProductiveRoutePreserved: literalMatches.length - confirmedProducts.length,
+    criterion: "Correspondência no próprio código/nome do produto e existência de roteiro com operação; descrição, estrutura relacionada e famílias apenas semelhantes não são usadas",
+    historyPreserved: true,
+  };
+  if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
+    state.integrations.componentProductPolicy = { ...summary, appliedAt: new Date().toISOString() };
+    changed = true;
+  }
+  return { changed, initial: beforePolicy?.policyId !== COMPONENT_PRODUCT_POLICY_ID, summary };
+}
+
 function applyTargetResetPolicy(state) {
   state.integrations ||= {};
   const beforePolicy = state.integrations.targetResetPolicy;
@@ -820,6 +906,8 @@ async function loadState(env) {
     if (consistencyResult.changed) changed = true;
     const canionPolicyResult = applyCanionPolicy(state);
     if (canionPolicyResult.changed) changed = true;
+    const componentProductPolicyResult = applyComponentProductPolicy(state);
+    if (componentProductPolicyResult.changed) changed = true;
     const operatorPolicyResult = applyOperatorPolicy(state);
     if (operatorPolicyResult.changed) changed = true;
     const productPolicyResult = applyProductPolicy(state);
@@ -844,6 +932,8 @@ async function loadState(env) {
           .bind("system", "datahub@eap", "nomus_import", "integration", NOMUS_IMPORT.importId, `Estrutura ativa do Nomus aplicada: ${NOMUS_IMPORT.stats.productsSelected} produtos, ${NOMUS_IMPORT.stats.routesSelected} roteiros, ${NOMUS_IMPORT.stats.operationsSelected} operações, ${NOMUS_IMPORT.stats.resourcesSelected} recursos e ${NOMUS_IMPORT.stats.workCentersSelected} centros de trabalho.`, JSON.stringify(importResult.counts).slice(0, 5000), now));
         if (canionPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "canion_exclusion_policy", "product", CANION_POLICY_ID, `Linha CANION retirada das análises: ${canionPolicyResult.summary.productsExcluded} produtos, ${canionPolicyResult.summary.routesExcluded} roteiros e ${canionPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(canionPolicyResult.summary).slice(0, 5000), now));
+        if (componentProductPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "datahub@eap", "component_product_exclusion_policy", "product", COMPONENT_PRODUCT_POLICY_ID, `${componentProductPolicyResult.summary.productsExcluded} produtos estruturais/caixas retirados do escopo ativo, com ${componentProductPolicyResult.summary.routesExcluded} roteiros e ${componentProductPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(componentProductPolicyResult.summary).slice(0, 5000), now));
         if (targetResetResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "target_reset_policy", "planning", TARGET_RESET_POLICY_ID, "Metas anteriores removidas. Produtos e cenários permanecem pendentes até novo preenchimento autorizado.", JSON.stringify(targetResetResult.summary).slice(0, 5000), now));
         if (operatorPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -862,6 +952,7 @@ async function loadState(env) {
     return { state, version: row.version, updatedAt: row.updated_at, updatedBy: row.updated_by };
   }
   applyCanionPolicy(INITIAL_STATE);
+  applyComponentProductPolicy(INITIAL_STATE);
   applyTargetResetPolicy(INITIAL_STATE);
   applyTicketPolicy(INITIAL_STATE);
   const now = new Date().toISOString();
@@ -1354,6 +1445,7 @@ async function handleApi(request, env, pathname) {
     // ou payloads manipulados reintroduzam produtos e operadores fora de ES/VRA/FAM.
     applyOperatorPolicy(body.state);
     applyCanionPolicy(body.state);
+    applyComponentProductPolicy(body.state);
     applyTargetResetPolicy(body.state);
     applyProductPolicy(body.state);
     const nextVersion = current.version + 1;
