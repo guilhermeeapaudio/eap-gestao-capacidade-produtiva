@@ -24,7 +24,7 @@ const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-operacional-v2";
-const CANION_POLICY_ID = "escopo-recursos-cn-ec-eliminados-2026-12-10-v5";
+const CANION_POLICY_ID = "escopo-recursos-cn-ec-numericos-eliminados-2026-12-10-v6";
 const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-administrativo-v2";
@@ -634,10 +634,12 @@ function isConfirmedCanionProduct(product) {
 }
 
 const RESOURCE_SCOPE_PREFIX = /^(?:CN|EC)(?:\s*[-:]|\s+)/i;
+const NUMERIC_RESOURCE_NAME = /^(?=.*\d)[\d\s._/-]+$/;
 function excludedResourceScope(resource, workCenters) {
   const center = workCenters.get(resource?.workCenterId);
-  return [resource?.name, resource?.sector, resource?.workCenter, center?.name]
+  const prefixed = [resource?.name, resource?.sector, resource?.workCenter, center?.name]
     .some(value => RESOURCE_SCOPE_PREFIX.test(String(value || "").trim()));
+  return prefixed || NUMERIC_RESOURCE_NAME.test(String(resource?.name || "").trim());
 }
 
 function applyCanionPolicy(state) {
@@ -650,9 +652,11 @@ function applyCanionPolicy(state) {
   const workCenters = new Map((state.workCenters || []).map(center => [center.id, center]));
   const scopedCenters = (state.workCenters || []).filter(center => RESOURCE_SCOPE_PREFIX.test(String(center?.name || "").trim()));
   const scopedCenterIds = new Set(scopedCenters.map(center => center.id));
-  const scopedResources = (state.resources || []).filter(resource => scopedCenterIds.has(resource.workCenterId) || excludedResourceScope(resource, workCenters));
+  const prefixedResources = (state.resources || []).filter(resource => scopedCenterIds.has(resource.workCenterId) || [resource?.name, resource?.sector, resource?.workCenter, workCenters.get(resource?.workCenterId)?.name].some(value => RESOURCE_SCOPE_PREFIX.test(String(value || "").trim())));
+  const numericResources = (state.resources || []).filter(resource => NUMERIC_RESOURCE_NAME.test(String(resource?.name || "").trim()));
+  const scopedResources = [...new Map([...prefixedResources, ...numericResources].map(resource => [resource.id, resource])).values()];
   const scopedResourceIds = new Set(scopedResources.map(resource => resource.id));
-  for (const resource of scopedResources) if (resource.workCenterId) scopedCenterIds.add(resource.workCenterId);
+  for (const resource of prefixedResources) if (resource.workCenterId) scopedCenterIds.add(resource.workCenterId);
   const scopedCenterNames = [...scopedCenterIds].map(id => workCenters.get(id)?.name).filter(Boolean);
   let productsExcluded = 0, routesExcluded = 0, operationsExcluded = 0;
 
@@ -719,13 +723,15 @@ function applyCanionPolicy(state) {
     routesExcluded,
     operationsExcluded,
     resourcesExcluded: scopedResources.length,
+    prefixedResourcesExcluded: prefixedResources.length,
+    numericResourcesExcluded: numericResources.length,
     workCentersExcluded: scopedCenterIds.size,
     operationsRemoved: removedOperations.length,
     sectorsRemoved,
     resourceNames: scopedResources.map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     workCenterNames: scopedCenterNames.sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     confirmedCodes: confirmedProducts.map(item => item.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
-    criterion: "Recursos cujo nome, setor ou centro de trabalho começa com CN ou EC são eliminados do cadastro operacional, junto com centros, operações, habilidades e alocações dependentes; gargalos, indicadores, capacidade e simulações não recebem esses dados",
+    criterion: "Recursos cujo nome, setor ou centro de trabalho começa com CN ou EC, além de recursos com nome exclusivamente numérico, são eliminados do cadastro operacional junto com operações, habilidades e alocações dependentes; gargalos, indicadores, capacidade e simulações não recebem esses dados",
     historyPreserved: "Somente resumo técnico da limpeza, sem conservar os registros CN/EC no estado operacional",
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {

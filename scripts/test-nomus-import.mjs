@@ -65,6 +65,7 @@ assert.equal(imported.workCenters.filter(center => center.source === "Nomus").le
 const excludedResourcePrefix = /^(?:CN|EC)(?:\s*[-:]|\s+)/i;
 const retainedCenters = new Map(imported.workCenters.map(center => [center.id, center]));
 assert.equal(imported.resources.filter(resource => [resource.name, resource.sector, resource.workCenter, retainedCenters.get(resource.workCenterId)?.name].some(value => excludedResourcePrefix.test(String(value || "").trim()))).length, 0);
+assert.equal(imported.resources.filter(resource => /^(?=.*\d)[\d\s._/-]+$/.test(String(resource.name || "").trim())).length, 0);
 assert.equal(imported.workCenters.filter(center => excludedResourcePrefix.test(String(center.name || "").trim())).length, 0);
 assert.equal(imported.companies.flatMap(company => company.sectors || []).filter(sector => excludedResourcePrefix.test(String(sector || "").trim())).length, 0);
 assert.equal(imported.integrations.operatorPolicy.policyId, "operadores-es-vra-fam-operador-v1");
