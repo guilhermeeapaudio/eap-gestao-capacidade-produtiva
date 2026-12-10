@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+const responsive = readFileSync(new URL("../src/responsive-fixes.css", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../worker/index.js", import.meta.url), "utf8");
 const nomus = JSON.parse(readFileSync(new URL("../src/nomus-import-v2.json", import.meta.url), "utf8"));
 
@@ -46,6 +47,18 @@ assert.doesNotMatch(app, /resource-description-status[^<]*['"]>[^<]*resourceDesc
 assert.match(app, /title="Número/);
 assert.doesNotMatch(app, /<small>Matrícula /);
 assert.doesNotMatch(app, /operatorName\.split\(\/\\s\+\/\).*map\(part=>part\[0\]\)/);
+assert.match(responsive, /#workspace:has\(\.operator-status-filter\) \.entity-icon \{[\s\S]*display: grid !important;[\s\S]*place-items: center !important;[\s\S]*padding: 0 !important;/);
+assert.match(app, /id="operator-select-all"/);
+assert.match(app, /data-operator-select=/);
+assert.match(app, /operator-bulk-confirm/);
+assert.match(app, /OPERATOR_BULK_ACTIONS/);
+assert.match(app, /recordDependencyLabels\("operator",operator\)/);
+assert.match(worker, /lifecycleMutationAudit/);
+assert.match(worker, /delete_records/);
+assert.match(app, /EAP CAPACIDADE/);
+assert.match(app, /Ambiente industrial/);
+assert.doesNotMatch(app, /EAP CAPACITY|Workspace industrial/);
+assert.match(responsive, /\.filters input,[\s\S]*\.table-pro-tools input \{[\s\S]*border-radius: var\(--ap-radius-sm, 10px\) !important;/);
 assert.match(app, /EXCLUDED_RESOURCE_NAMES/);
 
 assert.match(app, /data-ticket-trash=/);
