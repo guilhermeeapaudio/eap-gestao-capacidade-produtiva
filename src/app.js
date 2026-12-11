@@ -900,6 +900,7 @@
     if("setAppBadge" in navigator){const badge=alertCount+unreadTickets;badge?navigator.setAppBadge(badge).catch(()=>{}):navigator.clearAppBadge?.().catch(()=>{});}
     const renderer = RENDERERS[ui.view] || renderDashboard; $("#workspace").innerHTML = renderer();
     enhanceTables();
+    applyInformationDensity();
     if(ui.view==="operators")syncOperatorSelectionUi();
     if (ui.view === "dashboard") dashboardVisualStop = startDashboardVisuals();
     if (ui.view === "settings") syncAppearanceControls();
@@ -907,6 +908,30 @@
     $("#sidebar").classList.remove("mobile-open");
     if (ui.view === "structure") setTimeout(enableMapDragging);
     renderCache=null;
+  }
+
+  function applyInformationDensity(){
+    const workspace=$("#workspace");if(!workspace)return;
+    workspace.dataset.layout="focused";
+    $$(".card-body",workspace).forEach(body=>{
+      if(body.querySelector(":scope > .progressive-details"))return;
+      const stats=[...body.children].filter(item=>item.classList?.contains("mini-stat"));
+      if(stats.length<=4)return;
+      const details=document.createElement("details"),summary=document.createElement("summary");
+      details.className="progressive-details";
+      summary.textContent="Ver "+(stats.length-4)+" informação(ões) técnica(s)";
+      details.append(summary);
+      stats.slice(4).forEach(item=>details.append(item));
+      const actions=[...body.children].find(item=>item.classList?.contains("actions"));
+      body.insertBefore(details,actions||null);
+    });
+    $$(".callout p",workspace).forEach(paragraph=>{
+      if(paragraph.closest(".dependency-guidance,.progressive-details")||paragraph.textContent.trim().length<180)return;
+      const details=document.createElement("details"),summary=document.createElement("summary");
+      details.className="inline-details";summary.textContent="Ver orientação completa";
+      paragraph.replaceWith(details);details.append(summary,paragraph);
+    });
+    $$(".card-head p,.page-intro p",workspace).forEach(copy=>{copy.title=copy.textContent.trim();copy.classList.add("supporting-copy");});
   }
 
   function initTwinProductSearch() {
@@ -947,7 +972,7 @@
     return {from,to,label,factor:businessDaysBetween(from,to)};
   }
   function companyFilters(){
-    if(ui.view!=="capacity")return '<div class="filters"><label><span>Empresa</span><select disabled><option>' + esc(companyOf(ui.company)?.code || "Grupo EAP consolidado") + '</option></select></label><label><span>Período</span><select><option>Hoje</option><option>Últimos 7 dias</option><option>Mês atual</option></select></label><label><span>Turno</span><select><option>Todos os turnos</option><option>1º turno</option></select></label><label><span>Status</span><select><option>Todos</option><option>Ativo</option><option>Atenção</option></select></label></div>';
+    if(ui.view!=="capacity")return "";
     const period=capacityPeriodConfig(),custom=ui.capacityPeriod==="custom";
     return '<div class="filters capacity-date-filters"><label><span>Empresa</span><select disabled><option>'+esc(companyOf(ui.company)?.code||"Grupo EAP consolidado")+'</option></select></label><label><span>Período</span><select id="capacity-period"><option value="today" '+(ui.capacityPeriod==="today"?'selected':'')+'>Hoje</option><option value="last7" '+(ui.capacityPeriod==="last7"?'selected':'')+'>Últimos 7 dias</option><option value="month" '+(ui.capacityPeriod==="month"?'selected':'')+'>Mês atual</option><option value="custom" '+(custom?'selected':'')+'>Intervalo personalizado</option></select></label>'+(custom?'<label><span>Data inicial</span><input id="capacity-date-from" type="date" value="'+esc(period.from)+'" max="'+esc(period.to)+'"></label><label><span>Data final</span><input id="capacity-date-to" type="date" value="'+esc(period.to)+'" min="'+esc(period.from)+'"></label>':'')+'<div class="capacity-period-summary"><span>Intervalo aplicado</span><strong>'+esc(period.label)+'</strong><small>'+fmt(period.factor)+' dia(s) útil(eis)</small></div></div>';
   }
@@ -962,7 +987,7 @@
   function renderDashboard() {
     const d=dashboardData(),alerts=allAlerts(),scope=companyOf(ui.company)?.code||"Grupo EAP",loads=operationalCompanies().filter(c=>ui.company==="all"||c.id===ui.company).map(c=>({c,mins:operationalOperators().reduce((sum,o)=>sum+(o.links||[]).filter(l=>l.companyId===c.id&&l.status!=="Inativo").reduce((a,l)=>a+Number(l.minutes||0),0),0)})),totalMins=loads.reduce((s,x)=>s+x.mins,0)||1;
     const views=[["command","▦","Centro de comando"],["trends","⌁","Tendências"],["metrics","▥","Indicadores"],["operations","↬","Operações premium"]],current=views.find(v=>v[0]===ui.dashboardTab)||views[0];
-    return roleWorkspace()+dataTrustPanel()+'<div class="gd-app-eap" data-theme="'+ui.glassTheme+'"><canvas id="gd-beams-eap" class="gd-beams-eap" aria-hidden="true"></canvas><div class="gd-surround-eap">'+
+    return dataTrustPanel()+'<div class="gd-app-eap" data-theme="'+ui.glassTheme+'"><canvas id="gd-beams-eap" class="gd-beams-eap" aria-hidden="true"></canvas><div class="gd-surround-eap">'+
       '<header class="gd-top-eap"><div class="gd-brand-eap"><span class="gd-logo-eap">EAP</span><div><strong>EAP CAPACIDADE</strong><small>Ambiente industrial</small></div></div><button class="gd-ask-eap" data-action="dashboard-search"><span class="gd-orb-eap"></span><span>Mostre o que precisa de atenção na produção.</span><b>⌕</b></button><div class="gd-top-actions-eap"><button class="gd-icon-eap" data-action="toggle-glass-theme" title="Alternar tema">'+(ui.glassTheme==="light"?"◐":"☀")+'</button><button class="gd-icon-eap" data-view="bottlenecks" title="Alertas">◌<i>'+alerts.filter(a=>a.level==="Crítico").length+'</i></button></div></header>'+
       '<div class="gd-stage-wrap-eap"><nav class="gd-dock-eap gd-dock-side-eap">'+views.map(v=>'<button class="'+(v[0]===ui.dashboardTab?'active':'')+'" data-dashboard-tab="'+v[0]+'" title="'+v[2]+'"><span>'+v[1]+'</span><em>'+v[2]+'</em></button>').join("")+'</nav><main class="gd-stage-eap"><div class="gd-stage-scroll-eap"><header class="gd-view-head-eap"><div><h2>'+current[2]+'</h2><p>'+glassViewDescription(ui.dashboardTab,scope)+'</p></div><div class="gd-period-eap">'+[["daily","Hoje"],["weekly","Semana"],["monthly","Mês"]].map(p=>'<button class="'+(p[0]===ui.dashboardPeriod?'active':'')+'" data-dashboard-period="'+p[0]+'">'+p[1]+'</button>').join("")+'</div></header><div class="gd-content-eap">'+renderGlassTab(d,alerts,loads,totalMins)+'</div></div></main><nav class="gd-dock-eap gd-dock-bottom-eap">'+views.map(v=>'<button class="'+(v[0]===ui.dashboardTab?'active':'')+'" data-dashboard-tab="'+v[0]+'"><span>'+v[1]+'</span><em>'+v[2]+'</em></button>').join("")+'</nav></div><footer class="gd-footer-eap"><span>Dados oficiais · D1 sincronizado</span><span>'+esc(scope)+' · '+d.period.label+'</span></footer></div></div>';
   }
@@ -1654,7 +1679,7 @@
       [13,"Desempenho e segurança","Cache de renderização, D1, sessão, permissões e auditoria permanecem ativos."],
       [14,"Validação final","Testes automatizados, rotas, cálculos e publicação foram validados na versão atual."]
     ];
-    return '<section class="card evolution-audit"><div class="card-head"><div><h3>Evolução e integridade do EAP</h3><p>Controle das 14 etapas da implementação evolutiva · revisão de 10/12/2026</p></div><span class="badge good">14 de 14 concluídas</span></div><div class="card-body"><div class="evolution-summary"><span><small>Já existia e foi preservado</small><strong>Integrações, árvores, planejamento, Gêmeo Digital, cenários e Atlas</strong></span><span><small>Inconsistência corrigida</small><strong>Eficiência não é mais exibida como utilização do recurso</strong></span><span><small>Dependência transparente</small><strong>Sem meta, o resultado fica pendente e orienta o cadastro</strong></span></div><div class="evolution-stage-list">'+stages.map(stage=>'<article><b>'+String(stage[0]).padStart(2,"0")+'</b><div><strong>'+esc(stage[1])+'</strong><small>'+esc(stage[2])+'</small></div>'+statusBadge("Concluído")+'</article>').join('')+'</div></div></section>';
+    return '<section class="card evolution-audit"><div class="card-head"><div><h3>Evolução e integridade do EAP</h3><p>Controle das 14 etapas da implementação evolutiva · revisão de 10/12/2026</p></div><span class="badge good">14 de 14 concluídas</span></div><div class="card-body"><div class="evolution-summary"><span><small>Já existia e foi preservado</small><strong>Integrações, árvores, planejamento, Gêmeo Digital, cenários e Atlas</strong></span><span><small>Inconsistência corrigida</small><strong>Eficiência não é mais exibida como utilização do recurso</strong></span><span><small>Dependência transparente</small><strong>Sem meta, o resultado fica pendente e orienta o cadastro</strong></span></div><details class="progressive-details evolution-details"><summary>Consultar as 14 etapas da validação</summary><div class="evolution-stage-list">'+stages.map(stage=>'<article><b>'+String(stage[0]).padStart(2,"0")+'</b><div><strong>'+esc(stage[1])+'</strong><small>'+esc(stage[2])+'</small></div>'+statusBadge("Concluído")+'</article>').join('')+'</div></details></div></section>';
   }
 
   function renderGeneralSettings(){
@@ -2220,7 +2245,7 @@
   function renderTicketIndicators(){const metrics=ticketMetrics(),rows=(state.tickets||[]).filter(item=>!item.deletedAt);return '<div class="ticket-analytics"><section class="ticket-chart-card"><header><div><span>POR SETOR RESPONSÁVEL</span><h3>Distribuição da demanda</h3></div></header>'+ticketBars(rows,"sector",value=>value||"Não informado")+'</section><section class="ticket-chart-card"><header><div><span>POR CATEGORIA</span><h3>Origem das solicitações</h3></div></header>'+ticketBars(rows,"categoryId",value=>ticketCategory(value).label)+'</section><section class="ticket-chart-card ticket-sla"><header><div><span>TEMPO DE ATENDIMENTO</span><h3>Resoluções registradas</h3></div></header><strong>'+fmt(metrics.average,1)+' h</strong><p>Tempo médio entre abertura e resolução, calculado sobre '+metrics.closed+' chamado(s) resolvido(s).</p></section></div>';}
   function renderTickets(){
     const metrics=ticketMetrics(),trashCount=(state.tickets||[]).filter(item=>item.deletedAt).length,tabs=[["mine","Meus chamados"]];if(canManageTickets())tabs.push(["manage","Gestão geral"],["indicators","Indicadores"],["trash","Lixeira · "+trashCount]);if(!tabs.some(tab=>tab[0]===ui.ticketTab))ui.ticketTab="mine";
-    return intro("Chamados e solicitações","Registre demandas, anexe evidências e acompanhe cada atendimento com rastreabilidade completa.",'<button class="btn secondary" data-action="new-ticket">＋ Novo chamado</button>'+(canManageTickets()?'<button class="btn ghost" data-action="new-ticket-category">Gerenciar classificações</button>':''))+'<section class="ticket-kpis">'+ticketMetric("Em aberto",metrics.open,"aguardam resolução","active")+ticketMetric("Em andamento",metrics.progress,"com atendimento iniciado")+ticketMetric("Urgentes",metrics.urgent,"prioridade crítica ou etiqueta","danger")+ticketMetric("Aguardando",metrics.waiting,"informações solicitadas","warning")+ticketMetric("Resolvidos",metrics.closed,"histórico preservado","success")+ticketMetric("Tempo médio",fmt(metrics.average,1)+" h","até a resolução")+'</section><nav class="ticket-tabs" aria-label="Visões de chamados">'+tabs.map(tab=>'<button class="'+(ui.ticketTab===tab[0]?'active':'')+'" data-ticket-tab="'+tab[0]+'">'+tab[1]+'</button>').join('')+'</nav>'+(ui.ticketTab==="indicators"?renderTicketIndicators():ui.ticketTab==="trash"?renderTicketTrash():renderTicketList());
+    return intro("Chamados e solicitações","Registre demandas, anexe evidências e acompanhe cada atendimento com rastreabilidade completa.",'<button class="btn secondary" data-action="new-ticket">＋ Novo chamado</button>'+(canManageTickets()?'<button class="btn ghost" data-action="new-ticket-category">Gerenciar classificações</button>':''))+'<section class="ticket-kpis ticket-kpis-primary">'+ticketMetric("Em aberto",metrics.open,"aguardam resolução","active")+ticketMetric("Em andamento",metrics.progress,"com atendimento iniciado")+ticketMetric("Urgentes",metrics.urgent,"prioridade crítica ou etiqueta","danger")+ticketMetric("Aguardando",metrics.waiting,"informações solicitadas","warning")+'</section><details class="progressive-details ticket-secondary-details"><summary>Histórico e tempo de atendimento</summary><section class="ticket-kpis">'+ticketMetric("Resolvidos",metrics.closed,"histórico preservado","success")+ticketMetric("Tempo médio",fmt(metrics.average,1)+" h","até a resolução")+'</section></details><nav class="ticket-tabs" aria-label="Visões de chamados">'+tabs.map(tab=>'<button class="'+(ui.ticketTab===tab[0]?'active':'')+'" data-ticket-tab="'+tab[0]+'">'+tab[1]+'</button>').join('')+'</nav>'+(ui.ticketTab==="indicators"?renderTicketIndicators():ui.ticketTab==="trash"?renderTicketTrash():renderTicketList());
   }
   function newTicketModal(){
     const tagOptions=(state.ticketTags||[]).filter(item=>item.active!==false).map(item=>'<label class="ticket-tag-option" style="--ticket-color:'+esc(item.color||"#A1A1AA")+'"><input type="checkbox" name="tags" value="'+esc(item.id)+'"><span><i aria-hidden="true"></i>'+esc(item.label)+'</span></label>').join('');

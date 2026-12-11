@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
 const responsive = readFileSync(new URL("../src/responsive-fixes.css", import.meta.url), "utf8");
+const density = readFileSync(new URL("../src/information-density.css", import.meta.url), "utf8");
 const auditPrint = readFileSync(new URL("../src/audit-print.css", import.meta.url), "utf8");
 const html = readFileSync(new URL("../src/index.html", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../worker/index.js", import.meta.url), "utf8");
@@ -106,5 +107,13 @@ assert.match(app, /const LEVELS = \["Não avaliado", "Inicial", "Básico", "Inte
 assert.match(worker, /level<1\|\|level>5/);
 assert.match(app, /record-lifecycle/);
 assert.match(worker, /lifecycleMutationAudit/);
+assert.match(app, /applyInformationDensity/);
+assert.match(app, /if\(ui\.view!==["']capacity["']\)return ""/);
+assert.match(app, /progressive-details evolution-details/);
+assert.match(app, /ticket-kpis-primary/);
+assert.doesNotMatch(app, /return roleWorkspace\(\)\+dataTrustPanel\(\)/);
+assert.match(density, /#workspace\[data-layout="focused"\] \.page-intro h2/);
+assert.match(density, /\.progressive-details/);
+assert.match(density, /\.gd-brand-eap/);
 
 console.log(`OK: ${excludedResources.length} recursos CN/EC, ${numericResources.length} recursos numéricos e a remoção explícita confirmados; descrições, calendário, balanceamento e vínculos validados.`);

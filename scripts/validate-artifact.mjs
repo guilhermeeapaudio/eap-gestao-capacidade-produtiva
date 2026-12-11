@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 
-const required = ["dist/server/index.js", "dist/.openai/hosting.json", "src/nomus-consistency-policy.json", "drizzle/0000_eap_core.sql", "drizzle/0001_eap_auth.sql"];
+const required = ["dist/server/index.js", "dist/.openai/hosting.json", "src/nomus-consistency-policy.json", "src/information-density.css", "drizzle/0000_eap_core.sql", "drizzle/0001_eap_auth.sql"];
 for (const file of required) {
   if (!existsSync(file)) throw new Error(`Arquivo obrigatório ausente: ${file}`);
 }
