@@ -29,7 +29,7 @@ const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-historico-centralizado-v3";
 const SKILL_SCALE_POLICY_ID = "matriz-habilidades-produto-operacao-operador-1a5-v2";
-const TICKET_POLICY_ID = "chamados-gestao-guilherme-jessica-v3";
+const TICKET_POLICY_ID = "chamados-retirados-integracao-externa-v1";
 const TICKET_ADMIN_EMAIL = "guilhermeeap.audio@gmail.com";
 const TICKET_ADMIN_NAME = "Guilherme Muniz";
 const TICKET_MANAGER_EMAILS = new Set([TICKET_ADMIN_EMAIL, "jessica@estranhoaudioparts.com.br"]);
@@ -136,8 +136,8 @@ const RESOURCE_OFFICIAL_DESCRIPTION_CATALOG = new Map(Object.entries({
   "BDI-03":"Bancada de inspeção",
   "BDI-04":"Bancada de inspeção"
 }).map(([key, value]) => [normalizedKey(key), value]));
-const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","edit_records","inactivate_records","delete_records","archive_records","restore_records","reactivate_records","approve_reallocation","manage_settings","view_own_history","view_audit_all","export_audit","backup_restore","view_all_companies","manage_tickets"];
-const ALL_MODULE_IDS = ["dashboard","structure","companies","products","resources","operators","trees","operations","skills","capacity","balance","planning","studies","simulator","digitalTwin","bottlenecks","reports","tickets","pop","settings"];
+const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","edit_records","inactivate_records","delete_records","archive_records","restore_records","reactivate_records","approve_reallocation","manage_settings","view_own_history","view_audit_all","export_audit","backup_restore","view_all_companies"];
+const ALL_MODULE_IDS = ["dashboard","structure","companies","products","resources","operators","trees","operations","skills","capacity","balance","planning","studies","simulator","digitalTwin","bottlenecks","reports","pop","settings"];
 const ROLE_PERMISSIONS = {
   "Direção": ALL_PERMISSION_IDS,
   "Administrador geral": ALL_PERMISSION_IDS,
@@ -149,7 +149,7 @@ const ROLE_PERMISSIONS = {
   "Consulta": ["view_own_history","view_all_companies"],
 };
 function groupIdForRole(role){return "group-"+normalizedKey(role).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
-function defaultAccessGroups(){return Object.entries(ROLE_PERMISSIONS).map(([name,permissionIds],index)=>({id:groupIdForRole(name),name,description:index<2?"Administração e governança completa do EAP.":`Modelo de acesso baseado nas responsabilidades de ${name}.`,permissionIds:permissionIds.filter(id=>id!=="manage_tickets"),moduleIds:[...ALL_MODULE_IDS],companyIds:["vra","fam","es"],status:"Ativo",system:true}));}
+function defaultAccessGroups(){return Object.entries(ROLE_PERMISSIONS).map(([name,permissionIds],index)=>({id:groupIdForRole(name),name,description:index<2?"Administração e governança completa do EAP.":`Modelo de acesso baseado nas responsabilidades de ${name}.`,permissionIds:[...permissionIds],moduleIds:[...ALL_MODULE_IDS],companyIds:["vra","fam","es"],status:"Ativo",system:true}));}
 const MANAGED_PROFILES = [
   { id: "owner", email: "jessica@estranhoaudioparts.com.br", name: "Jessica Rodrigues", role: "Direção", companyIds: ["vra", "fam", "es"], status: "Ativo", isOwner: true, permissionIds: ALL_PERMISSION_IDS },
   { id: "user-guilherme", email: "guilhermeeap.audio@gmail.com", name: "Guilherme Muniz", role: "Administrador geral", companyIds: ["vra", "fam", "es"], status: "Ativo", isSystemAdmin: true, permissionIds: ALL_PERMISSION_IDS },
@@ -1056,17 +1056,11 @@ function applyTicketPolicy(state) {
   if (!Number.isFinite(Number(state.ticketCounter))) { state.ticketCounter = 0; changed = true; }
   if (initial) {
     for (const profile of state.users || []) {
-      const isTicketManager = TICKET_MANAGER_EMAILS.has(String(profile.email || "").toLowerCase());
       const permissions = new Set(profile.permissionIds || []);
-      if (isTicketManager) permissions.add("manage_tickets"); else permissions.delete("manage_tickets");
+      permissions.delete("manage_tickets");
       profile.permissionIds = [...permissions];
     }
-    for (const ticket of state.tickets) {
-      ticket.responsibleEmail = TICKET_ADMIN_EMAIL;
-      ticket.responsibleName = TICKET_ADMIN_NAME;
-      if (ticket.status === "Concluído") ticket.status = "Resolvido";
-    }
-    state.integrations.ticketPolicy = { policyId: TICKET_POLICY_ID, administratorEmail: TICKET_ADMIN_EMAIL, managerEmails: [...TICKET_MANAGER_EMAILS], visibility: "solicitante-ou-gestores", storage: "D1 + R2 privado", appliedAt: new Date().toISOString() };
+    state.integrations.ticketPolicy = { policyId: TICKET_POLICY_ID, status:"retired", destination:"sistema externo", preservedRecords:state.tickets.length, storage:"D1 + R2 privado preservado", appliedAt: new Date().toISOString() };
     changed = true;
   }
   return { changed, initial, summary: { tickets: state.tickets.length, categories: state.ticketCategories.length, tags: state.ticketTags.length } };
@@ -1107,7 +1101,11 @@ async function loadState(env) {
       if(accessPolicyInitial){const previous=new Set(profile.permissionIds||[]);if(previous.has("view_audit"))previous.add("view_audit_all");previous.delete("view_audit");previous.add("view_own_history");profile.permissionIds=[...previous].filter(id=>ALL_PERMISSION_IDS.includes(id));if(Array.isArray(profile.moduleIds))profile.moduleIds=profile.moduleIds.filter(id=>id!=="history"&&ALL_MODULE_IDS.includes(id));changed=true;profilesChanged=true;}
       if (!profile.accessGroupId) { const group=state.accessGroups.find(item=>item.name===profile.role); if(group){profile.accessGroupId=group.id;changed=true;profilesChanged=true;} }
       if (!Array.isArray(profile.moduleIds)) { const group=state.accessGroups.find(item=>item.id===profile.accessGroupId); profile.moduleIds=[...(group?.moduleIds||ALL_MODULE_IDS)]; changed=true;profilesChanged=true; }
+      const sanitizedPermissions=(profile.permissionIds||[]).filter(id=>ALL_PERMISSION_IDS.includes(id)),sanitizedModules=(profile.moduleIds||[]).filter(id=>ALL_MODULE_IDS.includes(id));
+      if(!sameJson(sanitizedPermissions,profile.permissionIds||[])){profile.permissionIds=sanitizedPermissions;changed=true;profilesChanged=true;}
+      if(!sameJson(sanitizedModules,profile.moduleIds||[])){profile.moduleIds=sanitizedModules;changed=true;profilesChanged=true;}
     }
+    for(const group of state.accessGroups){const permissions=(group.permissionIds||[]).filter(id=>ALL_PERMISSION_IDS.includes(id)),modules=(group.moduleIds||[]).filter(id=>ALL_MODULE_IDS.includes(id));if(!sameJson(permissions,group.permissionIds||[])){group.permissionIds=permissions;changed=true;}if(!sameJson(modules,group.moduleIds||[])){group.moduleIds=modules;changed=true;}}
     if (accessPolicyInitial) {
       state.integrations.accessPolicy = { policyId: ACCESS_POLICY_ID, administratorEmail: "guilhermeeap.audio@gmail.com", ownerEmail: "jessica@estranhoaudioparts.com.br", appliedAt: new Date().toISOString() };
       changed = true;
@@ -1386,9 +1384,7 @@ function ticketVisibleTo(profile, ticket) {
 }
 function safeTicketState(state, profile) {
   const copy = { ...state };
-  copy.tickets = (state.tickets || []).filter(ticket => ticketVisibleTo(profile, ticket));
-  const visibleTicketIds = new Set(copy.tickets.map(ticket => ticket.id));
-  copy.ticketNotifications = (state.ticketNotifications || []).filter(item => visibleTicketIds.has(item.ticketId) && String(item.recipientEmail || "").toLowerCase() === String(profile.email || "").toLowerCase());
+  for(const key of ["tickets","ticketCategories","ticketTags","ticketNotifications","ticketCounter"])delete copy[key];
   return copy;
 }
 function safeTicketAudit(rows, state, profile) {
@@ -1473,6 +1469,7 @@ async function handleApi(request, env, pathname) {
   if (!session) return json({ error: "Sessão EAP ausente ou expirada.", code: "AUTH_REQUIRED" }, 401);
   const profile = session.profile, sessionData = session.data, user = { id: profile.id, email: profile.email, name: profile.name };
   if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && !sameOrigin(request)) return json({ error: "Origem da solicitação não autorizada." }, 403);
+  if(/^\/api\/(?:tickets(?:\/|$)|ticket-(?:categories|tags|attachments)(?:\/|$))/.test(pathname))return json({error:"O módulo de chamados foi transferido para o sistema externo e não está mais disponível no EAP.",code:"MODULE_RETIRED"},410);
 
   if (pathname === "/api/bootstrap" && request.method === "GET") {
     const data = sessionData;

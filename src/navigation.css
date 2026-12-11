@@ -211,3 +211,6 @@
     transition: none;
   }
 }
+
+.eap-floating-label{position:fixed;z-index:140;max-width:min(280px,calc(100vw - 16px));padding:8px 11px;border:1px solid color-mix(in srgb,var(--ap-line,#3f4146) 72%,transparent);border-radius:9px;background:var(--ap-panel,#18191c);color:var(--ap-text,#f4f4f5);box-shadow:0 12px 32px rgba(0,0,0,.28);font-size:12px;font-weight:700;line-height:1.25;pointer-events:none;white-space:normal}
+.eap-floating-label[hidden]{display:none}

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const files = {
   "/": ["text/html; charset=utf-8", readFileSync("src/index.html")],
-  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/tickets.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css"), Buffer.from("\n"), readFileSync("src/digital-twin.css"), Buffer.from("\n"), readFileSync("src/responsive-fixes.css"), Buffer.from("\n"), readFileSync("src/information-density.css"), Buffer.from("\n"), readFileSync("src/audit-print.css")])],
+  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css"), Buffer.from("\n"), readFileSync("src/digital-twin.css"), Buffer.from("\n"), readFileSync("src/responsive-fixes.css"), Buffer.from("\n"), readFileSync("src/information-density.css"), Buffer.from("\n"), readFileSync("src/audit-print.css")])],
   "/app.js": ["text/javascript; charset=utf-8", Buffer.concat([readFileSync("src/digital-twin-layout.js"), Buffer.from("\n"), readFileSync("src/app.js")])],
   "/manifest.webmanifest": ["application/manifest+json; charset=utf-8", readFileSync("src/manifest.webmanifest")],
   "/sw.js": ["text/javascript; charset=utf-8", readFileSync("src/sw.js")],
@@ -93,8 +93,7 @@ const ticketManager = () => ticketManagerEmails.has(String(previewUser.email || 
 const ticketVisible = ticket => ticketManager() || String(ticket?.requester?.email || "").toLowerCase() === String(previewUser.email || "").toLowerCase();
 const visibleState = () => {
   const copy = JSON.parse(JSON.stringify(state));
-  if (!ticketManager()) copy.tickets = (copy.tickets || []).filter(ticketVisible);
-  copy.ticketNotifications = (copy.ticketNotifications || []).filter(notification => String(notification.recipientEmail || "").toLowerCase() === String(previewUser.email || "").toLowerCase());
+  for(const key of ["tickets","ticketCategories","ticketTags","ticketNotifications","ticketCounter"])delete copy[key];
   return copy;
 };
 
@@ -123,6 +122,7 @@ http.createServer(async (request, response) => {
   }
   if (pathname === "/api/auth/logout" && request.method === "POST") { sessions.clear(); return sendJson(response,{ok:true},200,{"set-cookie":"eap_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"}); }
   if (pathname.startsWith("/api/") && !hasSession(request)) return sendJson(response,{error:"Sessão EAP ausente ou expirada.",code:"AUTH_REQUIRED"},401);
+  if(/^\/api\/(?:tickets(?:\/|$)|ticket-(?:categories|tags|attachments)(?:\/|$))/.test(pathname))return sendJson(response,{error:"O módulo de chamados foi transferido para o sistema externo e não está mais disponível no EAP.",code:"MODULE_RETIRED"},410);
   if (pathname === "/api/bootstrap") return sendJson(response, { state: visibleState(), version, audit, user: previewUser });
   if (pathname === "/api/audit") return sendJson(response, { audit });
   if (pathname === "/api/tickets" && request.method === "POST") {
