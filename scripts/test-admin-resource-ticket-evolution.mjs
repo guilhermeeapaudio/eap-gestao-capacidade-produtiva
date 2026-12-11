@@ -23,7 +23,7 @@ assert.match(worker, /NUMERIC_RESOURCE_NAME/);
 assert.match(worker, /EXPLICIT_REMOVED_RESOURCE_NAMES/);
 for (const removedResource of ["MONTADOR DO REPARO 03", "Inspetor 01", "Inspetor 02", "Inspetor 03", "Inspetor 04", "IMP3D-01", "IMP3D-02", "IMP3D-03", "IMP3D-04"]) {
   assert.match(worker, new RegExp(`"${removedResource}"`));
-  assert.match(app, new RegExp(`"${removedResource}"`));
+  assert.match(app, new RegExp(`"${removedResource}"`, "i"));
 }
 assert.match(worker, /\]\.map\(normalizedKey\)\);/);
 assert.match(worker, /scopedResourceIds\.has\(operation\.resourceId\)/);

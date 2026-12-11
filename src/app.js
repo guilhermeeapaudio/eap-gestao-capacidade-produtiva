@@ -49,15 +49,15 @@
   const EAP_OPERATIONAL_COMPANIES = new Set(["es", "vra", "fam"]);
   const EXCLUDED_RESOURCE_NAMES = new Set([
     "MONTADOR DO REPARO 03",
-    "Inspetor 01",
-    "Inspetor 02",
-    "Inspetor 03",
-    "Inspetor 04",
+    "INSPETOR 01",
+    "INSPETOR 02",
+    "INSPETOR 03",
+    "INSPETOR 04",
     "IMP3D-01",
     "IMP3D-02",
     "IMP3D-03",
     "IMP3D-04",
-  ].map(normalizedKey));
+  ]);
   const TICKET_MANAGER_EMAILS = new Set(["guilhermeeap.audio@gmail.com", "jessica@estranhoaudioparts.com.br"]);
   const isTicketManagerEmail = value => TICKET_MANAGER_EMAILS.has(String(value||"").trim().toLowerCase());
   const PERMISSION_CATALOG = [
