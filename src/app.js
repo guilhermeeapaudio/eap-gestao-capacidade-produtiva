@@ -886,7 +886,7 @@
     return {source:"DataHub EAP / Nomus e cadastros operacionais do EAP",stamp,updated:stamp?new Date(stamp).toLocaleString("pt-BR"):"Data de sincronização não informada",scope:companyOf(ui.company)?.code||"Grupo EAP consolidado"};
   }
   function explanationTrigger(label,key="metric",id=""){
-    return '<button type="button" class="explain-trigger" data-explain="'+esc(key)+'" data-explain-label="'+esc(label)+'" '+(id?'data-explain-id="'+esc(id)+'"':'')+' aria-label="Entender '+esc(label)+'" title="Entender este dado">ⓘ</button>';
+    return '<button type="button" class="explain-trigger" data-explain="'+esc(key)+'" data-explain-label="'+esc(label)+'" '+(id?'data-explain-id="'+esc(id)+'"':'')+' aria-label="Entender '+esc(label)+'" title="Entender este dado"><svg class="explain-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.25"></circle><path d="M12 10.75v5.5"></path><circle class="explain-icon-dot" cx="12" cy="7.65" r="1"></circle></svg></button>';
   }
   function explanationSection(title,body,cls=""){
     return '<section class="explanation-section '+cls+'"><h3>'+esc(title)+'</h3>'+body+'</section>';

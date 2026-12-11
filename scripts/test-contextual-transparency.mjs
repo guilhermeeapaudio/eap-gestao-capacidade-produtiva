@@ -15,11 +15,13 @@ const requiredApp=[
   "Capacidade de cada posto = piso(segundos disponíveis ÷ segundos necessários por unidade)",
   "Saldo = capacidade consolidada − demanda consolidada",
   "data-explain=\"capacity-product\"",
+  "<svg class=\"explain-icon\"",
   "Última atualização",
   "Ver composição completa"
 ];
 const requiredCss=[
   ".explain-trigger",
+  ".explain-icon",
   ".explanation-panel",
   ".explanation-formula",
   ".explanation-composition",
