@@ -28,7 +28,7 @@ for (const marker of ["MODULE_RETIRED", "chamados-retirados-integracao-externa-v
 for (const marker of ["renderAccessGroups", "accessGroupModal", "CURATED_THEME_IDS", "theme-dot-option", "Grupos e usuários", "Funções por grupos de usuários"]) {
   if (!client.includes(marker)) throw new Error(`Organização e personalização incompletas: ${marker}`);
 }
-for (const marker of ["capacity-date-from", "capacity-date-to", "Intervalo personalizado", "businessDaysBetween", "balance-scenario", "Distribuição das operações", "Carga por operador", "POP_MODULES", "Procedimentos", "CONSOLIDATED_WORKSPACES", "Quantidade planejada", "product-connection-summary", "dashboard-chart-search"]) {
+for (const marker of ["capacity-date-from", "capacity-date-to", "Intervalo personalizado", "businessDaysBetween", "balance-scenario", "Distribuição das operações", "Carga por operador", "POP_MODULES", "Procedimentos", "CONSOLIDATED_WORKSPACES", "Quantidade planejada", "product-connection-summary", "dashboard-chart-search", "structure-orientation", "DADOS DE TESTE / DEMONSTRAÇÃO", "planning-demo-toggle"]) {
   if (!client.includes(marker)) throw new Error(`Evolução operacional ou documental incompleta: ${marker}`);
 }
 for (const marker of ["globalSearchItems", "showGlobalSearchSuggestions", "data-global-view", "global-search-results", "allowedNavigationIds"]) {

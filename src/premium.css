@@ -32,6 +32,13 @@
 .gd-app-eap .gd-primary-eap{color:var(--gd-primary-ink)}
 .network-stats article>.ib-corner{width:12px;height:12px;background:transparent;display:block}
 
+/* Painel executivo enxuto e fluxo produtivo orientável */
+.gd-command-clean-eap{display:grid;grid-template-columns:minmax(260px,.68fr) minmax(480px,1.55fr);gap:12px;align-items:start}.gd-command-clean-eap>.gd-summary-eap{grid-column:1/-1}.gd-priority-stack{display:grid;gap:12px;min-width:0}.gd-priority-panel{min-width:0}.gd-semi-panel{border-color:color-mix(in srgb,var(--gd-teal) 28%,var(--gd-line))}.gd-priority-balances{display:grid;padding:2px 12px 14px}.gd-priority-balances>button{display:grid;grid-template-columns:66px minmax(118px,1fr) minmax(225px,1.15fr);align-items:center;gap:9px;padding:12px 4px;border:0;border-bottom:1px solid var(--gd-line);background:transparent;color:inherit;text-align:left}.gd-priority-balances>button:last-child{border-bottom:0}.gd-priority-balances>button:hover{background:var(--gd-inner)}.gd-balance-kind{font-size:7px;font-weight:850;letter-spacing:.07em;text-transform:uppercase;color:var(--gd-muted)}.gd-balance-product{display:grid;gap:3px;min-width:0}.gd-balance-product strong{font-size:12px}.gd-balance-product small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gd-muted);font-size:8px}.gd-balance-values{display:grid;grid-template-columns:repeat(3,minmax(68px,1fr));gap:5px}.gd-balance-values>span{display:grid;gap:2px;padding-left:6px;border-left:1px solid var(--gd-line)}.gd-balance-values small,.gd-balance-values em{font-size:6.5px;color:var(--gd-muted);font-style:normal;line-height:1.2}.gd-balance-values strong{font-size:14px}.gd-balance-values .good strong{color:var(--gd-teal)}.gd-balance-values .bad strong{color:var(--gd-coral)}.gd-balance-values .pending strong{color:var(--gd-muted)}
+.network-stats{grid-template-columns:repeat(3,1fr)}.network-layout.is-flow-only{grid-template-columns:minmax(0,1fr)}.network-map-context{display:grid;justify-items:end;gap:9px;max-width:520px}.network-map-context>p{max-width:490px;text-align:right;line-height:1.45}.flow-orientation-toggle{display:flex;padding:3px;border:1px solid var(--ib-line-strong);background:var(--ib-raise)}.flow-orientation-toggle button{border:0;background:transparent;color:var(--ib-muted);padding:7px 10px;font-size:9px;font-weight:800}.flow-orientation-toggle button.active{background:var(--ib-paper);color:var(--ib-ink)}.network-layout.is-flow-only .map-shell.premium-map{height:min(72vh,760px)}
+@media(max-width:1100px){.gd-command-clean-eap{grid-template-columns:1fr}.gd-command-clean-eap>.gd-summary-eap{grid-column:auto}}
+@media(max-width:900px){.network-map-context{justify-items:start}.network-map-context>p{text-align:left}.network-stats{grid-template-columns:1fr 1fr}.gd-priority-balances>button{grid-template-columns:82px minmax(130px,1fr) minmax(280px,1.3fr)}}
+@media(max-width:620px){.gd-priority-balances>button{grid-template-columns:1fr}.gd-balance-values{grid-template-columns:1fr 1fr 1fr}.network-stats{grid-template-columns:1fr}.flow-orientation-toggle{width:100%}.flow-orientation-toggle button{flex:1}}
+
 /* EAP GRAPHITE GLASS — identidade visual global oficial */
 :root{--navy-950:#111214;--navy-900:#18191c;--navy-800:#202124;--navy-700:#34363a;--teal-700:#71717a;--teal-600:#8b8b94;--teal-500:#a1a1aa;--teal-100:rgba(255,255,255,.08);--sky:#a1a1aa;--purple:#71717a;--paper:#111214;--card:rgba(255,255,255,.055);--ink:#f4f4f5;--muted:#a1a1aa;--line:rgba(255,255,255,.11);--green:#86a995;--green-bg:rgba(134,169,149,.14);--amber:#d6a65d;--amber-bg:rgba(214,166,93,.14);--red:#c97878;--red-bg:rgba(201,120,120,.14);--shadow:0 20px 55px rgba(0,0,0,.32);--radius:16px}
 html{background:#111214}body{background:#111214;color:#f4f4f5}.app{background:radial-gradient(circle at 68% 0,rgba(255,255,255,.045),transparent 29%),linear-gradient(145deg,#111214,#151619 58%,#111214)}
@@ -250,3 +257,9 @@ th{
   color:#d4d4d8;
   font-weight:800;
 }
+
+/* Correção final: o painel simplificado não herda as coordenadas do bento antigo. */
+#workspace .gd-command-clean-eap>.gd-balance-eap{grid-column:auto!important;grid-row:auto!important}
+#workspace .gd-command-clean-eap>.gd-summary-eap{grid-column:1/-1!important;grid-row:auto!important}
+#workspace .gd-command-clean-eap>.gd-priority-stack{grid-column:auto!important;grid-row:auto!important}
+.gd-export-pdf-eap{height:34px;padding:0 13px;border:1px solid #f4f4f5;border-radius:999px;background:#f4f4f5;color:#111214!important;font-size:9px;font-weight:850;white-space:nowrap}.gd-export-pdf-eap:hover{background:#d4d4d8;border-color:#d4d4d8}.dashboard-print-report{display:none}
