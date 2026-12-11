@@ -23,8 +23,8 @@ const PASSWORD_ITERATIONS = 100000;
 const OPERATOR_POLICY_ID = "operadores-es-vra-fam-operador-v1";
 const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
-const RESOURCE_POLICY_ID = "recursos-oficiais-nomus-descricao-extenso-v4";
-const CANION_POLICY_ID = "escopo-recursos-cn-ec-numericos-e-reparo03-eliminados-2026-12-10-v8";
+const RESOURCE_POLICY_ID = "recursos-oficiais-descricoes-validadas-2026-12-11-v5";
+const CANION_POLICY_ID = "escopo-recursos-rejeitados-eliminados-2026-12-11-v9";
 const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-historico-centralizado-v3";
@@ -39,7 +39,17 @@ const LEGACY_SEED_OPERATOR_IDS = new Set(["op-joao","op-jonathan","op-jailton","
 const LEGACY_SEED_RESOURCE_IDS = new Set(["res-bancada","res-ident","res-acab","res-prep","res-kit","res-montmag","res-magnet","res-teste"]);
 const CANION_CONFIRMED_CODES = new Set(["BPNLPP15100", "RPA624R", "L5V-1038R"]);
 const CANION_MODEL_MARKERS = ["PP1570", "PP18120", "PP1585", "PP15100", "PP15120", "CN15100", "CN1585", "CN1580"];
-const EXPLICIT_REMOVED_RESOURCE_NAMES = new Set(["MONTADOR DO REPARO 03"].map(normalizedKey));
+const EXPLICIT_REMOVED_RESOURCE_NAMES = new Set([
+  "MONTADOR DO REPARO 03",
+  "Inspetor 01",
+  "Inspetor 02",
+  "Inspetor 03",
+  "Inspetor 04",
+  "IMP3D-01",
+  "IMP3D-02",
+  "IMP3D-03",
+  "IMP3D-04",
+].map(normalizedKey));
 // Descrições consolidadas a partir do cadastro Nomus e do layout fabril validado.
 // O código permanece como a identificação oficial; este catálogo fornece o nome
 // por extenso sem transformar operações do roteiro em uma descrição do recurso.
@@ -61,7 +71,70 @@ const RESOURCE_OFFICIAL_DESCRIPTION_CATALOG = new Map(Object.entries({
   "GLD-01":"Aplicador de Cola — Plug e T-Yoke",
   "CBT-01":"Câmara de Teste Climático 01",
   "FAQ-01":"Máquina de Arquear",
-  "SEL-01":"Seladora"
+  "SEL-01":"Seladora",
+  "MUL-01":"Multímetro",
+  "GLR-02":"Router glue dispenser (capa)",
+  "LGR-01":"Laser de gravação",
+  "APO-03":"Bancada de apoio - 03",
+  "REV-02":"Bancada de revisão (membrana)",
+  "SUV-01":"Estufa UV",
+  "GLT-03":"Thermal paste dispenser (coroa)",
+  "CAB-01":"Cabine de teste",
+  "GLM-01":"Glue dispenser (membrana)",
+  "RET-01":"Bancada de retrabalho (furos)",
+  "PTE-01":"Prensa térmica (unir membrana + frame + alumínio)",
+  "QCR-02":"QC - 02",
+  "QCD-02":"QC - 02",
+  "SOL-01":"Bancada de solda",
+  "MON-01":"Bancada de montagem de driver",
+  "GLR-01":"Router glue dispenser (alumínio + frame)",
+  "MAG-01":"Magnetizadora",
+  "APO-01":"Bancada de apoio - 01",
+  "QCD-01":"QC - 01",
+  "FLU-01":"Fluid iron dispenser",
+  "GLT-01":"Glue dispenser (t-yoke + plug)",
+  "ARQ-01":"Máquina de arquear LM-PKM",
+  "GLT-02":"Glue dispenser (imã + t-yoke + arruela)",
+  "LLI-01":"Laser desgaste da bobina",
+  "EMB-01":"Bancada de embalagem",
+  "FTG-01":"Dispensador de fita gomada Fx-800",
+  "FTA-01":"Seladora semi-automática FXJ4030",
+  "ILH-01":"Máquina de ilhos",
+  "CLD-01":"Calandra",
+  "PTM-01":"Prensa térmica (molde de membrana)",
+  "LSC-01":"Laser de corte",
+  "REV-01":"Bancada de revisão (membrana)",
+  "APO-02":"Bancada de apoio - 02",
+  "BCB-01":"Bancada de colagem do berilio",
+  "EMB-02":"Bancada de embalagem",
+  "LGR-02":"Laser de gravação",
+  "EVA-01":"Maquina p/ corte de eva",
+  "CLP-01":"Máquina de crimpagem",
+  "SOL-02":"Bancada de solda",
+  "BDI-01":"Bancada de inspeção",
+  "BDI-02":"Bancada de inspeção",
+  "BDI-05":"Bancada de inspeção",
+  "DFG-01":"Dispensador de fita gomada Fx-800",
+  "LSF-01":"Laser de furação",
+  "BCM-02":"Bancada de membrana",
+  "GDM-01":"Glue dispenser (membrana)",
+  "BCM-01":"Bancada de membrana",
+  "GDA-01":"Glue dispenser (membrana colada + alumínio)",
+  "GDF-01":"Glue dispenser (frame)",
+  "PRF-01":"Prensa de união (frame com membrana)",
+  "SLD-01":"Bancada de solda",
+  "QCR-01":"Teste de QC reparo",
+  "LGV-01":"Laser de gravação",
+  "GDP-01":"Glue dispenser (placa de solda)",
+  "BCE-01":"Bancada de embalagem",
+  "BCE-02":"Bancada de embalagem",
+  "FGM-01":"Dispensador de fita gomada Fx-800",
+  "GLD-02":"Glue dispenser",
+  "LXD-01":"Máquina de lixar",
+  "ACB-01":"Máquina de acabamento",
+  "BVD-01":"Bancada de revisão de tampa",
+  "BDI-03":"Bancada de inspeção",
+  "BDI-04":"Bancada de inspeção"
 }).map(([key, value]) => [normalizedKey(key), value]));
 const ALL_PERMISSION_IDS = ["manage_users","manage_admins","manage_operations","edit_records","inactivate_records","delete_records","archive_records","restore_records","reactivate_records","approve_reallocation","manage_settings","view_own_history","view_audit_all","export_audit","backup_restore","view_all_companies","manage_tickets"];
 const ALL_MODULE_IDS = ["dashboard","structure","companies","products","resources","operators","trees","operations","skills","capacity","balance","planning","studies","simulator","digitalTwin","bottlenecks","reports","tickets","pop","settings"];
@@ -757,7 +830,7 @@ function applyCanionPolicy(state) {
     resourceNames: scopedResources.map(item => item.name).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     workCenterNames: scopedCenterNames.sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     confirmedCodes: confirmedProducts.map(item => item.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
-    criterion: "Recursos cujo nome, setor ou centro de trabalho começa com CN ou EC, recursos com nome exclusivamente numérico e o recurso MONTADOR DO REPARO 03 são eliminados do cadastro operacional junto com operações, habilidades e alocações dependentes; gargalos, indicadores, capacidade e simulações não recebem esses dados",
+    criterion: "Recursos cujo nome, setor ou centro de trabalho começa com CN ou EC, recursos com nome exclusivamente numérico e recursos rejeitados na validação administrativa são eliminados do cadastro operacional junto com operações, habilidades e alocações dependentes; gargalos, indicadores, capacidade, simulações e Gêmeo Digital não recebem esses dados",
     historyPreserved: "Somente resumo técnico da limpeza, sem conservar os registros CN/EC no estado operacional",
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {

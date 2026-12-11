@@ -21,8 +21,11 @@ assert.ok(excludedResources.some(item => item.name === "TCK52-SC | 251590"));
 assert.match(worker, /RESOURCE_SCOPE_PREFIX/);
 assert.match(worker, /NUMERIC_RESOURCE_NAME/);
 assert.match(worker, /EXPLICIT_REMOVED_RESOURCE_NAMES/);
-assert.match(worker, /\["MONTADOR DO REPARO 03"\]\.map\(normalizedKey\)/);
-assert.match(worker, /MONTADOR DO REPARO 03/);
+for (const removedResource of ["MONTADOR DO REPARO 03", "Inspetor 01", "Inspetor 02", "Inspetor 03", "Inspetor 04", "IMP3D-01", "IMP3D-02", "IMP3D-03", "IMP3D-04"]) {
+  assert.match(worker, new RegExp(`"${removedResource}"`));
+  assert.match(app, new RegExp(`"${removedResource}"`));
+}
+assert.match(worker, /\]\.map\(normalizedKey\)\);/);
 assert.match(worker, /scopedResourceIds\.has\(operation\.resourceId\)/);
 assert.match(worker, /state\.resources = \(state\.resources \|\| \[\]\)\.filter\(resource => !scopedResourceIds\.has\(resource\.id\)\)/);
 assert.match(worker, /state\.workCenters = \(state\.workCenters \|\| \[\]\)\.filter\(center => !scopedCenterIds\.has\(center\.id\)\)/);
@@ -49,6 +52,10 @@ assert.match(app, /saveTreeDemand/);
 assert.match(app, /Meta \/ demanda diária integrada/);
 assert.doesNotMatch(app, /Demanda diária simulada/);
 assert.match(app, /twinVisualLayout/);
+assert.match(app, /function twinProductLabel\(product\)/);
+assert.match(app, /products\.map\(twinProductLabel\)\.join\(" \+ "\)/);
+assert.match(app, /twinProductLabel\(entry\.row\.product\)/);
+assert.match(app, /twinProductLabel\(row\.product\)/);
 assert.match(app, /twin-edit-mode/);
 assert.match(app, /data-twin-visibility/);
 assert.match(app, /scene\.dragMode==="item"/);
