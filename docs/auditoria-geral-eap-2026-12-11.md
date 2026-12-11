@@ -9,9 +9,10 @@ Auditoria técnica, visual, cadastral, operacional, de segurança, integração,
 1. Corrigida a expectativa obsoleta do teste do recurso GLR-02. A suíte agora valida a descrição oficial consolidada `Router glue dispenser (capa)` e o estado `Consolidada do Nomus`.
 2. Corrigidos os contadores de confiança de dados. Produtos elegíveis e operações válidas agora são derivados do estado operacional recalculado, depois das políticas de exclusão e elegibilidade, e não de um resumo histórico anterior.
 3. Corrigido o contador informativo da tela de Produtos e Semiacabados pelo mesmo critério operacional atual.
-4. Padronizado o atalho do Atlas Quantum para `Quantidades pendentes`, coerente com a referência única de Quantidade Planejada.
-5. Criada uma auditoria automática permanente de integridade estrutural, referencial, operacional, de segurança, sincronização, navegação e descrição de recursos.
-6. A auditoria permanente foi incluída na suíte principal de testes do projeto.
+4. Corrigido o painel técnico de coerência em Configurações para exibir as operações válidas atuais depois de todas as políticas de escopo, em vez do número histórico anterior às exclusões.
+5. Padronizado o atalho do Atlas Quantum para `Quantidades pendentes`, coerente com a referência única de Quantidade Planejada.
+6. Criada uma auditoria automática permanente de integridade estrutural, referencial, operacional, de segurança, sincronização, navegação e descrição de recursos.
+7. A auditoria permanente foi incluída na suíte principal de testes do projeto.
 
 ## Evidências automatizadas
 
