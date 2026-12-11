@@ -12,27 +12,30 @@
       ["resources", "▣", "Recursos produtivos"], ["operators", "◎", "Operadores"]
     ]},
     {id:"production",icon:"↬",label:"Produção",items:[
-      ["trees", "⌁", "Árvores produtivas"], ["operations", "↬", "Operações"],
-      ["skills", "▥", "Matriz de habilidades"]
+      ["trees", "⌁", "Produção e roteiros"]
     ]},
-    {id:"capacity",icon:"∑",label:"Capacidade e PCP",items:[
-      ["capacity", "∑", "Capacidade produtiva"], ["balance", "≋", "Balanceamento de linha"],
-      ["planning", "▤", "Planejamento e demanda"], ["studies", "◫", "Estudos de capacidade"], ["simulator", "⌁", "Simulador de cenários"],
-      ["digitalTwin", "◩", "Gêmeo Digital 3D"]
+    {id:"planning",icon:"∑",label:"Planejamento e análise",items:[
+      ["capacity", "∑", "Planejamento e capacidade"], ["balance", "≋", "Simulações produtivas"],
+      ["digitalTwin", "◩", "Gêmeo Digital 3D"], ["bottlenecks", "△", "Desempenho e relatórios", "alerts"]
     ]},
-    {id:"performance",icon:"△",label:"Eficiência e controle",items:[
-      ["bottlenecks", "△", "Gargalos e indicadores", "alerts"], ["reports", "▧", "Relatórios"],
-    ]},
-    {id:"service",icon:"◌",label:"Atendimento",items:[
-      ["tickets", "◌", "Chamados e solicitações", "tickets"]
-    ]},
-    {id:"procedures",icon:"?",label:"Procedimentos e ajuda",items:[
-      ["pop", "?", "Central de procedimentos"]
+    {id:"support",icon:"◌",label:"Atendimento e ajuda",items:[
+      ["tickets", "◌", "Chamados e solicitações", "tickets"], ["pop", "?", "Central de procedimentos"]
     ]}
   ];
   // Configurações permanece acessível exclusivamente pela engrenagem superior.
-  const AUXILIARY_VIEWS = [["settings", "⚙", "Configurações"]];
+  const AUXILIARY_VIEWS = [
+    ["operations", "↬", "Operações"], ["skills", "▥", "Matriz de habilidades"],
+    ["planning", "▤", "Planejamento e demanda"], ["studies", "◫", "Estudos de capacidade"],
+    ["simulator", "⌁", "Simulador de cenários"], ["reports", "▧", "Relatórios"],
+    ["settings", "⚙", "Configurações"]
+  ];
   const NAV = [...NAV_GROUPS.flatMap(group => group.items), ...AUXILIARY_VIEWS];
+  const CONSOLIDATED_WORKSPACES = [
+    {id:"production",label:"Produção e roteiros",description:"Estrutura, execução e competência reunidas em um único fluxo.",primary:"trees",views:[["trees","Árvores produtivas"],["operations","Operações"],["skills","Habilidades"]]},
+    {id:"capacity",label:"Planejamento e capacidade",description:"Metas, capacidade e estudos compartilham os mesmos produtos e cálculos.",primary:"capacity",views:[["capacity","Capacidade"],["planning","Planejamento"],["studies","Estudos"]]},
+    {id:"simulation",label:"Simulações produtivas",description:"Balanceamento e cenários permanecem isolados dos dados oficiais até confirmação.",primary:"balance",views:[["balance","Balanceamento"],["simulator","Cenários"]]},
+    {id:"performance",label:"Desempenho e relatórios",description:"Exceções operacionais e documentação dos resultados no mesmo ambiente.",primary:"bottlenecks",views:[["bottlenecks","Gargalos e indicadores"],["reports","Relatórios"]]}
+  ];
   const REQUIRED_NAV_ITEMS = new Set(["dashboard","settings"]);
   const TITLES = Object.fromEntries(NAV.map(n => [n[0], n[2]]));
   const LEVELS = ["Não avaliado", "Inicial", "Básico", "Intermediário", "Avançado", "Especialista"];
@@ -529,10 +532,23 @@
     if(!profile)return null;
     return accessGroups().find(group=>group.id===profile.accessGroupId)||accessGroups().find(group=>group.name===profile.role)||null;
   }
+  function consolidatedWorkspaceForView(view=ui.view){return CONSOLIDATED_WORKSPACES.find(workspace=>workspace.views.some(item=>item[0]===view))||null;}
+  function primaryNavigationView(view=ui.view){return consolidatedWorkspaceForView(view)?.primary||view;}
+  function expandWorkspaceModuleIds(moduleIds){
+    const expanded=new Set(moduleIds||[]);
+    CONSOLIDATED_WORKSPACES.forEach(workspace=>{if(expanded.has(workspace.primary)||workspace.views.some(item=>expanded.has(item[0]))){expanded.add(workspace.primary);workspace.views.forEach(item=>expanded.add(item[0]));}});
+    return [...expanded];
+  }
   function allowedNavigationIds(profile=currentProfile()){
     if(!profile||profile.isOwner)return NAV.map(item=>item[0]);
     const group=accessGroupFor(profile),configured=Array.isArray(profile.moduleIds)?profile.moduleIds:group?.moduleIds;
-    return Array.isArray(configured)&&configured.length?[...new Set(configured)].filter(id=>NAV.some(item=>item[0]===id)):NAV.map(item=>item[0]);
+    return Array.isArray(configured)&&configured.length?expandWorkspaceModuleIds([...new Set(configured)]).filter(id=>NAV.some(item=>item[0]===id)):NAV.map(item=>item[0]);
+  }
+  function renderWorkspaceNavigation(view=ui.view){
+    const workspace=consolidatedWorkspaceForView(view);if(!workspace)return "";
+    const allowed=new Set([...allowedNavigationIds(),...REQUIRED_NAV_ITEMS]),tabs=workspace.views.filter(item=>allowed.has(item[0]));
+    if(tabs.length<2)return "";
+    return '<section class="workspace-switcher" aria-label="'+esc(workspace.label)+'"><div class="workspace-switcher-copy"><span>AMBIENTE INTEGRADO</span><strong>'+esc(workspace.label)+'</strong><small>'+esc(workspace.description)+'</small></div><nav>'+tabs.map(item=>'<button type="button" data-view="'+item[0]+'" class="'+(item[0]===view?'active':'')+'" '+(item[0]===view?'aria-current="page"':'')+'>'+esc(item[1])+'</button>').join('')+'</nav></section>';
   }
   function globalSearchItems(query) {
     const q=normalizedKey(query);if(!q)return [];
@@ -570,7 +586,7 @@
       return Array.isArray(saved)?saved.filter(id=>NAV_GROUPS.some(group=>group.id===id)):[];
     } catch { return []; }
   }
-  function activeNavigationGroup(view=ui.view) { return NAV_GROUPS.find(group=>group.items.some(item=>item[0]===view)); }
+  function activeNavigationGroup(view=ui.view) { const primary=primaryNavigationView(view);return NAV_GROUPS.find(group=>group.items.some(item=>item[0]===primary)); }
   function renderNavigation() {
     const saved=storedNavigationGroups(),preferences=navigationPreferences(),active=activeNavigationGroup(),open=new Set(saved.length?saved:["overview",active?.id].filter(Boolean));
     if(active)open.add(active.id);
@@ -896,9 +912,11 @@
     twinAnimationStop?.(); twinAnimationStop = null;
     const activeGroup=activeNavigationGroup();
     if(activeGroup){const section=$("[data-nav-section='"+activeGroup.id+"']",$("#nav")),toggle=section&&$(".nav-group-toggle",section),panel=section&&$(".nav-group-items",section);if(section&&!section.classList.contains("is-open")){section.classList.add("is-open");toggle.setAttribute("aria-expanded","true");panel.hidden=false;}$$('.nav-group',$("#nav")).forEach(group=>group.classList.toggle("has-active",group.dataset.navSection===activeGroup.id));}
-    $$(".nav-item").forEach(b => {const active=b.dataset.view===ui.view;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
+    const primaryView=primaryNavigationView();
+    $$(".nav-item").forEach(b => {const active=b.dataset.view===primaryView;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
     $("#page-title").textContent = TITLES[ui.view];
-    $("#breadcrumb").textContent = "GRUPO EAP / " + TITLES[ui.view].toUpperCase();
+    const consolidatedWorkspace=consolidatedWorkspaceForView();
+    $("#breadcrumb").textContent = "GRUPO EAP / " + (consolidatedWorkspace?(consolidatedWorkspace.label+" / "+TITLES[ui.view]).toUpperCase():TITLES[ui.view].toUpperCase());
     const company = companyOf(ui.company); const context = $("#context-bar");
     context.querySelector("strong").textContent = company ? company.code : "Visão consolidada";
     context.querySelector(".context-company>span:last-child").textContent = company ? "Indicadores e estrutura desta empresa" : "VRA + FAM + ES, sem duplicidade de mão de obra";
@@ -908,7 +926,7 @@
     const ticketCount=$("#nav-tickets");if(ticketCount)ticketCount.textContent=unreadTickets;
     const topCount=$("#notifications span");if(topCount)topCount.textContent=alertCount+unreadTickets;
     if("setAppBadge" in navigator){const badge=alertCount+unreadTickets;badge?navigator.setAppBadge(badge).catch(()=>{}):navigator.clearAppBadge?.().catch(()=>{});}
-    const renderer = RENDERERS[ui.view] || renderDashboard; $("#workspace").innerHTML = renderer();
+    const renderer = RENDERERS[ui.view] || renderDashboard; $("#workspace").innerHTML = renderWorkspaceNavigation()+renderer();
     enhanceTables();
     applyInformationDensity();
     if(ui.view==="operators")syncOperatorSelectionUi();
@@ -1662,7 +1680,7 @@
   function renderAccessGroups(){
     const administrator=can("manage_users"),groups=accessGroups();
     const values=(items,labels,limit)=>{const visible=items.slice(0,limit);return '<div class="access-group-values">'+visible.map(id=>'<span class="badge info">'+esc(labels(id))+'</span>').join('')+(items.length>limit?'<span class="badge">+'+(items.length-limit)+'</span>':'')+'</div>';};
-    const rows=groups.map(group=>{const members=(state.users||[]).filter(user=>user.accessGroupId===group.id||(!user.accessGroupId&&user.role===group.name)).length,modules=(group.moduleIds||[]).filter(id=>TITLES[id]),actions=(group.permissionIds||[]).filter(id=>id!=="manage_tickets"),companies=(group.companyIds||[]).map(id=>String(companyOf(id)?.code||id).toUpperCase());return '<article class="access-group-row"><div class="access-group-edit">'+(administrator?'<button class="group-edit-button" data-action="edit-access-group" data-group-id="'+group.id+'" aria-label="Editar grupo '+esc(group.name)+'" title="Editar grupo">⚙</button>':'<span>—</span>')+'</div><div class="access-group-name"><span class="group-status '+(group.status==="Ativo"?'active':'')+'"></span><span><strong>'+esc(group.name)+'</strong><small>'+fmt(members)+' usuário(s)</small></span></div>'+values(modules,id=>TITLES[id],4)+values(actions,permissionLabel,3)+'<div class="access-group-values companies">'+companies.map(code=>'<span class="badge info">'+esc(code)+'</span>').join('')+'</div></article>';}).join('');
+    const sidebarIds=new Set(NAV_GROUPS.flatMap(section=>section.items.map(item=>item[0]))),rows=groups.map(group=>{const members=(state.users||[]).filter(user=>user.accessGroupId===group.id||(!user.accessGroupId&&user.role===group.name)).length,modules=(group.moduleIds||[]).filter(id=>sidebarIds.has(id)),actions=(group.permissionIds||[]).filter(id=>id!=="manage_tickets"),companies=(group.companyIds||[]).map(id=>String(companyOf(id)?.code||id).toUpperCase());return '<article class="access-group-row"><div class="access-group-edit">'+(administrator?'<button class="group-edit-button" data-action="edit-access-group" data-group-id="'+group.id+'" aria-label="Editar grupo '+esc(group.name)+'" title="Editar grupo">⚙</button>':'<span>—</span>')+'</div><div class="access-group-name"><span class="group-status '+(group.status==="Ativo"?'active':'')+'"></span><span><strong>'+esc(group.name)+'</strong><small>'+fmt(members)+' usuário(s)</small></span></div>'+values(modules,id=>TITLES[id],4)+values(actions,permissionLabel,3)+'<div class="access-group-values companies">'+companies.map(code=>'<span class="badge info">'+esc(code)+'</span>').join('')+'</div></article>';}).join('');
     return '<section class="card access-groups access-management-pane groups-pane"><div class="card-head"><div><span class="access-pane-kicker">GRUPOS DE USUÁRIOS</span><h3>Grupo de usuário</h3><p>Módulos, ações, empresas e permissões organizados por grupo.</p></div>'+(administrator?'<button class="btn teal small" data-action="add-access-group">＋ Novo grupo</button>':'')+'</div><div class="card-body"><div class="access-group-table"><div class="access-group-columns"><span>⚙</span><strong>Grupo de usuário</strong><strong>Módulos</strong><strong>Ações</strong><strong>Empresas</strong></div>'+rows+'</div></div></section>';
   }
 
@@ -2659,7 +2677,7 @@
     const roleOptions=roles.map(role=>'<option value="'+esc(role)+'" '+(role===user.role?'selected':'')+'>'+esc(role)+'</option>').join('');
     const companyChecks=operationalCompanies().map(company=>'<label class="access-check"><input type="checkbox" name="companyIds" value="'+company.id+'" '+((user.companyIds||[]).includes(company.id)?'checked':'')+'><span><strong>'+esc(company.code)+'</strong></span></label>').join('');
     const permissionChecks=PERMISSION_CATALOG.map(item=>{const administrative=["manage_users","manage_admins"].includes(item[0]),ticketExclusive=item[0]==="manage_tickets"&&!isTicketManagerEmail(user.email),disabled=(administrative&&!canGrant)||ticketExclusive;return '<label class="access-check permission '+(disabled?'disabled':'')+'"><input type="checkbox" name="permissionIds" value="'+item[0]+'" '+(permissions.includes(item[0])&&!ticketExclusive?'checked':'')+' '+(disabled?'disabled':'')+'><span><strong>'+esc(item[1])+'</strong><small>'+esc(item[2])+'</small></span></label>';}).join('');
-    const moduleChecks=NAV.map(item=>'<label class="access-check compact"><input type="checkbox" name="moduleIds" value="'+item[0]+'" '+(modules.includes(item[0])?'checked':'')+'><span>'+esc(item[2])+'</span></label>').join('');
+    const moduleChecks=NAV_GROUPS.flatMap(section=>section.items).map(item=>'<label class="access-check compact"><input type="checkbox" name="moduleIds" value="'+item[0]+'" '+(modules.includes(item[0])?'checked':'')+'><span>'+esc(item[2])+'</span></label>').join('');
     const groupOptions='<option value="">Acesso individual</option>'+accessGroups().filter(group=>group.status==='Ativo').map(group=>'<option value="'+group.id+'" '+(assignedGroup?.id===group.id?'selected':'')+'>'+esc(group.name)+'</option>').join('');
     openModal('<h2>Gerenciar acesso</h2><div class="callout"><span>♜</span><div><strong>'+esc(user.name)+'</strong><p>'+esc(user.email)+' · alterações registradas na auditoria.</p></div></div><form id="access-user-form"><div class="field-grid"><div class="field"><label>Grupo de usuários</label><select name="accessGroupId" id="access-group-select">'+groupOptions+'</select></div><div class="field"><label>Perfil</label><select name="role" id="access-role">'+roleOptions+'</select></div><div class="field"><label>Status</label><select name="status"><option '+(user.status==='Ativo'?'selected':'')+'>Ativo</option><option '+(user.status==='Inativo'?'selected':'')+'>Inativo</option></select></div></div><div class="access-section"><header><strong>Empresas autorizadas</strong><small>Defina o escopo de consulta e atuação.</small></header><div class="access-grid companies">'+companyChecks+'</div></div><div class="access-section"><header><strong>Módulos e abas disponíveis</strong><small>O grupo selecionado define o escopo principal; ajustes individuais continuam auditáveis.</small></header><div class="access-grid">'+moduleChecks+'</div></div><div class="access-section"><header><strong>Permissões individuais</strong><small>O grupo sugere uma combinação, mas você pode personalizar cada item.</small></header><div class="access-grid">'+permissionChecks+'</div></div><div class="modal-actions"><button type="button" class="btn ghost" data-close-modal>Cancelar</button><button class="btn teal">Salvar permissões</button></div></form>');
     const form=$("#access-user-form"),role=$("#access-role");

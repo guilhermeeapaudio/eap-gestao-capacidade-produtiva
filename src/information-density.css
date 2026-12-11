@@ -4,6 +4,83 @@
   --eap-layout-gap: 12px;
 }
 
+.workspace-switcher {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--ap-line, #34363a) 68%, transparent);
+  border-radius: var(--ap-radius, 14px);
+  background: color-mix(in srgb, var(--ap-panel, #202124) 86%, transparent);
+  box-shadow: 0 8px 24px color-mix(in srgb, #000 10%, transparent);
+}
+
+.workspace-switcher-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.workspace-switcher-copy > span {
+  color: var(--ap-panel-muted, #b8b8c0);
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+
+.workspace-switcher-copy > strong {
+  color: var(--ap-panel-text, #f4f4f5);
+  font-size: 1rem;
+}
+
+.workspace-switcher-copy > small {
+  overflow: hidden;
+  max-width: 680px;
+  color: var(--ap-panel-muted, #b8b8c0);
+  font-size: .78rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-switcher nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--ap-line, #34363a) 72%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ap-bg, #08090a) 72%, transparent);
+}
+
+.workspace-switcher nav button {
+  min-height: 34px;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ap-panel-muted, #b8b8c0);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.workspace-switcher nav button:hover,
+.workspace-switcher nav button:focus-visible {
+  color: var(--ap-panel-text, #f4f4f5);
+  background: color-mix(in srgb, var(--ap-primary, #f4f4f5) 10%, transparent);
+}
+
+.workspace-switcher nav button.active {
+  color: var(--ap-button-text, #08090a);
+  background: var(--ap-button, #f4f4f5);
+  box-shadow: 0 4px 12px color-mix(in srgb, #000 18%, transparent);
+}
+
 #workspace[data-layout="focused"] > * + * {
   margin-top: var(--eap-layout-gap);
 }
@@ -254,6 +331,17 @@
 }
 
 @media (max-width: 980px) {
+  .workspace-switcher {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .workspace-switcher nav {
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
   #workspace[data-layout="focused"] .page-intro {
     align-items: flex-start;
   }
@@ -278,6 +366,22 @@
 }
 
 @media (max-width: 640px) {
+  .workspace-switcher {
+    padding: 11px;
+  }
+
+  .workspace-switcher-copy > small {
+    white-space: normal;
+  }
+
+  .workspace-switcher nav {
+    width: 100%;
+  }
+
+  .workspace-switcher nav button {
+    flex: 1 0 auto;
+  }
+
   #workspace[data-layout="focused"] {
     --eap-layout-gap: 10px;
   }
