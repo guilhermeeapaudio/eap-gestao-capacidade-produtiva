@@ -70,9 +70,9 @@ assert.equal(imported.resources.filter(resource => String(resource.name || "").t
 assert.equal(imported.resources.find(resource => String(resource.name || "").trim().toUpperCase() === "BCA-01")?.officialDescription, "Bancada de Apoio 01");
 const glr02 = imported.resources.find(resource => String(resource.name || "").trim().toUpperCase() === "GLR-02");
 assert.ok(glr02);
-assert.equal(glr02.officialDescription, "Descrição por extenso pendente de validação");
+assert.equal(glr02.officialDescription, "Router glue dispenser (capa)");
 assert.notEqual(glr02.officialDescription, imported.workCenters.find(center => center.id === glr02.workCenterId)?.name);
-assert.equal(glr02.descriptionStatus, "Pendente de validação");
+assert.equal(glr02.descriptionStatus, "Consolidada do Nomus");
 assert.equal(imported.workCenters.filter(center => excludedResourcePrefix.test(String(center.name || "").trim())).length, 0);
 assert.equal(imported.companies.flatMap(company => company.sectors || []).filter(sector => excludedResourcePrefix.test(String(sector || "").trim())).length, 0);
 assert.equal(imported.integrations.operatorPolicy.policyId, "operadores-es-vra-fam-operador-v1");
