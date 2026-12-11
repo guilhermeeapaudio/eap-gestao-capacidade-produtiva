@@ -4,6 +4,7 @@ import vm from "node:vm";
 
 const source=fs.readFileSync(new URL("../src/app.js",import.meta.url),"utf8");
 const appearance=fs.readFileSync(new URL("../src/appearance.css",import.meta.url),"utf8");
+const digitalTwin=fs.readFileSync(new URL("../src/digital-twin.css",import.meta.url),"utf8");
 const match=source.match(/const THEME_OPTIONS = (\[[\s\S]*?\n  \]);/);
 assert.ok(match,"THEME_OPTIONS não encontrado");
 const themes=vm.runInNewContext(`(${match[1]})`);
@@ -37,4 +38,8 @@ assert.match(source,/function contrastRatio/);
 for(const selector of [".callout p",".workload p",".assignment-row small",".mini-stat small",".donut-center span",".donut-legend span"]){
   assert.ok(appearance.includes(selector),`Texto secundário sem token de contraste: ${selector}`);
 }
+assert.doesNotMatch(digitalTwin,/var\(--ap-inner/,'Gêmeo Digital ainda depende de --ap-inner, token inexistente que força campos escuros no tema claro.');
+assert.match(digitalTwin,/\.twin-data-panel select\{[^}]*var\(--ap-surface[^}]*var\(--ap-text/s,'Seletores do Gêmeo Digital não acompanham superfície e texto do tema ativo.');
+assert.match(digitalTwin,/\.twin-product-search input\{[^}]*var\(--ap-surface[^}]*var\(--ap-text/s,'Pesquisa de produtos do Gêmeo Digital não acompanha superfície e texto do tema ativo.');
+assert.match(digitalTwin,/\.twin-data-panel select option\{[^}]*var\(--ap-surface[^}]*var\(--ap-text/s,'Opções dos seletores do Gêmeo Digital não acompanham o tema ativo.');
 console.log(`OK: ${themes.length} temas auditados; texto, superfícies, botões e destaques atendem contraste mínimo de 4,5:1.`);
