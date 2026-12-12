@@ -4,6 +4,13 @@ export const config={api:{bodyParser:false}};
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store');
   const url=new URL(req.url,'https://localhost');
+  if(url.pathname==='/api/relay'){
+    const route=url.searchParams.get('__route');
+    if(!route || route.split('/').some(part=>!part || part==='.' || part==='..'))
+      return res.status(404).end();
+    url.pathname='/api/'+route.split('/').map(encodeURIComponent).join('/');
+  }
+  url.searchParams.delete('__route');
   if(!url.pathname.startsWith('/api/')) return res.status(404).end();
   const write=!['GET','HEAD'].includes(req.method);
   if(write && (req.headers.origin!=='https://'+req.headers.host || req.headers['sec-fetch-site']==='cross-site'))
