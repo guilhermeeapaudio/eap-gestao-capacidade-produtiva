@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 const source=readFileSync("src/app.js","utf8");
 const css=readFileSync("src/premium.css","utf8")+readFileSync("src/modules.css","utf8")+readFileSync("src/audit-print.css","utf8")+readFileSync("src/dashboard-structure-enhancements.css","utf8");
 const take=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+const flow=readFileSync("src/production-flow.jsx","utf8");
+if(/onNodeClick|localStorage|model.saved/.test(flow)||source.includes("structureSavedPositions"))throw Error("Os nós só devem manter posição temporária, sem abrir detalhes.");
+if(!flow.includes("applyNodeChanges")||!flow.includes("onEdgeClick"))throw Error("Interação do fluxo incompleta");
 const dashboard=take("function renderDashboard()","function utilization(");
 const structure=take("function renderStructureFlow()","function connectionId(");
 const planning=take("function renderPlanning()","function renderSimulator");
@@ -20,7 +23,7 @@ if(dashboard.includes('glassPanel("Produtos acabados"'))throw new Error("O card 
 for(const marker of ["data-orientation=\"vertical\"","data-orientation=\"horizontal\"","As conexões acompanham cada movimento","network-layout is-flow-only","production-flow","structureModel"]){
   if(!structure.includes(marker))throw new Error(`Fluxo produtivo incompleto: ${marker}`);
 }
-for(const marker of ["window.EapFlow.mount","window.EapFlow.unmount","structurePositionStorageKey"]){if(!source.includes(marker))throw new Error(`Interação do fluxo incompleta: ${marker}`);}
+for(const marker of ["window.EapFlow.mount","window.EapFlow.unmount"]){if(!source.includes(marker))throw new Error(`Interação do fluxo incompleta: ${marker}`);}
 for(const unwanted of ["product-connections","Hub multiempresa","Impacto na capacidade","operator:"]){
   if(structure.includes(unwanted))throw new Error(`Fluxo produtivo simplificado ainda contém: ${unwanted}`);
 }

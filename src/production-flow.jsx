@@ -11,12 +11,11 @@ const Card=memo(({data})=><div className={'production-step kind-'+data.kind}>
   <small>{data.meta}</small>
 </div>);
 const nodeTypes={production:Card};
-const viewports=new Map();
 const fitOptions={padding:.1,maxZoom:1,minZoom:.6};
 const controls={zoomIn:'Aproximar',zoomOut:'Afastar',fitView:'Enquadrar fluxo'};
 const ariaLabelConfig=Object.fromEntries(Object.entries(controls).map(([action,label])=>['controls.'+action+'.ariaLabel',label]));
 
-function initialNodes({nodes,labels,saved,orientation}){
+function initialNodes({nodes,labels,orientation}){
   const vertical=orientation==='vertical';
   let semi=0, operation=0;
   return nodes.map(item=>{
@@ -29,8 +28,6 @@ function initialNodes({nodes,labels,saved,orientation}){
       case 'operation':position=vertical?{x:284,y:164+operation*166}:{x:568+operation*284,y:0};operation++;break;
       case 'resource':position=vertical?{x:568,y:164+(operation-1)*166}:{x:568+(operation-1)*284,y:164};break;
     }
-    const prior=saved?.[item.key];
-    if(Number.isFinite(prior?.x)&&Number.isFinite(prior?.y)) position={x:prior.x,y:prior.y};
     const category=kind==='semi'?'Semiacabado':labels[item.type]||item.type;
     return {id:item.key,type:'production',position,data:{...item,kind,category},ariaLabel:[category,item.label,item.meta].join(' · ')};
   });
@@ -63,25 +60,15 @@ export function connections(links,nodes,orientation){
       interactionWidth:18,pathOptions:{borderRadius:12,offset:16}};
   });
 }
-function Flow({model,detail,edit}){
+function Flow({model,edit}){
   const [nodes,setNodes]=useState(()=>initialNodes(model));
   const onNodesChange=useCallback(changes=>setNodes(previous=>applyNodeChanges(changes,previous)),[]);
   const edges=useMemo(()=>connections(model.edges,nodes,model.orientation),[nodes,model]);
-  const viewport=viewports.get(model.storageKey);
-  const save=useCallback((_,node,moved)=>{
-    try{
-      const saved=JSON.parse(localStorage.getItem(model.storageKey)||'{}')||{};
-      for(const n of moved?.length?moved:[node]) saved[n.id]=n.position;
-      localStorage.setItem(model.storageKey,JSON.stringify(saved));
-    }catch{console.warn('Não foi possível guardar o posicionamento local.')}
-  },[model]);
   return <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes}
     connectionMode={ConnectionMode.Loose} nodesConnectable={false} edgesReconnectable={false}
-    onNodesChange={onNodesChange} onNodeDragStop={save} deleteKeyCode={null}
-    onNodeClick={(_,node)=>node.data.id&&detail(node.data.type,node.data.id)}
+    onNodesChange={onNodesChange} deleteKeyCode={null}
     onEdgeClick={(_,edge)=>edge.data.relation&&edit(edge.data.relation)}
-    onMoveEnd={(_,v)=>viewports.set(model.storageKey,v)}
-    defaultViewport={viewport||{x:64,y:60,zoom:.88}} fitView={!viewport && nodes.length<=6} fitViewOptions={fitOptions}
+    defaultViewport={{x:64,y:60,zoom:.88}} fitView={nodes.length<=6} fitViewOptions={fitOptions}
     minZoom={.05} maxZoom={2.5} nodeDragThreshold={4} ariaLabelConfig={ariaLabelConfig}
     >
     <Background gap={20} size={1.2} color="var(--ap-line)" />
@@ -90,7 +77,7 @@ function Flow({model,detail,edit}){
 }
 let root;
 export function unmount(){root?.unmount();root=null;}
-export function mount(host,model,detail,edit){
+export function mount(host,model,edit){
   root=createRoot(host);
-  root.render(<Flow model={model} detail={detail} edit={edit}/>);
+  root.render(<Flow model={model} edit={edit}/>);
 }

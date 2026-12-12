@@ -64,3 +64,24 @@
   .gd-product-selector { min-width: 0; width: 100%; }
   .gd-panel-eap > header { align-items: flex-start; flex-direction: column; }
 }
+
+/* Ajuste local conforme a largura efetiva do painel. */
+.gd-semi-panel .gd-priority-balances { container-type:inline-size; }
+.gd-semi-panel .gd-priority-balances > button {
+  grid-template-columns: 76px minmax(125px,1fr) minmax(425px,2.4fr);
+  padding-block:16px; gap:12px;
+}
+.gd-semi-panel .gd-balance-values { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.gd-semi-panel .gd-balance-values > span { min-width:0; gap:5px; align-content:start; padding-left:10px; overflow-wrap:anywhere; }
+.gd-semi-panel .gd-balance-values small { font-size:13px; font-weight:650; color:inherit; line-height:1.35; }
+.gd-semi-panel .gd-balance-values em { font-size:12px; line-height:1.4; color:inherit; }
+.gd-semi-panel .gd-balance-values strong { font-size:22px; line-height:1.2; font-variant-numeric:tabular-nums; }
+@container (max-width:680px) {
+  .gd-semi-panel .gd-priority-balances > button {grid-template-columns:76px minmax(0,1fr)}
+  .gd-semi-panel .gd-balance-values {grid-column:1/-1}
+}
+@container (max-width:420px) {
+  .gd-semi-panel .gd-balance-values {grid-template-columns:1fr}
+  .gd-semi-panel .gd-balance-values > span {grid-template-columns:1fr auto;align-items:center}
+  .gd-semi-panel .gd-balance-values strong {grid-column:2;grid-row:1/3}
+}
