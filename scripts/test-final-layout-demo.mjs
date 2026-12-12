@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 const source=readFileSync("src/app.js","utf8");
-const css=readFileSync("src/premium.css","utf8")+readFileSync("src/modules.css","utf8")+readFileSync("src/audit-print.css","utf8");
+const css=readFileSync("src/premium.css","utf8")+readFileSync("src/modules.css","utf8")+readFileSync("src/audit-print.css","utf8")+readFileSync("src/dashboard-structure-enhancements.css","utf8");
 const take=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const dashboard=take("function renderDashboard()","function utilization(");
 const structure=take("function renderStructureFlow()","function connectionId(");
@@ -13,13 +13,18 @@ for(const unwanted of ["Indicadores\"],[\"operations","Operações premium","Ati
 for(const marker of ["dashboardPriorityBalances","semiFinishedIds","Produtos acabados","Produtos semiacabados","Saldo de estoque","Saldo a produzir","Saldo de capacidade","Quantidade planejada"]){
   if(!source.includes(marker))throw new Error(`Saldo prioritário incompleto: ${marker}`);
 }
-for(const marker of ["data-orientation=\"vertical\"","data-orientation=\"horizontal\"","As etapas vêm do roteiro ativo e os recursos exibem a descrição oficial do cadastro.","network-layout is-flow-only"]){
+for(const marker of ["dashboardFinishedSelection","dashboard-product-select","gd-selected-product","Math.random()","Produtos semiacabados"]){
+  if(!source.includes(marker))throw new Error(`Seleção de produto acabado incompleta: ${marker}`);
+}
+if(dashboard.includes('glassPanel("Produtos acabados"'))throw new Error("O card duplicado de Produtos acabados permanece no Painel Executivo.");
+for(const marker of ["data-orientation=\"vertical\"","data-orientation=\"horizontal\"","As conexões acompanham cada movimento","network-layout is-flow-only","data-edge-from","data-node-key"]){
   if(!structure.includes(marker))throw new Error(`Fluxo produtivo incompleto: ${marker}`);
 }
+for(const marker of ["updateStructureConnections","saveStructurePositions","structurePositionStorageKey"]){if(!source.includes(marker))throw new Error(`Interação do fluxo incompleta: ${marker}`);}
 for(const unwanted of ["product-connections","Hub multiempresa","Impacto na capacidade","operator:"]){
   if(structure.includes(unwanted))throw new Error(`Fluxo produtivo simplificado ainda contém: ${unwanted}`);
 }
-for(const marker of ["DADOS DE TESTE / DEMONSTRAÇÃO","PLANNING_DEMO_VALUES","planning-demo-toggle","demoPlanningRecord","eap-planning-demo"]){
+for(const marker of ["DADOS DE TESTE / DEMONSTRAÇÃO","PLANNING_DEMO_VALUES","planning-demo-toggle","demoPlanningRecord","eap-planning-demo-v2","saved===null?true"]){
   if(!source.includes(marker))throw new Error(`Cenário isolado incompleto: ${marker}`);
 }
 if(!planning.includes("disabled aria-label=\"Valor fictício não editável\""))throw new Error("Valores fictícios ainda podem ser editados.");

@@ -1,0 +1,77 @@
+/* Painel executivo: capacidade de um produto acabado por vez. */
+#workspace .gd-command-clean-eap {
+  grid-template-columns: minmax(320px, .78fr) minmax(460px, 1.42fr);
+}
+
+#workspace .gd-command-clean-eap > .gd-balance-eap,
+#workspace .gd-command-clean-eap > .gd-priority-stack {
+  align-self: stretch;
+}
+
+.gd-product-selector {
+  display: grid;
+  gap: 4px;
+  min-width: min(250px, 42vw);
+}
+
+.gd-product-selector span {
+  color: var(--gd-muted);
+  font-size: 7px;
+  font-weight: 850;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.gd-product-selector select {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 32px 0 11px;
+  border: 1px solid var(--gd-line);
+  border-radius: 11px;
+  background: var(--gd-inner);
+  color: var(--gd-ink);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.gd-selected-product {
+  display: grid;
+  gap: 5px;
+  margin: 20px 18px 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--gd-line);
+}
+
+.gd-selected-product strong {
+  font-size: clamp(25px, 3vw, 42px);
+  line-height: 1;
+  letter-spacing: -.045em;
+}
+
+.gd-selected-product span {
+  color: var(--gd-muted);
+  font-size: 10px;
+  font-weight: 720;
+  line-height: 1.45;
+}
+
+/* Estrutura produtiva: movimentação real com conexões recalculadas. */
+.premium-map .map-node { touch-action: none; }
+.premium-map .map-node.is-dragging {
+  z-index: 8;
+  cursor: grabbing;
+  transform: none !important;
+  box-shadow: 0 18px 42px rgba(0,0,0,.42);
+}
+.premium-map .map-canvas.is-panning { cursor: grabbing; }
+.premium-map .map-stage { overscroll-behavior: contain; }
+
+@media (max-width: 1100px) {
+  #workspace .gd-command-clean-eap { grid-template-columns: 1fr; }
+  .gd-product-selector { min-width: min(300px, 60vw); }
+}
+
+@media (max-width: 620px) {
+  .gd-product-selector { min-width: 0; width: 100%; }
+  .gd-panel-eap > header { align-items: flex-start; flex-direction: column; }
+}
