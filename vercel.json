@@ -1,0 +1,12 @@
+{
+  "framework": null,
+  "buildCommand": "node scripts/vercel-build.mjs",
+  "outputDirectory": "vercel-public",
+  "headers": [
+    {"source": "/(.*)", "headers": [
+      {"key":"X-Content-Type-Options","value":"nosniff"},
+      {"key":"X-Frame-Options","value":"SAMEORIGIN"}
+    ]},
+    {"source": "/sw.js", "headers": [{"key":"Cache-Control","value":"no-store"}]}
+  ]
+}
