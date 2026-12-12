@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const files = {
   "/": ["text/html; charset=utf-8", Buffer.from(readFileSync("src/index.html", "utf8").replaceAll("__EAP_ASSET_VERSION__", "preview-theme-audit-v3"))],
-  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css"), Buffer.from("\n"), readFileSync("src/digital-twin.css"), Buffer.from("\n"), readFileSync("src/responsive-fixes.css"), Buffer.from("\n"), readFileSync("src/information-density.css"), Buffer.from("\n"), readFileSync("src/audit-print.css"), Buffer.from("\n"), readFileSync("src/theme-white.css")])],
+  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css"), Buffer.from("\n"), readFileSync("src/digital-twin.css"), Buffer.from("\n"), readFileSync("src/responsive-fixes.css"), Buffer.from("\n"), readFileSync("src/information-density.css"), Buffer.from("\n"), readFileSync("src/audit-print.css"), Buffer.from("\n"), readFileSync("src/theme-white.css"), Buffer.from("\n"), readFileSync("src/identity-icons.css")])],
   "/app.js": ["text/javascript; charset=utf-8", Buffer.concat([readFileSync("src/digital-twin-layout.js"), Buffer.from("\n"), readFileSync("src/app.js")])],
   "/manifest.webmanifest": ["application/manifest+json; charset=utf-8", readFileSync("src/manifest.webmanifest")],
   "/sw.js": ["text/javascript; charset=utf-8", readFileSync("src/sw.js")],
@@ -11,6 +11,11 @@ const files = {
   "/eap-app-icon-64.png": ["image/png", readFileSync("src/eap-app-icon-64.png")],
   "/eap-app-icon-192.png": ["image/png", readFileSync("src/eap-app-icon-192.png")],
   "/eap-app-icon-512.png": ["image/png", readFileSync("src/eap-app-icon-512.png")],
+  "/eap-app-blue-v1-32.png": ["image/png", readFileSync("src/eap-app-icon-32.png")],
+  "/eap-app-blue-v1-64.png": ["image/png", readFileSync("src/eap-app-icon-64.png")],
+  "/eap-app-blue-v1-192.png": ["image/png", readFileSync("src/eap-app-icon-192.png")],
+  "/eap-app-blue-v1-512.png": ["image/png", readFileSync("src/eap-app-icon-512.png")],
+  "/eap-system-gray-v1.png": ["image/png", readFileSync("src/eap-system-icon.png")],
   "/eap-official-icon-v2-32.png": ["image/png", readFileSync("src/eap-app-icon-32.png")],
   "/eap-official-icon-v2-64.png": ["image/png", readFileSync("src/eap-app-icon-64.png")],
   "/eap-official-icon-v2-192.png": ["image/png", readFileSync("src/eap-app-icon-192.png")],

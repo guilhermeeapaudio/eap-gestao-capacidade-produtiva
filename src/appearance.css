@@ -8,7 +8,7 @@
 /* Navegacao, cabecalho e contexto */
 :root[data-eap-appearance="ready"] .sidebar{background:color-mix(in srgb,var(--ap-menu) 96%,transparent);color:var(--ap-menu-text);border-color:color-mix(in srgb,var(--ap-line) var(--ap-border-weight),transparent);box-shadow:12px 0 34px rgba(0,0,0,.18)}
 :root[data-eap-appearance="ready"] .brand{border-color:color-mix(in srgb,var(--ap-line) var(--ap-border-weight),transparent)}
-:root[data-eap-appearance="ready"] .brand-symbol,:root[data-eap-appearance="ready"] .avatar{background:linear-gradient(145deg,var(--ap-primary),var(--ap-accent));color:var(--ap-primary-text)}
+:root[data-eap-appearance="ready"] .avatar{background:linear-gradient(145deg,var(--ap-primary),var(--ap-accent));color:var(--ap-primary-text)}
 :root[data-eap-appearance="ready"] .brand-copy strong,:root[data-eap-appearance="ready"] .system-health strong{color:var(--ap-menu-text)}
 :root[data-eap-appearance="ready"] .brand-copy span,:root[data-eap-appearance="ready"] .group-label,:root[data-eap-appearance="ready"] .version,:root[data-eap-appearance="ready"] .system-health small{color:var(--ap-menu-muted)}
 :root[data-eap-appearance="ready"] .nav-item{color:var(--ap-menu-muted)}

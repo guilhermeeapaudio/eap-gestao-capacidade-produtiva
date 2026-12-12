@@ -8,6 +8,7 @@ const APP_ICON_32 = Uint8Array.from(atob(__EAP_APP_ICON_32__), char => char.char
 const APP_ICON_64 = Uint8Array.from(atob(__EAP_APP_ICON_64__), char => char.charCodeAt(0));
 const APP_ICON_192 = Uint8Array.from(atob(__EAP_APP_ICON_192__), char => char.charCodeAt(0));
 const APP_ICON_512 = Uint8Array.from(atob(__EAP_APP_ICON_512__), char => char.charCodeAt(0));
+const SYSTEM_ICON = Uint8Array.from(atob(__EAP_SYSTEM_ICON__), char => char.charCodeAt(0));
 const LOGIN_COSMIC_WAVES = Uint8Array.from(atob(__EAP_LOGIN_COSMIC_WAVES__), char => char.charCodeAt(0));
 const OFFLINE_HTML = __EAP_OFFLINE_HTML__;
 const INITIAL_STATE = __EAP_SEED__;
@@ -1782,6 +1783,11 @@ export default {
       if (url.pathname === "/eap-official-icon-v2-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/eap-official-icon-v2-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/eap-official-icon-v2-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/eap-app-blue-v1-32.png") return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/eap-app-blue-v1-64.png") return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/eap-app-blue-v1-192.png") return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/eap-app-blue-v1-512.png") return new Response(APP_ICON_512, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/eap-system-gray-v1.png") return new Response(SYSTEM_ICON, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (["/eap-app-icon-32.png","/eap-rounded-icon-v4-32.png"].includes(url.pathname)) return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": "no-cache, must-revalidate", "x-eap-icon-release": RELEASE } });
       if (["/eap-app-icon-64.png","/eap-rounded-icon-v4-64.png"].includes(url.pathname)) return new Response(APP_ICON_64, { headers: { "content-type": "image/png", "cache-control": "no-cache, must-revalidate", "x-eap-icon-release": RELEASE } });
       if (["/eap-app-icon-192.png","/eap-rounded-icon-v4-192.png"].includes(url.pathname)) return new Response(APP_ICON_192, { headers: { "content-type": "image/png", "cache-control": "no-cache, must-revalidate", "x-eap-icon-release": RELEASE } });

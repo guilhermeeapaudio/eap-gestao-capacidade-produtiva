@@ -1,0 +1,23 @@
+/* Identidade visual oficial EAP.
+   A versão cinza é exclusiva do login e das superfícies internas. */
+.boot-brand,
+.brand-symbol,
+.entry-mark,
+.entry-welcome-mark,
+.gd-logo-eap {
+  background: transparent !important;
+  color: transparent !important;
+  box-shadow: none !important;
+  overflow: visible;
+}
+
+.boot-brand img,
+.brand-symbol img,
+.entry-mark img,
+.entry-welcome-mark img,
+.gd-logo-eap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

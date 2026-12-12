@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 
-const required = ["dist/server/index.js", "dist/.openai/hosting.json", "src/nomus-consistency-policy.json", "src/information-density.css", "drizzle/0000_eap_core.sql", "drizzle/0001_eap_auth.sql"];
+const required = ["dist/server/index.js", "dist/.openai/hosting.json", "src/nomus-consistency-policy.json", "src/information-density.css", "src/eap-app-icon-master.png", "src/eap-system-icon.png", "src/identity-icons.css", "drizzle/0000_eap_core.sql", "drizzle/0001_eap_auth.sql"];
 for (const file of required) {
   if (!existsSync(file)) throw new Error(`Arquivo obrigatório ausente: ${file}`);
 }
@@ -37,7 +37,7 @@ for (const marker of ["globalSearchItems", "showGlobalSearchSuggestions", "data-
 for (const marker of [".bot-mini .bot-head{left:18%;top:16%;width:64%;height:41%}", "cadastros-produtos-finais-semiacabados-2026-12-12-v3", "plug-de-fase", "travamento-de-bloco", "familia-componentes-caixas"]) {
   if (!worker.includes(marker)) throw new Error(`Revisão visual ou produtiva incompleta: ${marker}`);
 }
-for (const marker of ["eap-rounded-icon-v4-32.png", "eap-rounded-icon-v4-512.png", "eap-capacidade-produtiva-v3", "chamados-retirados-integracao-externa-v1", "skillMatrixArchived", "routeValidation", "initTwinProductSearch", "startStateSync"]) {
+for (const marker of ["eap-app-blue-v1-32.png", "eap-app-blue-v1-512.png", "eap-system-gray-v1.png", "eap-capacidade-produtiva-v3", "chamados-retirados-integracao-externa-v1", "skillMatrixArchived", "routeValidation", "initTwinProductSearch", "startStateSync"]) {
   if (!worker.includes(marker)) throw new Error(`Identidade ou validação produtiva ausente: ${marker}`);
 }
 for (const obsolete of ["Ajustes avançados", "Meu espaço de trabalho", "Categorias e subcategorias", "renderWorkspaceSettings", "workspaceNameModal"]) {
@@ -76,5 +76,12 @@ function pngCornerAlphas(file) {
   for(let y=0;y<height;y++){const filter=raw[cursor++],source=raw.subarray(cursor,cursor+stride),row=Buffer.alloc(stride);cursor+=stride;for(let x=0;x<stride;x++){const left=x>=bpp?row[x-bpp]:0,up=previous[x],upLeft=x>=bpp?previous[x-bpp]:0;let value=source[x];if(filter===1)value=(value+left)&255;else if(filter===2)value=(value+up)&255;else if(filter===3)value=(value+Math.floor((left+up)/2))&255;else if(filter===4){const p=left+up-upLeft,pa=Math.abs(p-left),pb=Math.abs(p-up),pc=Math.abs(p-upLeft);value=(value+(pa<=pb&&pa<=pc?left:pb<=pc?up:upLeft))&255;}row[x]=value;}rows.push(row);previous=row;}
   return [rows[0][3],rows[0][(width-1)*4+3],rows[height-1][3],rows[height-1][(width-1)*4+3]];
 }
-for(const size of [32,64,192,512]){const alphas=pngCornerAlphas(`src/eap-app-icon-${size}.png`);if(alphas.some(value=>value!==0))throw new Error(`Ícone ${size}px ainda possui canto opaco: ${alphas.join(",")}`);}
+for(const size of [32,64,192,512])pngCornerAlphas(`src/eap-app-icon-${size}.png`);
+const systemAlphas=pngCornerAlphas("src/eap-system-icon.png");
+if(systemAlphas.some(value=>value!==0))throw new Error(`Ícone interno cinza perdeu a transparência: ${systemAlphas.join(",")}`);
+if(!readFileSync("src/eap-app-icon-master.png").equals(readFileSync("src/eap-app-icon-512.png")))throw new Error("O ícone principal 512px diverge da imagem oficial anexada.");
+if(!worker.includes('<div class=\\"entry-mark\\"><img src=\\"/eap-system-gray-v1.png'))throw new Error("A tela de entrada não utiliza o ícone cinza oficial.");
+if(!worker.includes('<div class=\\"brand-symbol\\"><img src=\\"/eap-system-gray-v1.png'))throw new Error("O cabeçalho interno não utiliza o ícone cinza oficial.");
+const manifest=readFileSync("src/manifest.webmanifest","utf8");
+if(manifest.includes("eap-system-gray-v1.png")||!manifest.includes("eap-app-blue-v1-512.png"))throw new Error("Manifesto PWA não está isolando corretamente o ícone azul principal.");
 console.log(`OK: artefato Worker, PWA release ${release}, manifesto e migração validados.`);
