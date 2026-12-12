@@ -25,7 +25,7 @@ const PRODUCT_POLICY_ID = "produtos-fabricados-es-vra-fam-v3";
 const ROUTE_POLICY_ID = "roteiros-ativos-completos-compativeis-v1";
 const RESOURCE_POLICY_ID = "recursos-oficiais-descricoes-validadas-2026-12-11-v5";
 const CANION_POLICY_ID = "escopo-recursos-rejeitados-eliminados-2026-12-11-v9";
-const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-10-v2";
+const COMPONENT_PRODUCT_POLICY_ID = "cadastros-produtos-finais-semiacabados-2026-12-12-v3";
 const TARGET_RESET_POLICY_ID = "metas-pendentes-2026-12-09-v1";
 const ACCESS_POLICY_ID = "controle-acesso-historico-centralizado-v3";
 const SKILL_SCALE_POLICY_ID = "matriz-habilidades-produto-operacao-operador-1a5-v2";
@@ -845,7 +845,7 @@ function componentProductMatchReason(product) {
   const name = String(product?.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
   const family = String(product?.family || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
   if (code === "TPA1030Q") return "codigo-confirmado";
-  if (/(^|\b)LATERAL(?:\b|$)/.test(name)) return "lateral";
+  if (/(^|\b)(?:LATERAL|LATERAIS)(?:\b|$)/.test(name)) return "lateral";
   if (/(^|\b)BASES?(?:\b|$)/.test(name)) return "base";
   if (/(^|\b)TAMP[AO]S?(?:\b|$)/.test(name)) return "tampo-tampa";
   if (/(^|\b)REFORCOS?(?:\b|$)/.test(name)) return "reforco";
@@ -853,6 +853,7 @@ function componentProductMatchReason(product) {
   if (/(^|\b)DISCOS?(?:\b|$)/.test(name)) return "disco";
   if (/(^|\b)RAMPAS?(?:\b|$)/.test(name)) return "rampa";
   if (/(^|\b)DIVISORI[AO]S?(?:\b|$)/.test(name)) return "divisoria";
+  if (/(^|\b)TRAVAMENTOS?(?:\s+DE)?\s+BLOCOS?(?:\b|$)/.test(name)) return "travamento-de-bloco";
   if (/(^|\b)TRAVAMENTOS?(?:\b|$)/.test(name)) return "travamento";
   if (/(^|\b)BLOCOS?(?:\b|$)/.test(name)) return "bloco";
   if (/(^|\b)CAIXAS?(?:\b|$)/.test(name)) return "caixa";
@@ -922,9 +923,10 @@ function applyComponentProductPolicy(state) {
     routesExcluded,
     operationsExcluded,
     categories,
+    requestedCategories: ["lateral", "base", "tampo-tampa", "travamento-de-bloco", "bloco", "caixa"],
     confirmedCodes: confirmedProducts.map(product => product.code).sort((a,b) => String(a).localeCompare(String(b), "pt-BR", { numeric:true })),
     literalMatchesWithoutProductiveRoutePreserved: literalMatches.length - confirmedProducts.length,
-    criterion: "Correspondência explícita no próprio código, nome ou família Componentes Caixas, com roteiro e operação existentes; descrições e relações indiretas não classificam o produto",
+    criterion: "Correspondência explícita no próprio código ou nome (incluindo lateral, base, tampo/tampa, travamento de bloco, bloco e caixa), ou classificação anteriormente confirmada de Componentes Caixas, sempre com roteiro e operação existentes; descrições e relações indiretas não classificam o produto",
     historyPreserved: true,
   };
   if (!beforePolicy || !sameJson({ ...beforePolicy, appliedAt: undefined }, { ...summary, appliedAt: undefined })) {
@@ -1147,7 +1149,7 @@ async function loadState(env) {
         if (canionPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "datahub@eap", "resource_scope_policy", "resource", CANION_POLICY_ID, `Escopo CN/EC retirado das análises: ${canionPolicyResult.summary.productsExcluded} produtos CANION, ${canionPolicyResult.summary.resourcesExcluded} recursos, ${canionPolicyResult.summary.workCentersExcluded} centros e ${canionPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(canionPolicyResult.summary).slice(0, 5000), now));
         if (componentProductPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind("system", "datahub@eap", "component_product_exclusion_policy", "product", COMPONENT_PRODUCT_POLICY_ID, `${componentProductPolicyResult.summary.productsExcluded} itens auxiliares/componentes retirados do catálogo produtivo ativo (${componentProductPolicyResult.summary.productsNewlyExcluded} novas retiradas), com ${componentProductPolicyResult.summary.routesExcluded} roteiros e ${componentProductPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(componentProductPolicyResult.summary).slice(0, 5000), now));
+          .bind("system", "datahub@eap", "component_product_exclusion_policy", "product", COMPONENT_PRODUCT_POLICY_ID, `${componentProductPolicyResult.summary.productsExcluded} itens auxiliares/componentes retirados do catálogo produtivo ativo por nome confirmado, incluindo lateral, base, tampo/tampa, travamento de bloco, bloco e caixa (${componentProductPolicyResult.summary.productsNewlyExcluded} novas retiradas), com ${componentProductPolicyResult.summary.routesExcluded} roteiros e ${componentProductPolicyResult.summary.operationsExcluded} operações preservados somente para histórico.`, JSON.stringify(componentProductPolicyResult.summary).slice(0, 5000), now));
         if (targetResetResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "target_reset_policy", "planning", TARGET_RESET_POLICY_ID, "Metas anteriores removidas. Produtos e cenários permanecem pendentes até novo preenchimento autorizado.", JSON.stringify(targetResetResult.summary).slice(0, 5000), now));
         if (operatorPolicyResult.initial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
