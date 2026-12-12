@@ -155,6 +155,7 @@
     const lowPower=saveData||memory<=4||cores<=4;
     return {lowPower,canvasRatio:lowPower?1.15:1.5,motionFrameMs:lowPower?50:33,particleCount:lowPower?150:300};
   })();
+  let dashboardBom={types:{},lists:{}};
   let state, lastSyncedSnapshot = "", version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, twinAnimationStop, twinScene, modalReturnFocus, deferredInstallPrompt, appearance = clone(DEFAULT_APPEARANCE), shellBound=false, renderCache=null, stateSyncTimer=null, stateSyncInFlight=false, persistInFlight=false, globalSearchActiveIndex=-1;
   const launchView = new URLSearchParams(location.search).get("view");
   const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", skillOperationId:null, structureOrientation:null, dashboardTab: "command", dashboardPeriod: "daily", dashboardProductId:null, dashboardChartProductIds:[], dashboardChartQuery:"", glassTheme: "light", settingsTab:"personal", auditQuery:"", auditAction:"all", auditModule:"all", auditUser:"all", auditDateFrom:"", auditDateTo:"", treeQuery: "", treeDemand: null, treeRoute: "all", treeResource: "all", treeOperator: "all", treeMode: "detail", operationQuery: "", operationPage: 1, productQuery: "", productLifecycle:"active", productView:"list", operatorStatus:"active", operatorSelectedIds:[], capacityQuery: "", capacityPage: 1, capacityPeriod:"today", capacityDateFrom:"", capacityDateTo:"", planningQuery:"", planningPage:1, planningDemo:null, studyQuery:"", studyTab:"overview", studyId:null, popQuery:"", twinOperationId:null, twinOperatorId:null, twinLastMove:null, twinExplicitProductIds:null, twinProductIds:null, twinPendingProductId:null, twinEditMode:false, twinSelectedItemId:null, twinPlanningVisible:false };
@@ -270,6 +271,7 @@
       if (response.status === 401) throw new Error("Sua sessão expirou. Entre novamente.");
       if (!response.ok) throw new Error("A base corporativa não pôde ser carregada.");
       const data = await response.json();
+      dashboardBom=data.dashboardBom||{types:{},lists:{}};
       state = data.state; lastSyncedSnapshot=JSON.stringify(state); version = data.version; audit = data.audit || []; currentUser = data.user || {};
       state.studies ||= [];
       state.tickets ||= []; state.ticketCategories ||= []; state.ticketTags ||= []; state.ticketNotifications ||= [];
@@ -684,6 +686,7 @@
       if (!response.ok) return;
       const data = await response.json();
       if (Number(data.version || 0) <= Number(version || 0)) return;
+      dashboardBom=data.dashboardBom||{types:{},lists:{}};
       state = data.state; state.studies ||= []; state.tickets ||= []; state.ticketCategories ||= []; state.ticketTags ||= []; state.ticketNotifications ||= [];
       lastSyncedSnapshot = JSON.stringify(state); version = data.version; audit = data.audit || audit; currentUser = data.user || currentUser;
       setupShell(); render(); setSaveState("", "Sincronizado · versão " + version);
@@ -1186,17 +1189,54 @@
     return {products,results,cap,real,demand,attendance:demand?cap/demand*100:0,operators:visibleOperators(),resources:visibleResources(),operations:visibleOperations(),period:cfg};
   }
 
+  // O recorte do Nomus chega fora de state e nunca participa de gravações do cadastro.
+  function dashboardKind(p){
+    if(p.source!=="Nomus")return p.type;
+    const type=dashboardBom.types[p.sourceId];
+    return type===11?"Acabado":type===9||type===36?"Semiacabado":type!=null?"Outro":p.type;
+  }
+
   function dashboardPriorityBalances(d){
-    const preferred=["P900-8","P400-8"],finished=[];
-    preferred.forEach(code=>{const row=d.results.find(item=>normalizedKey(item.p.code)===normalizedKey(code)&&item.p.type==="Acabado");if(row)finished.push(row);});
-    d.results.filter(item=>item.p.type==="Acabado"&&!finished.some(row=>row.p.id===item.p.id)).slice(0,Math.max(0,2-finished.length)).forEach(row=>finished.push(row));
-    const linkedParentById=new Map();finished.forEach(parent=>(parent.p.semiFinishedIds||[]).forEach(id=>linkedParentById.set(id,parent.p)));
-    const semifinished=d.results.filter(item=>item.p.type==="Semiacabado"&&(linkedParentById.has(item.p.id)||/RPL|REPARO/i.test(item.p.code+" "+item.p.name))).sort((a,b)=>Number(linkedParentById.has(b.p.id))-Number(linkedParentById.has(a.p.id))||b.r.theoretical-a.r.theoretical).slice(0,4).map(row=>({row,parent:linkedParentById.get(row.p.id)||null}));
-    return {finished:finished.map(row=>({row,parent:null})),semifinished};
+    const finished=dashboardFinishedSelection(d).selected?.p;
+    const semifinished=[];
+    if(!finished)return {semifinished,message:"Selecione um produto acabado."};
+    if(d.balances?.id===finished.id)return d.balances;
+    const local=new Map(state.products.map(p=>[p.id,p]));
+    const nomus=new Map(state.products.filter(p=>p.sourceId&&p.source==="Nomus").map(p=>[String(p.sourceId),p]));
+    const queue=[finished],seen=new Set([finished.id]);
+    for(const parent of queue){
+      const list=parent.source==="Nomus"&&dashboardBom.lists[parent.sourceId];
+      const children=new Map();
+      // A lista padrão prevalece sobre dependências importadas antigas do mesmo Nomus.
+      if(list)for(const [sourceId,,alternative,optional] of list.items){
+        const p=nomus.get(String(sourceId));
+        if(p)children.set(p.id,{p,alternative,optional});
+      }
+      for(const id of twinDependencyIds(parent)){
+        const p=local.get(id);
+        if(p&&(!list||p.source!=="Nomus"))children.set(id,{p});
+      }
+      for(const {p,alternative,optional} of children.values()){
+        if(seen.has(p.id)||dashboardKind(p)!=="Semiacabado")continue;
+        seen.add(p.id);
+        queue.push(p);
+        if(!isOperationalCompany(p.companyId)||p.eapExcluded||p.deletedAt||recordArchived(p)||p.activeInAnalysis===false||normalizedKey(p.status)!=="ATIVO")continue;
+        const planned=planningQuantity(p);
+        const capacity=capacityOperations(p.id).some(op=>Number(op.seconds)>0)?productCapacity(p).theoretical*d.period.factor:null;
+        const balance=capacity!==null&&planned.planned>0?capacity-planned.planned:null;
+        semifinished.push({p,parent,alternative,optional,remaining:planned.planned>0?fmt(planned.remaining):"N/I",
+          balance,balanceLabel:balance===null?"N/I":(balance>=0?"+":"")+fmt(balance)});
+      }
+    }
+    return d.balances={id:finished.id,semifinished,message:"Nenhum semiacabado ativo vinculado a "+finished.code+".",code:finished.code};
+  }
+
+  function dashboardComponentLabel(item){
+    return "Semiacabado"+(item.alternative?" alternativo":item.optional?" opcional":"")+" · "+item.parent.code;
   }
 
   function dashboardFinishedSelection(d){
-    const options=d.results.filter(item=>item.p.type==="Acabado").sort((a,b)=>String(a.p.code).localeCompare(String(b.p.code),"pt-BR",{numeric:true}));
+    const options=d.results.filter(item=>dashboardKind(item.p)==="Acabado").sort((a,b)=>String(a.p.code).localeCompare(String(b.p.code),"pt-BR",{numeric:true}));
     if(!options.length)return {options,selected:null};
     const storageKey="eap-dashboard-product:"+(currentUser.email||"user")+":"+(ui.company||"all");
     let selected=options.find(item=>item.p.id===ui.dashboardProductId);
@@ -1213,15 +1253,28 @@
   }
 
   function dashboardBalancePanel(d){
-    const groups=dashboardPriorityBalances(d),renderRows=rows=>rows.length?'<div class="gd-priority-balances">'+rows.map(({row,parent})=>{const planned=planningQuantity(row.p),informed=planned.planned>0,capacityBalance=row.r.theoretical-planned.planned,remaining=informed?planned.remaining:null;return '<button data-detail="capacity" data-id="'+row.p.id+'"><span class="gd-balance-kind">'+esc(row.p.type)+(parent?' · vínculo real com '+esc(parent.code):'')+'</span><span class="gd-balance-product"><strong>'+esc(row.p.code)+'</strong><small>'+esc(row.p.name)+'</small></span><span class="gd-balance-values"><span><small>Saldo de estoque</small><strong>N/I</strong><em>estoque não integrado</em></span><span class="'+(informed?'':'pending')+'"><small>Saldo a produzir</small><strong>'+(informed?fmt(remaining):'N/I')+'</strong><em>planejado − realizado</em></span><span class="'+(informed?(capacityBalance>=0?'good':'bad'):'pending')+'"><small>Saldo de capacidade</small><strong>'+(informed?(capacityBalance>=0?'+':'')+fmt(capacityBalance):'N/I')+'</strong><em>capacidade − planejado</em></span></span></button>';}).join('')+'</div>':'<div class="gd-chart-empty"><strong>Nenhum cadastro elegível neste grupo</strong><span>Não há produto classificado e calculável para o escopo atual.</span></div>';
-    return '<div class="gd-priority-stack">'+glassPanel("Produtos semiacabados","Reparos, RPLs e demais semiacabados relacionados ao escopo",renderRows(groups.semifinished),"gd-priority-panel gd-semi-panel")+'</div>';
+    const groups=dashboardPriorityBalances(d);
+    const content=groups.semifinished.length?'<div class="gd-priority-balances">'+groups.semifinished.map(item=>{
+      const {p,remaining,balance,balanceLabel}=item;
+      return '<button data-detail="capacity" data-id="'+esc(p.id)+'"><span class="gd-balance-kind">'+esc(dashboardComponentLabel(item))+'</span>'+
+        '<span class="gd-balance-product"><strong>'+esc(p.code)+'</strong><small>'+esc(p.name)+'</small></span>'+
+        '<span class="gd-balance-values"><span><small>Saldo de estoque</small><strong>N/I</strong><em>estoque não integrado</em></span>'+
+        '<span class="'+(remaining==="N/I"?"pending":"")+'"><small>Saldo a produzir</small><strong>'+remaining+'</strong><em>planejado − realizado</em></span>'+
+        '<span class="'+(balance===null?"pending":balance>=0?"good":"bad")+'"><small>Saldo de capacidade</small><strong>'+balanceLabel+'</strong><em>capacidade − planejado</em></span></span></button>';
+    }).join('')+'</div>':'<div class="gd-chart-empty"><strong>'+esc(groups.message)+'</strong></div>';
+    return '<div class="gd-priority-stack">'+glassPanel("Produtos semiacabados",groups.code?"Composição de "+esc(groups.code):"",content,"gd-priority-panel gd-semi-panel")+'</div>';
   }
 
   function dashboardPrintDocument(d,scope){
-    const groups=dashboardPriorityBalances(d),finished=dashboardFinishedSelection(d).selected,generated=new Date().toLocaleString("pt-BR"),renderRows=rows=>rows.length?rows.map(({row,parent})=>{const planned=planningQuantity(row.p),informed=planned.planned>0,capacityBalance=row.r.theoretical-planned.planned;return '<tr><td><strong>'+esc(row.p.code)+'</strong></td><td>'+esc(row.p.name)+'</td><td>'+esc(row.p.type)+(parent?'<small>Vínculo real: '+esc(parent.code)+'</small>':'')+'</td><td><strong>N/I</strong><small>Estoque não integrado</small></td><td>'+(informed?fmt(planned.remaining):'N/I')+'<small>Planejado − realizado</small></td><td>'+(informed?(capacityBalance>=0?'+':'')+fmt(capacityBalance):'N/I')+'<small>Capacidade − planejado</small></td></tr>';}).join(""):'<tr><td colspan="6">Nenhum produto elegível neste agrupamento.</td></tr>';
+    const groups=dashboardPriorityBalances(d),finished=dashboardFinishedSelection(d).selected,generated=new Date().toLocaleString("pt-BR");
+    const renderRows=rows=>rows.length?rows.map(item=>
+      '<tr><td><strong>'+esc(item.p.code)+'</strong></td><td>'+esc(item.p.name)+'</td><td>'+esc(dashboardComponentLabel(item))+'</td>'+
+      '<td><strong>N/I</strong><small>Estoque não integrado</small></td><td>'+item.remaining+'<small>Planejado − realizado</small></td>'+
+      '<td>'+item.balanceLabel+'<small>Capacidade − planejado</small></td></tr>'
+    ).join(""):'<tr><td colspan="6">'+esc(groups.message)+'</td></tr>';
     const selected=(ui.dashboardChartProductIds||[]).map(id=>d.results.find(item=>item.p.id===id)).filter(Boolean),chart=selected.length?'<section class="dashboard-print-section"><header><h2>Capacidade versus quantidade planejada</h2><p>Produtos selecionados no Painel Executivo.</p></header><div class="dashboard-print-chart">'+selected.map(item=>{const max=Math.max(item.r.theoretical,item.r.demand,1);return '<article data-capacity="'+item.r.theoretical+'" data-demand="'+item.r.demand+'" data-product="'+esc(item.p.code+' — '+item.p.name)+'"><div><i style="height:'+Math.max(3,item.r.theoretical/max*100)+'%"></i><i style="height:'+(item.r.demand?Math.max(3,item.r.demand/max*100):0)+'%"></i></div><strong>'+esc(item.p.code)+'</strong><small>'+fmt(item.r.theoretical)+' / '+(item.r.demand?fmt(item.r.demand):'N/I')+'</small></article>';}).join("")+'</div><p class="dashboard-print-source">Barras: capacidade / quantidade planejada. N/I = quantidade não informada.</p></section>':'';
     const finishedPlanned=finished?planningQuantity(finished.p):null;
-    return '<section id="dashboard-print-area" data-period="'+esc(d.period.label)+'" class="dashboard-print-report" aria-hidden="true"><header class="dashboard-print-header"><div><span>EAP — ESTRANHO AUDIO PARTS</span><h1>Painel Executivo · Capacidade Produtiva</h1><p>Gerado em '+esc(generated)+' · '+esc(scope)+' · '+esc(d.period.label)+'</p></div><strong>'+(planningDemoActive()?'DADOS DE TESTE / DEMONSTRAÇÃO':'DADOS OFICIAIS · D1')+'</strong></header><section class="dashboard-print-summary"><article><span>Produto acabado selecionado</span><strong>'+(finished?esc(finished.p.code):'N/I')+'</strong><small>'+(finished?esc(finished.p.name):'Nenhum produto disponível')+'</small></article><article><span>Capacidade produtiva</span><strong>'+(finished?fmt(finished.r.theoretical)+' un.':'N/I')+'</strong><small>'+esc(d.period.label)+'</small></article><article><span>Planejado do produto</span><strong>'+(finishedPlanned&&finishedPlanned.planned?fmt(finishedPlanned.planned)+' un.':'N/I')+'</strong><small>'+(finishedPlanned&&finishedPlanned.planned?'Atendimento '+pct(finished.r.theoretical/finishedPlanned.planned*100):'Não informada')+'</small></article><article><span>Quantidade planejada</span><strong>'+(d.demand?fmt(d.demand):"—")+'</strong><small>'+esc(d.period.label)+'</small></article><article><span>Funcionários</span><strong>'+fmt(d.operators.length)+'</strong><small>Únicos no escopo</small></article></section><section class="dashboard-print-section dashboard-print-semi"><header><h2>Produtos semiacabados</h2><p>Reparos, RPLs e demais semiacabados relacionados ao escopo.</p></header><table><thead><tr><th>Código</th><th>Descrição completa</th><th>Classificação</th><th>Saldo de estoque</th><th>Saldo a produzir</th><th>Saldo de capacidade</th></tr></thead><tbody>'+renderRows(groups.semifinished)+'</tbody></table></section>'+chart+'<footer><span>Fonte: dados e filtros exibidos no Painel Executivo no momento da geração.</span><span>Estoque, saldo a produzir e saldo de capacidade são indicadores distintos.</span></footer></section>';
+    return '<section id="dashboard-print-area" data-period="'+esc(d.period.label)+'" class="dashboard-print-report" aria-hidden="true"><header class="dashboard-print-header"><div><span>EAP — ESTRANHO AUDIO PARTS</span><h1>Painel Executivo · Capacidade Produtiva</h1><p>Gerado em '+esc(generated)+' · '+esc(scope)+' · '+esc(d.period.label)+'</p></div><strong>'+(planningDemoActive()?'DADOS DE TESTE / DEMONSTRAÇÃO':'DADOS OFICIAIS · D1')+'</strong></header><section class="dashboard-print-summary"><article><span>Produto acabado selecionado</span><strong>'+(finished?esc(finished.p.code):'N/I')+'</strong><small>'+(finished?esc(finished.p.name):'Nenhum produto disponível')+'</small></article><article><span>Capacidade produtiva</span><strong>'+(finished?fmt(finished.r.theoretical)+' un.':'N/I')+'</strong><small>'+esc(d.period.label)+'</small></article><article><span>Planejado do produto</span><strong>'+(finishedPlanned&&finishedPlanned.planned?fmt(finishedPlanned.planned)+' un.':'N/I')+'</strong><small>'+(finishedPlanned&&finishedPlanned.planned?'Atendimento '+pct(finished.r.theoretical/finishedPlanned.planned*100):'Não informada')+'</small></article><article><span>Quantidade planejada</span><strong>'+(d.demand?fmt(d.demand):"—")+'</strong><small>'+esc(d.period.label)+'</small></article><article><span>Funcionários</span><strong>'+fmt(d.operators.length)+'</strong><small>Únicos no escopo</small></article></section><section class="dashboard-print-section dashboard-print-semi"><header><h2>Produtos semiacabados</h2><p>'+(groups.code?'Composição de '+esc(groups.code):'')+'</p></header><table><thead><tr><th>Código</th><th>Descrição completa</th><th>Classificação</th><th>Saldo de estoque</th><th>Saldo a produzir</th><th>Saldo de capacidade</th></tr></thead><tbody>'+renderRows(groups.semifinished)+'</tbody></table></section>'+chart+'<footer><span>Fonte: dados e filtros exibidos no Painel Executivo no momento da geração.</span><span>Estoque, saldo a produzir e saldo de capacidade são indicadores distintos.</span></footer></section>';
   }
 
   function renderDashboard() {
@@ -2375,7 +2428,7 @@
     return '<section class="assistant-action-card"><strong>'+labels[plan.action]+'</strong>'+details.map(item=>'<p><span>'+esc(item[0])+'</span><b>'+esc(item[1])+'</b></p>').join('')+'<small>Será registrada autoria, data, origem Atlas Quantum e trilha de auditoria.</small><div class="assistant-action-buttons"><button data-assistant-confirm>Confirmar e executar</button><button data-assistant-cancel>Cancelar</button></div></section>';
   }
   async function assistantReloadState() {
-    const response=await fetch("/api/bootstrap",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível atualizar a base.");state=data.state;state.studies||=[];state.tickets||=[];state.ticketCategories||=[];state.ticketTags||=[];state.ticketNotifications||=[];lastSyncedSnapshot=JSON.stringify(state);version=data.version;audit=data.audit||audit;currentUser=data.user||currentUser;
+    const response=await fetch("/api/bootstrap",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível atualizar a base.");dashboardBom=data.dashboardBom||{types:{},lists:{}};state=data.state;state.studies||=[];state.tickets||=[];state.ticketCategories||=[];state.ticketTags||=[];state.ticketNotifications||=[];lastSyncedSnapshot=JSON.stringify(state);version=data.version;audit=data.audit||audit;currentUser=data.user||currentUser;
   }
   async function executeAssistantPending() {
     const plan=assistantPending;if(!plan||plan.missing?.length)return assistantPlanHtml(plan||{missing:["ação"]});

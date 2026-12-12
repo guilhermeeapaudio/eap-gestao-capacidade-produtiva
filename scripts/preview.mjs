@@ -34,6 +34,7 @@ const files = {
 };
 let state = JSON.parse(readFileSync("src/seed.json", "utf8"));
 const previewImport = JSON.parse(readFileSync("src/nomus-import-v2.json", "utf8"));
+const dashboardBom=JSON.parse(readFileSync("src/dashboard-bom.json","utf8"));
 const previewConsistency = JSON.parse(readFileSync("src/nomus-consistency-policy.json", "utf8"));
 const previewData = previewImport.data;
 const previewNormalized=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
@@ -129,7 +130,7 @@ http.createServer(async (request, response) => {
   if (pathname === "/api/auth/logout" && request.method === "POST") { sessions.clear(); return sendJson(response,{ok:true},200,{"set-cookie":"eap_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"}); }
   if (pathname.startsWith("/api/") && !hasSession(request)) return sendJson(response,{error:"Sessão EAP ausente ou expirada.",code:"AUTH_REQUIRED"},401);
   if(/^\/api\/(?:tickets(?:\/|$)|ticket-(?:categories|tags|attachments)(?:\/|$))/.test(pathname))return sendJson(response,{error:"O módulo de chamados foi transferido para o sistema externo e não está mais disponível no EAP.",code:"MODULE_RETIRED"},410);
-  if (pathname === "/api/bootstrap") return sendJson(response, { state: visibleState(), version, audit, user: previewUser });
+  if (pathname === "/api/bootstrap") return sendJson(response, { dashboardBom, state: visibleState(), version, audit, user: previewUser });
   if (pathname === "/api/audit") return sendJson(response, { audit });
   if (pathname === "/api/tickets" && request.method === "POST") {
     const body=await readBody(request),now=new Date().toISOString(),counter=Number(state.ticketCounter||0)+1;state.ticketCounter=counter;

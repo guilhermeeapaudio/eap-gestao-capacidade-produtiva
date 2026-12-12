@@ -66,7 +66,8 @@
 }
 
 /* Ajuste local conforme a largura efetiva do painel. */
-.gd-semi-panel .gd-priority-balances { container-type:inline-size; }
+.gd-semi-panel .gd-priority-balances { container-type:inline-size; max-height:clamp(300px,50vh,520px); overflow-y:auto; grid-auto-rows:max-content; }
+.gd-semi-panel .gd-balance-kind { overflow-wrap:anywhere; white-space:normal; }
 .gd-semi-panel .gd-priority-balances > button {
   grid-template-columns: 76px minmax(125px,1fr) minmax(425px,2.4fr);
   padding-block:16px; gap:12px;

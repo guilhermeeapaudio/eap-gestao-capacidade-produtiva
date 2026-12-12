@@ -1,3 +1,4 @@
+import dashboardBom from '../src/dashboard-bom.json' with {type:'json'};
 // Keep production state in the existing EAP Worker. Only relay EAP's own session.
 const upstream='https://eap-gestao-capacidade-produtiva.jessica940563.chatgpt.site';
 export const config={api:{bodyParser:false}};
@@ -32,6 +33,11 @@ export default async function handler(req,res){
     }
     const cookie=response.headers.getSetCookie().find(c=>c.startsWith('eap_session='));
     if(cookie) res.setHeader('Set-Cookie',cookie);
+    if(req.method==='GET'&&url.pathname==='/api/bootstrap'&&response.status===200){
+      const data=await response.json();
+      res.removeHeader('etag');
+      return res.status(200).json(data.state?{...data,dashboardBom}:data);
+    }
     res.status(response.status).end(Buffer.from(await response.arrayBuffer()));
   } catch {
     res.status(502).json({error:'Servidor EAP indisponível. Tente novamente.'});

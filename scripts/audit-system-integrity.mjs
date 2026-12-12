@@ -143,3 +143,45 @@ const summary = {
 };
 console.log("OK: auditoria estrutural, referencial, operacional e de segurança aprovada.");
 console.log(JSON.stringify(summary, null, 2));
+
+// Exercita as mesmas funções de seleção, renderização e impressão sobre o estado importado.
+const dashboardBom = JSON.parse(readFileSync("src/dashboard-bom.json","utf8"));
+const dashboard = vm.createContext({
+  dashboardBom, state, ui:{}, currentUser:{}, normalizedKey:s=>s.toUpperCase(),
+  recordArchived:p=>p.archivedAt, isOperationalCompany:id=>operationalCompanies.has(id),
+  planningQuantity:()=>({planned:20,remaining:12}), planningDemoActive:()=>false,
+  capacityOperations:id=>candidateOperations.filter(o=>routes.get(o.routeId)?.productId===id),
+  productCapacity:()=>({theoretical:30}), fmt:String, pct:String, esc:String,
+  glassPanel:(_title,_subtitle,body)=>body
+});
+vm.runInContext(appSource.match(/function twinDependencyIds.*$/m)[0]+"\n"+
+  appSource.slice(appSource.indexOf("function dashboardKind"),appSource.indexOf("function renderDashboard")),dashboard);
+const data={period:{label:"Hoje",factor:1},operators:[],results:manufacturedProducts.map(p=>({p,r:{theoretical:30}}))};
+const options=dashboard.dashboardFinishedSelection(data).options;
+assert.equal(options.length,28);
+for(const {p} of [...options,...["P900-8","P400-8","P400-8-AE","RPL220-16"].map(code=>options.find(x=>x.p.code===code))]){
+  dashboard.ui.dashboardProductId=p.id;
+  const groups=dashboard.dashboardPriorityBalances(data);
+  const rows=Array.from(groups.semifinished);
+  const codes=rows.map(x=>x.p.code);
+  assert.equal(groups.id,p.id);
+  assert.equal(new Set(codes).size,codes.length);
+  const html=dashboard.dashboardBalancePanel(data), print=dashboard.dashboardPrintDocument(data,"EAP");
+  assert.equal((html.match(/data-detail="capacity"/g)||[]).length,rows.length);
+  assert.equal((print.match(/<tr><td><strong>/g)||[]).length,rows.length);
+  for(const item of rows){
+    assert.ok(html.includes(item.p.code)&&print.includes(item.p.code));
+    assert.equal(item.remaining,"12");
+    assert.equal(item.balanceLabel,dashboard.capacityOperations(item.p.id).some(o=>o.seconds>0)?"+10":"N/I");
+  }
+  if(["P400-8","P400-8-AE"].includes(p.code)){
+    assert.equal(codes.length,14);
+    assert.ok(codes.includes("1002019")&&codes.includes("1502030")&&!codes.includes("4103019"));
+  }
+  if(p.code==="P900-8"){
+    assert.equal(codes.length,16);
+    assert.ok(codes.includes("4103019")&&!codes.includes("1002019"));
+  }
+  if(p.code==="RPL220-16")assert.ok(!codes.length&&html.includes(groups.message)&&print.includes(groups.message));
+}
+console.log("Composição e PDF conferidos para",options.length,"produtos acabados.");

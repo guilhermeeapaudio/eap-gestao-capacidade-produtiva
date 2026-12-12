@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {reportPdf} from '../src/report-pdf.js';
 
@@ -5,8 +6,10 @@ const rows=Array.from({length:95},(_,i)=>['REF-'+i,'Produto de teste com descri�
 const pdf=reportPdf({title:'Painel Executivo',context:'DADOS DE TESTE / DEMONSTRAÇÃO',sections:[
   {title:'Produtos semiacabados',head:['Código','Descrição completa','Classificação','Saldo de estoque','Saldo a produzir','Saldo de capacidade'],rows},
   {title:'Capacidade versus demanda',head:['Produto','Capacidade','Demanda','Capacidade / Demanda'],rows:[['P400-8','254','400','']],bars:[[254,400]]}
-]});
+]},readFileSync('src/eap-report-original.jpg').toString('base64'));
 const bytes=Buffer.from(pdf.output('arraybuffer'));
+assert(bytes.includes(Buffer.from('/Mask [255 255 255 255 255 255')));
+assert(bytes.includes(readFileSync('src/eap-report-original.jpg')));
 assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
 assert(bytes.toString('ascii').trimEnd().endsWith('%%EOF'));
 assert(pdf.getNumberOfPages()>1);

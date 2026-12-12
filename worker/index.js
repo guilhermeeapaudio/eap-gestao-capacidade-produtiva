@@ -1477,7 +1477,7 @@ async function handleApi(request, env, pathname) {
   if (pathname === "/api/bootstrap" && request.method === "GET") {
     const data = sessionData;
     const audit = hasPermission(profile,"view_audit_all") || hasPermission(profile,"view_own_history") ? auditForProfile(await recentAudit(env, 120),data.state,profile) : [];
-    return json({ ...data, state: safeTicketState(data.state, profile), audit, user: { ...user, role: profile.role, permissionIds: permissionIdsFor(profile), isOwner: Boolean(profile.isOwner) } });
+    return json({ ...data, dashboardBom: __EAP_DASHBOARD_BOM__, state: safeTicketState(data.state, profile), audit, user: { ...user, role: profile.role, permissionIds: permissionIdsFor(profile), isOwner: Boolean(profile.isOwner) } });
   }
   if (pathname === "/api/audit" && request.method === "GET") {
     if (!hasPermission(profile,"view_audit_all") && !hasPermission(profile,"view_own_history")) return json({ error: "Seu perfil não possui permissão para consultar o histórico." }, 403);

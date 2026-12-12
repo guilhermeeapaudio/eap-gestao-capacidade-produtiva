@@ -32,6 +32,7 @@ const nomusImport = JSON.parse(readFileSync(path.join(root, "src/nomus-import-v2
 const consistencyPolicy = JSON.parse(readFileSync(path.join(root, "src/nomus-consistency-policy.json"), "utf8"));
 const template = readFileSync(path.join(root, "worker/index.js"), "utf8");
 const worker = template
+  .replace("__EAP_DASHBOARD_BOM__", () => readFileSync(path.join(root,"src/dashboard-bom.json"),"utf8").trim())
   .replace("__EAP_RELEASE__", () => JSON.stringify(release))
   .replace("__EAP_HTML__", () => JSON.stringify(html))
   .replace("__EAP_CSS__", () => JSON.stringify(css))
