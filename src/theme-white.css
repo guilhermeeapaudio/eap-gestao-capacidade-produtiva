@@ -1,0 +1,171 @@
+/* Contrato final do modo claro.
+   Este arquivo e carregado por ultimo para impedir que estilos locais de modulos
+   reintroduzam fundos escuros ou textos claros depois da aplicacao do tema. */
+:root[data-eap-mode="light"]{
+  color-scheme:light;
+  --light-canvas:var(--ap-bg,#f4f5f6);
+  --light-surface:var(--ap-surface,#fff);
+  --light-panel:var(--ap-panel,#fff);
+  --light-text:var(--ap-text,#17191c);
+  --light-muted:var(--ap-muted,#59616b);
+  --light-line:var(--ap-line,#d3d8dd);
+  --light-soft:color-mix(in srgb,var(--light-text) 6%,var(--light-panel));
+  --light-hover:color-mix(in srgb,var(--ap-primary) 8%,var(--light-panel));
+}
+
+:root[data-eap-mode="light"] body,
+:root[data-eap-mode="light"] .app,
+:root[data-eap-mode="light"] .main,
+:root[data-eap-mode="light"] .workspace{background-color:var(--light-canvas);color:var(--light-text)}
+
+/* Tipografia e informacoes secundarias */
+:root[data-eap-mode="light"] :where(.workspace,.topbar,.context-bar,.sidebar,.drawer,.modal,.settings-menu,.global-search-results,.ai-assistant) :where(p,small,label,legend,figcaption,time,.muted,.supporting-copy){color:var(--light-muted)}
+:root[data-eap-mode="light"] :where(.workspace,.topbar,.context-bar,.drawer,.modal,.settings-menu,.global-search-results,.ai-assistant) :where(h1,h2,h3,h4,h5,h6,strong,b,dt,dd,span){text-shadow:none}
+:root[data-eap-mode="light"] :where(.workspace,.drawer,.modal,.settings-menu,.global-search-results) :where(h1,h2,h3,h4,h5,h6,strong,b,dt){color:var(--light-text)}
+:root[data-eap-mode="light"] .page-intro p,
+:root[data-eap-mode="light"] .card-head p,
+:root[data-eap-mode="light"] .card-body p,
+:root[data-eap-mode="light"] .entity small,
+:root[data-eap-mode="light"] .mini-stat small,
+:root[data-eap-mode="light"] .timeline-item time,
+:root[data-eap-mode="light"] .assignment-row small,
+:root[data-eap-mode="light"] .workload p,
+:root[data-eap-mode="light"] .empty,
+:root[data-eap-mode="light"] .legend{color:var(--light-muted)!important}
+:root[data-eap-mode="light"] .context-company>span:last-child,
+:root[data-eap-mode="light"] .save-state{color:var(--light-muted)!important}
+
+/* Superficies compartilhadas */
+:root[data-eap-mode="light"] :where(.card,.kpi,.filters,.callout,.scenario,.workload,.report-card,.workspace-switcher,.progressive-details,.inline-details,.access-section,.audit-entry,.appearance-control,.advanced-col){background:var(--light-panel);border-color:var(--light-line);color:var(--light-text);box-shadow:0 8px 24px rgb(20 34 53 / 8%)}
+:root[data-eap-mode="light"] :where(.card-head,.card-body,.detail-section,.modal-actions,.tabs){border-color:var(--light-line)}
+:root[data-eap-mode="light"] .workspace-switcher nav{background:var(--light-soft);border-color:var(--light-line)}
+:root[data-eap-mode="light"] .workspace-switcher nav button{color:var(--light-muted)}
+:root[data-eap-mode="light"] .workspace-switcher nav button:hover{background:var(--light-hover);color:var(--light-text)}
+:root[data-eap-mode="light"] .workspace-switcher nav button.active{
+  background:var(--light-text)!important;
+  color:var(--light-panel)!important;
+}
+:root[data-eap-mode="light"] :where(.nav-item,.nav-group-toggle) .count{
+  background:color-mix(in srgb,var(--light-text) 11%,var(--light-panel))!important;
+  color:var(--light-text)!important;
+}
+:root[data-eap-mode="light"] .top-icon>span{
+  background:var(--ap-danger,#8a3e3e)!important;
+  color:#fff!important;
+}
+
+/* Campos, pesquisa, filtros e controles nativos */
+:root[data-eap-mode="light"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea){background-color:var(--light-surface)!important;border-color:var(--light-line)!important;color:var(--light-text)!important;-webkit-text-fill-color:var(--light-text);caret-color:var(--light-text);color-scheme:light}
+:root[data-eap-mode="light"] :where(input,textarea)::placeholder{color:var(--light-muted)!important;opacity:1!important;-webkit-text-fill-color:var(--light-muted)}
+:root[data-eap-mode="light"] :where(input,select,textarea):focus{border-color:var(--ap-primary)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ap-primary) 18%,transparent)!important;outline:0}
+:root[data-eap-mode="light"] :where(input,select,textarea):disabled{background:color-mix(in srgb,var(--light-line) 38%,var(--light-panel))!important;color:var(--light-muted)!important;-webkit-text-fill-color:var(--light-muted)!important;opacity:1}
+:root[data-eap-mode="light"] option{background:var(--light-surface)!important;color:var(--light-text)!important}
+:root[data-eap-mode="light"] :where(.search,.company-select,.top-icon,.user-chip,.session-exit,.table-pro-filter,.table-pro-tools){background:var(--light-panel);border-color:var(--light-line);color:var(--light-text)}
+:root[data-eap-mode="light"] :where(.filters label>span,.field label,.kpi .label,.capacity-period-summary span){color:var(--light-muted)!important}
+
+/* Tabelas, listas e estados */
+:root[data-eap-mode="light"] :where(table,.matrix,.table-wrap){color:var(--light-text)}
+:root[data-eap-mode="light"] th{background:color-mix(in srgb,var(--light-line) 32%,var(--light-panel))!important;color:var(--light-muted)!important;border-color:var(--light-line)!important}
+:root[data-eap-mode="light"] td{background:var(--light-panel);color:var(--light-text)!important;border-color:var(--light-line)!important}
+:root[data-eap-mode="light"] td strong{color:var(--light-text)!important}
+:root[data-eap-mode="light"] tbody tr:hover td{background:var(--light-hover)}
+:root[data-eap-mode="light"] .matrix td:first-child{background:var(--light-panel)!important}
+:root[data-eap-mode="light"] :where(.entity-icon,.skill-operator-avatar,.operator-matricula,.empty-icon){background:var(--light-soft);color:var(--light-text);border-color:var(--light-line)}
+:root[data-eap-mode="light"] :where(.tab,.btn.ghost,.skill-clear-button){color:var(--light-muted)}
+:root[data-eap-mode="light"] :where(.tab:hover,.tab.active){color:var(--light-text)}
+:root[data-eap-mode="light"] :where(.progress,.meter-track){background:color-mix(in srgb,var(--light-line) 56%,var(--light-panel))}
+
+/* Modais, gavetas, menus, popovers e notificacoes */
+:root[data-eap-mode="light"] :where(.drawer,.modal,.settings-menu,.settings-theme-panel,.global-search-results,.profile-panel,.ai-assistant){background:var(--light-panel)!important;border-color:var(--light-line)!important;color:var(--light-text)!important;box-shadow:0 24px 70px rgb(20 34 53 / 18%)}
+:root[data-eap-mode="light"] :where(.drawer-close,.modal-close,.settings-menu-item,.global-search-results button){background:transparent;color:var(--light-text);border-color:var(--light-line)}
+:root[data-eap-mode="light"] :where(.settings-menu-item:hover,.global-search-results button:hover){background:var(--light-hover)}
+:root[data-eap-mode="light"] .toast{background:var(--light-text);color:var(--light-panel)}
+:root[data-eap-mode="light"] .toast :where(strong,small,p){color:inherit}
+:root[data-eap-mode="light"] :where(.formula,.audit-value,.audit-diff-row pre){background:var(--light-soft);border-color:var(--light-line);color:var(--light-text)}
+
+/* Painel executivo: o modo claro deve ser claro por inteiro, inclusive resultados dinamicos. */
+:root[data-eap-mode="light"] .gd-app-eap[data-theme]{
+  --gd-ink:var(--light-text);--gd-muted:var(--light-muted);--gd-line:var(--light-line);--gd-rim:color-mix(in srgb,var(--light-line) 78%,transparent);--gd-edge:rgb(255 255 255 / 80%);--gd-shade:rgb(20 34 53 / 10%);--gd-gloss:rgb(255 255 255 / 82%);--gd-frame:var(--light-surface);--gd-rail:var(--light-surface);--gd-card:var(--light-panel);--gd-raised:var(--light-panel);--gd-inner:var(--light-soft);--gd-primary:var(--ap-button);--gd-primary-ink:var(--ap-button-text);background:var(--light-canvas);color:var(--light-text)
+}
+:root[data-eap-mode="light"] .gd-app-eap:before{background:radial-gradient(circle at 18% 12%,color-mix(in srgb,var(--ap-primary) 8%,transparent),transparent 28%),linear-gradient(180deg,rgb(255 255 255 / 70%),transparent 24%)}
+:root[data-eap-mode="light"] :where(.gd-top-eap,.gd-dock-eap,.gd-stage-eap,.gd-panel-eap,.gd-metric-eap,.gd-chart-results){background:var(--light-panel)!important;border-color:var(--light-line)!important;color:var(--light-text)!important;box-shadow:0 10px 28px rgb(20 34 53 / 10%)}
+:root[data-eap-mode="light"] .gd-chart-results button{color:var(--light-text)}
+:root[data-eap-mode="light"] .gd-chart-results button:hover{background:var(--light-hover)}
+:root[data-eap-mode="light"] .gd-app-eap :where(p,small,.gd-unit-eap,.gd-capacity-label-eap,.gd-legend-eap,.gd-chart-limit,.gd-streams-eap span,.gd-footer-eap span){color:var(--light-muted)!important}
+:root[data-eap-mode="light"] .gd-app-eap :where(h1,h2,h3,h4,strong,b,.gd-balance-number-eap,.gd-glass-list span,.gd-stack-group span,.gd-table-scroll-eap td){color:var(--light-text)!important;text-shadow:none}
+:root[data-eap-mode="light"] .gd-app-eap :where(th,.gd-table-scroll-eap th){color:var(--light-muted)!important;background:var(--light-soft)!important}
+:root[data-eap-mode="light"] .gd-app-eap :where(.gd-secondary-eap,.gd-icon-eap,.gd-period-eap button,.gd-dock-eap button){color:var(--light-text);border-color:var(--light-line)}
+:root[data-eap-mode="light"] .gd-export-pdf-eap{background:var(--ap-button);border-color:var(--ap-button);color:var(--ap-button-text)!important}
+
+/* Estrutura produtiva */
+:root[data-eap-mode="light"] .ib-root-eap{--ib-page:var(--light-canvas);--ib-paper:var(--light-surface);--ib-card:var(--light-panel);--ib-raise:var(--light-soft);--ib-ink:var(--light-text);--ib-soft:var(--light-muted);--ib-muted:var(--light-muted);--ib-faint:var(--light-muted);--ib-line:var(--light-line);--ib-line-strong:color-mix(in srgb,var(--light-text) 22%,transparent);background:var(--light-canvas);color:var(--light-text)}
+:root[data-eap-mode="light"] :where(.ib-sec-eap,.ib-frame-eap,.network-relations,.network-note,.relation-row,.premium-map .map-toolbar){background:var(--light-panel);border-color:var(--light-line);color:var(--light-text)}
+:root[data-eap-mode="light"] .premium-map{background-color:var(--light-canvas)}
+:root[data-eap-mode="light"] .premium-map .map-node{background:var(--light-panel);border-color:var(--light-line);color:var(--light-text);text-shadow:none;box-shadow:0 8px 22px rgb(20 34 53 / 12%)}
+:root[data-eap-mode="light"] .premium-map .map-node :where(strong,small,.node-kind){text-shadow:none}
+:root[data-eap-mode="light"] .relation-row:hover{background:var(--light-hover)}
+
+/* Gemeo Digital: mantem somente o viewport 3D escuro; painéis e formularios acompanham o tema. */
+:root[data-eap-mode="light"] :where(.twin-view-card,.twin-data-panel,.twin-impact-strip article,.twin-metrics article,.twin-route-row,.twin-product-context,.twin-route-product,.twin-focus-grid>div,.twin-assignee,.twin-direct-assign){background:var(--light-panel);border-color:var(--light-line);color:var(--light-text)}
+:root[data-eap-mode="light"] :where(.twin-view-card>header,.twin-area-actions){background:var(--light-soft);border-color:var(--light-line)}
+:root[data-eap-mode="light"] :where(.twin-view-actions button,.twin-area-actions button,.twin-add-product button,.twin-product-chip button){background:var(--light-panel);border-color:var(--light-line);color:var(--light-text)}
+:root[data-eap-mode="light"] :where(.twin-view-actions button:hover,.twin-area-actions button:hover,.twin-route-row:hover,.twin-route-row.active){background:var(--light-hover);border-color:var(--ap-primary)}
+:root[data-eap-mode="light"] :where(.twin-kicker,.twin-impact-strip span,.twin-impact-strip small,.twin-view-card>header span,.twin-view-card>footer,.twin-data-panel label,.twin-product-context small,.twin-metrics span,.twin-metrics small,.twin-section-head>span,.twin-route-row small,.twin-route-row em,.twin-empty-note,.twin-product-chip small,.twin-route-product>header small){color:var(--light-muted)!important}
+:root[data-eap-mode="light"] :where(.twin-view-card>header h3,.twin-impact-strip strong,.twin-product-context strong,.twin-metrics strong,.twin-section-head h3,.twin-route-row strong,.twin-product-chip strong,.twin-route-product>header strong){color:var(--light-text)!important}
+:root[data-eap-mode="light"] .twin-stage :where(.twin-live-dock,.twin-live-dock input,.twin-live-dock select,.twin-visual-controls,.twin-stage-hud,.twin-scene-inspector,.twin-context-actions input,.twin-context-actions select){color-scheme:dark}
+:root[data-eap-mode="light"] .twin-stage :where(.twin-visual-controls,.twin-stage-hud,.twin-scene-inspector,.twin-navigation-hint,.twin-drop-hint,.twin-hidden-items,.twin-walk-hud){color:#f4f4f5!important}
+:root[data-eap-mode="light"] .twin-stage :where(.twin-visual-controls details,.twin-mode-switch,.twin-stage-hud,.twin-scene-inspector,.twin-navigation-hint,.twin-hidden-items,.twin-walk-hud,.twin-camera-tools){
+  background:rgb(17 18 20 / 92%)!important;
+  border-color:rgb(255 255 255 / 18%)!important;
+}
+:root[data-eap-mode="light"] .twin-stage :where(.twin-mode-switch button,.twin-visual-controls summary,.twin-visibility-list label,.twin-visibility-actions button,.twin-hidden-items button,.twin-object-actions button,.twin-transform-grid button,.twin-camera-tools button,.twin-inspector-close,.twin-pointer-lock){
+  color:#f4f4f5!important;
+}
+:root[data-eap-mode="light"] .twin-stage :where(.twin-visibility-actions button,.twin-hidden-items button,.twin-object-actions button,.twin-transform-grid button,.twin-camera-tools button,.twin-inspector-close,.twin-pointer-lock){
+  background:rgb(255 255 255 / 9%)!important;
+  border-color:rgb(255 255 255 / 18%)!important;
+}
+:root[data-eap-mode="light"] .twin-stage :where(.twin-visual-controls summary b,.twin-scene-inspector span,.twin-scene-inspector small,.twin-inspector-grid span,.twin-navigation-hint,.twin-walk-hud small){color:#d4d4d8!important}
+:root[data-eap-mode="light"] .twin-stage :where(.twin-scene-inspector strong,.twin-inspector-grid b,.twin-hidden-items strong,.twin-transform-grid b,.twin-stage-hud .twin-structure-count,.twin-walk-hud strong){color:#f4f4f5!important}
+:root[data-eap-mode="light"] .twin-stage .twin-mode-switch button.active{
+  background:#356448!important;
+  border-color:#86a995!important;
+  color:#fff!important;
+}
+:root[data-eap-mode="light"] .twin-direct-assign button{
+  background:#356448!important;
+  color:#fff!important;
+}
+:root[data-eap-mode="light"] :where(.twin-route-product,.twin-live-targets,.twin-impact-strip) .good :where(b,strong){color:#356448!important}
+:root[data-eap-mode="light"] :where(.twin-route-product,.twin-live-targets,.twin-impact-strip) .warn :where(b,strong){color:#70440a!important}
+:root[data-eap-mode="light"] :where(.twin-route-product,.twin-live-targets,.twin-impact-strip) .bad :where(b,strong){color:#7f2630!important}
+
+/* Matriz, planejamento, simulacoes, auditoria e assistente */
+:root[data-eap-mode="light"] :where(.skill-operation-card,.skill-level-legend,.skill-level-button,.skill-archived-list article,.access-check,.audit-kpi-grid>span,.evolution-summary>span,.evolution-stage-list article,.planning-demo-entry,.planning-demo-banner){background:var(--light-panel);border-color:var(--light-line);color:var(--light-text)}
+:root[data-eap-mode="light"] :where(.skill-operation-card small,.skill-level-legend small,.skill-current small,.skill-updated small,.skill-operation-head p,.skill-product-context p,.access-check small,.audit-kpi-grid small,.evolution-summary small,.evolution-stage-list small,.planning-demo-entry p,.planning-demo-banner p){color:var(--light-muted)!important}
+:root[data-eap-mode="light"] .ai-assistant :where(header,.ai-assistant-status,.ai-assistant-suggestions,.ai-assistant-messages,.ai-assistant-form){background:var(--light-panel);border-color:var(--light-line);color:var(--light-text)}
+:root[data-eap-mode="light"] #ai-assistant-close,
+:root[data-eap-mode="light"] .ai-assistant-suggestions button,
+:root[data-eap-mode="light"] .assistant-message>button{
+  color:var(--light-text)!important;
+}
+:root[data-eap-mode="light"] .ai-assistant-suggestions button{
+  background:var(--light-soft)!important;
+  border-color:var(--light-line)!important;
+}
+:root[data-eap-mode="light"] .assistant-message>button{background:transparent!important}
+:root[data-eap-mode="light"] .assistant-action-card>p{border-color:var(--light-line)}
+:root[data-eap-mode="light"] .assistant-action-card :where(p span,small){color:var(--light-muted)}
+
+/* Alertas precisam manter o simbolo legivel, inclusive em listas extensas. */
+:root[data-eap-mode="light"] .alert-icon{
+  background:var(--red-bg)!important;
+  color:#7f2630!important;
+  border:1px solid color-mix(in srgb,#7f2630 28%,transparent);
+}
+:root[data-eap-mode="light"] .alert.warn .alert-icon{background:var(--amber-bg)!important;color:#70440a!important}
+:root[data-eap-mode="light"] .alert.good .alert-icon{background:var(--green-bg)!important;color:#24583a!important}
+
+/* Foco e hover sempre perceptiveis no claro. */
+:root[data-eap-mode="light"] :where(button,a,[role="button"],[tabindex]):focus-visible{outline:2px solid var(--ap-primary);outline-offset:2px}
+:root[data-eap-mode="light"] ::selection{background:color-mix(in srgb,var(--ap-primary) 28%,transparent);color:var(--light-text)}

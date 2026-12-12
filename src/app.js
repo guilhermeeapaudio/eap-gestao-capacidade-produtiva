@@ -128,7 +128,7 @@
     {id:"dark-silver",name:"Prata Escura",group:"Escuros",description:"Preto, prata e metal escovado.",mode:"dark",colors:{bg:"#0d0e10",surface:"#17191d",panel:"#24272d",menu:"#101114",text:"#f7f7f8",muted:"#c2c4ca",line:"#494c53",primary:"#d9dbe0",accent:"#9297a1",button:"#d9dbe0",success:"#91b3a0",warning:"#d9ad68",danger:"#cf8383"}},
     {id:"carbon-dark",name:"Carbono Escuro",group:"Escuros",description:"Textura de carbono e precisão industrial.",mode:"dark",colors:{bg:"#0b0c0d",surface:"#151719",panel:"#1f2225",menu:"#0c0d0f",text:"#f2f3f4",muted:"#b4b7bb",line:"#3d4246",primary:"#c9cdd0",accent:"#858c91",button:"#c9cdd0",success:"#83a892",warning:"#d2a258",danger:"#c87575"}},
     {id:"dark-minimal",name:"Escuro Minimalista",group:"Escuros",description:"Escuro limpo, direto e silencioso.",mode:"dark",colors:{bg:"#141516",surface:"#191a1c",panel:"#1e2022",menu:"#151617",text:"#fafafa",muted:"#bcbec2",line:"#35383b",primary:"#ededee",accent:"#9b9da2",button:"#ededee",success:"#8aaa98",warning:"#d4a761",danger:"#cb7d7d"}},
-    {id:"pure-white",name:"Branco Puro",group:"Claros",description:"Branco preciso e contraste executivo.",mode:"light",colors:{bg:"#f4f5f6",surface:"#ffffff",panel:"#ffffff",menu:"#eceff1",text:"#17191c",muted:"#59616b",line:"#d3d8dd",primary:"#202124",accent:"#71717a",button:"#202124",success:"#4f8066",warning:"#9a681f",danger:"#9d4f4f"}},
+    {id:"pure-white",name:"Branco Puro",group:"Claros",description:"Branco preciso e contraste executivo.",mode:"light",colors:{bg:"#f4f5f6",surface:"#ffffff",panel:"#ffffff",menu:"#eceff1",text:"#17191c",muted:"#59616b",line:"#d3d8dd",primary:"#202124",accent:"#71717a",button:"#202124",success:"#356448",warning:"#805315",danger:"#8a3e3e"}},
     {id:"silver-light",name:"Prata Clara",group:"Claros",description:"Prata clara com presença metálica.",mode:"light",colors:{bg:"#e9ebee",surface:"#f7f8f9",panel:"#f1f3f5",menu:"#dfe3e7",text:"#1b1e22",muted:"#5d6670",line:"#c4cbd2",primary:"#3f444b",accent:"#747b84",button:"#3f444b",success:"#507d65",warning:"#94641f",danger:"#974e4e"}},
     {id:"soft-gray",name:"Cinza Suave",group:"Claros",description:"Cinzas suaves para longas jornadas.",mode:"light",colors:{bg:"#eef0f2",surface:"#f8f9fa",panel:"#f4f5f6",menu:"#e5e8eb",text:"#202328",muted:"#606973",line:"#cfd4d9",primary:"#4a5057",accent:"#7a8189",button:"#34383d",success:"#507c64",warning:"#96661f",danger:"#995050"}},
     {id:"cloud-light",name:"Nuvem Clara",group:"Claros",description:"Fundo leve e painéis de alta definição.",mode:"light",colors:{bg:"#f1f4f6",surface:"#fbfcfd",panel:"#ffffff",menu:"#e8edf1",text:"#17202a",muted:"#586776",line:"#ccd5dd",primary:"#445667",accent:"#778999",button:"#324557",success:"#4d8064",warning:"#93651f",danger:"#984f52"}},
@@ -443,6 +443,12 @@
       "--ap-panel-weight":(100-appearance.transparency)+"%","--ap-border-weight":Math.max(18,appearance.border)+"%","--ap-blur":Math.round(8+appearance.transparency*.28)+"px",
       "--ap-shadow":"0 "+Math.round(8+appearance.shadow*.2)+"px "+Math.round(18+appearance.shadow*.55)+"px rgba(0,0,0,"+(.08+appearance.shadow*.0038).toFixed(2)+")"
     };
+    Object.assign(variables,{
+      "--paper":colors.bg,"--card":panel,"--panel":panel,"--surface":colors.surface,"--text":colors.text,"--ink":colors.text,"--muted":colors.muted,"--line":colors.line,
+      "--primary":primary,"--accent":custom.accent||colors.accent,"--green":colors.success,"--amber":colors.warning,"--red":colors.danger,
+      "--green-bg":mixHex(colors.success,panel,.13),"--amber-bg":mixHex(colors.warning,panel,.13),"--red-bg":mixHex(colors.danger,panel,.13),"--border":colors.line,"--silver":colors.muted,
+      "--shadow":variables["--ap-shadow"],"--radius":appearance.radius+"px"
+    });
     Object.entries(variables).forEach(([key,value])=>root.style.setProperty(key,value));
     root.dataset.eapTheme=theme.id;root.dataset.eapMode=theme.mode;root.dataset.eapStyle=appearance.style;root.dataset.eapDensity=appearance.density;root.dataset.eapAppearance="ready";
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content",colors.bg);
