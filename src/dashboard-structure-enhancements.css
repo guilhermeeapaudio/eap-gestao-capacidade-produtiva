@@ -55,17 +55,6 @@
   line-height: 1.45;
 }
 
-/* Estrutura produtiva: movimentação real com conexões recalculadas. */
-.premium-map .map-node { touch-action: none; }
-.premium-map .map-node.is-dragging {
-  z-index: 8;
-  cursor: grabbing;
-  transform: none !important;
-  box-shadow: 0 18px 42px rgba(0,0,0,.42);
-}
-.premium-map .map-canvas.is-panning { cursor: grabbing; }
-.premium-map .map-stage { overscroll-behavior: contain; }
-
 @media (max-width: 1100px) {
   #workspace .gd-command-clean-eap { grid-template-columns: 1fr; }
   .gd-product-selector { min-width: min(300px, 60vw); }

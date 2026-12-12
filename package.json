@@ -6,5 +6,11 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/test-nomus-import.mjs && node scripts/test-admin-resource-ticket-evolution.mjs && node scripts/test-route-policy.mjs && node scripts/test-theme-contrast.mjs && node scripts/test-white-theme-comprehensive.mjs && node scripts/test-contextual-transparency.mjs && node scripts/test-final-layout-demo.mjs && node scripts/audit-system-integrity.mjs"
+  },
+  "dependencies": {
+    "@xyflow/react": "^12.12.1",
+    "esbuild": "0.25.12",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   }
 }

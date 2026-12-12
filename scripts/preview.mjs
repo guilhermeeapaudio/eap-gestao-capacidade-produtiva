@@ -1,10 +1,11 @@
+import {flowJs,flowCss} from './flow-bundle.mjs';
 import http from "node:http";
 import { readFileSync } from "node:fs";
 
 const files = {
   "/": ["text/html; charset=utf-8", Buffer.from(readFileSync("src/index.html", "utf8").replaceAll("__EAP_ASSET_VERSION__", "preview-theme-audit-v3"))],
-  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css"), Buffer.from("\n"), readFileSync("src/digital-twin.css"), Buffer.from("\n"), readFileSync("src/responsive-fixes.css"), Buffer.from("\n"), readFileSync("src/information-density.css"), Buffer.from("\n"), readFileSync("src/audit-print.css"), Buffer.from("\n"), readFileSync("src/theme-white.css"), Buffer.from("\n"), readFileSync("src/identity-icons.css"), Buffer.from("\n"), readFileSync("src/dashboard-structure-enhancements.css")])],
-  "/app.js": ["text/javascript; charset=utf-8", Buffer.concat([readFileSync("src/digital-twin-layout.js"), Buffer.from("\n"), readFileSync("src/app.js")])],
+  "/app.css": ["text/css; charset=utf-8", Buffer.concat([readFileSync("src/app.css"), Buffer.from("\n"), readFileSync("src/premium.css"), Buffer.from("\n"), readFileSync("src/auth.css"), Buffer.from("\n"), readFileSync("src/appearance.css"), Buffer.from("\n"), readFileSync("src/modules.css"), Buffer.from("\n"), readFileSync("src/navigation.css"), Buffer.from("\n"), readFileSync("src/ux-pro.css"), Buffer.from("\n"), readFileSync("src/atlas-layout.css"), Buffer.from("\n"), readFileSync("src/digital-twin.css"), Buffer.from("\n"), readFileSync("src/responsive-fixes.css"), Buffer.from("\n"), readFileSync("src/information-density.css"), Buffer.from("\n"), readFileSync("src/audit-print.css"), Buffer.from("\n"), readFileSync("src/theme-white.css"), Buffer.from("\n"), readFileSync("src/identity-icons.css"), Buffer.from("\n"), readFileSync("src/dashboard-structure-enhancements.css"), Buffer.from(flowCss)])],
+  "/app.js": ["text/javascript; charset=utf-8", Buffer.concat([Buffer.from(flowJs), readFileSync("src/digital-twin-layout.js"), Buffer.from("\n"), readFileSync("src/app.js")])],
   "/manifest.webmanifest": ["application/manifest+json; charset=utf-8", readFileSync("src/manifest.webmanifest")],
   "/sw.js": ["text/javascript; charset=utf-8", readFileSync("src/sw.js")],
   "/eap-app-icon-32.png": ["image/png", readFileSync("src/eap-app-icon-32.png")],

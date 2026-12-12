@@ -17,10 +17,10 @@ for(const marker of ["dashboardFinishedSelection","dashboard-product-select","gd
   if(!source.includes(marker))throw new Error(`Seleção de produto acabado incompleta: ${marker}`);
 }
 if(dashboard.includes('glassPanel("Produtos acabados"'))throw new Error("O card duplicado de Produtos acabados permanece no Painel Executivo.");
-for(const marker of ["data-orientation=\"vertical\"","data-orientation=\"horizontal\"","As conexões acompanham cada movimento","network-layout is-flow-only","data-edge-from","data-node-key"]){
+for(const marker of ["data-orientation=\"vertical\"","data-orientation=\"horizontal\"","As conexões acompanham cada movimento","network-layout is-flow-only","production-flow","structureModel"]){
   if(!structure.includes(marker))throw new Error(`Fluxo produtivo incompleto: ${marker}`);
 }
-for(const marker of ["updateStructureConnections","saveStructurePositions","structurePositionStorageKey"]){if(!source.includes(marker))throw new Error(`Interação do fluxo incompleta: ${marker}`);}
+for(const marker of ["window.EapFlow.mount","window.EapFlow.unmount","structurePositionStorageKey"]){if(!source.includes(marker))throw new Error(`Interação do fluxo incompleta: ${marker}`);}
 for(const unwanted of ["product-connections","Hub multiempresa","Impacto na capacidade","operator:"]){
   if(structure.includes(unwanted))throw new Error(`Fluxo produtivo simplificado ainda contém: ${unwanted}`);
 }

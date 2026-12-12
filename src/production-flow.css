@@ -1,0 +1,35 @@
+#production-flow {
+  height:clamp(460px,72vh,900px);
+  width:100%;
+  background:var(--ap-bg);
+  --xy-edge-stroke:var(--ap-muted);
+  --xy-edge-stroke-width:2;
+  --xy-controls-button-background-color:var(--ap-surface);
+  --xy-controls-button-background-color-hover:var(--ap-panel);
+  --xy-controls-button-color:var(--ap-text);
+  --xy-controls-button-border-color:var(--ap-line);
+}
+#production-flow .production-step {
+  width:216px; min-height:98px; padding:14px 16px;
+  display:grid; align-content:center; gap:5px;
+  background:var(--ap-surface); color:var(--ap-text);
+  border:1px solid var(--ap-line); border-radius:10px;
+  box-shadow:inset 3px 0 var(--stripe,var(--ap-muted)),0 3px 10px #0001;
+  overflow-wrap:anywhere; text-align:left; line-height:1.35;
+}
+#production-flow .kind-product {--stripe:var(--ap-primary)}
+#production-flow .kind-operation {--stripe:var(--ap-success)}
+#production-flow .kind-semi {--stripe:var(--ap-warning)}
+#production-flow .kind-resource {--stripe:var(--ap-accent)}
+#production-flow .production-step span {font-size:12px;letter-spacing:.07em;text-transform:uppercase;font-weight:700}
+#production-flow .production-step strong {font-size:14px}
+#production-flow .production-step small {font-size:12px;color:var(--ap-muted)}
+#production-flow .react-flow__handle {width:7px;height:7px;background:var(--ap-muted);border:1px solid var(--ap-surface)}
+#production-flow .react-flow__edge-path {stroke:var(--ap-muted);stroke-width:2;stroke-dasharray:none;fill:none}
+#production-flow .react-flow__edge:hover .react-flow__edge-path {stroke:var(--ap-primary);stroke-width:3}
+#production-flow .react-flow__node:is(:focus-visible,.selected) .production-step {outline:2px solid var(--ap-primary)}
+#production-flow .react-flow__controls {border-radius:9px;overflow:hidden}
+#production-flow .react-flow__controls-button {width:34px;height:34px;padding:9px}
+#production-flow .react-flow__controls-button svg {fill:currentColor}
+#production-flow .react-flow__attribution {background:var(--ap-surface);color:var(--ap-text)}
+#production-flow .react-flow__attribution a {color:inherit}

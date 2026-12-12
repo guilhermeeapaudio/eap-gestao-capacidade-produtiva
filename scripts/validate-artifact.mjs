@@ -8,7 +8,7 @@ for (const file of required) {
 const worker = readFileSync("dist/server/index.js", "utf8");
 const client = readFileSync("src/app.js", "utf8");
 const nomus = JSON.parse(readFileSync("src/nomus-import-v2.json", "utf8"));
-for (const marker of ["EAP | GESTÃO DE CAPACIDADE PRODUTIVA", "/api/bootstrap", "/api/auth/login", "/api/system/status", "auth_sessions", "audit_log", "nomus-consistency-active-only-2026-12-04-v2", "nomus-estrutura-auditada-2026-12-07-v4", "export default"]) {
+for (const marker of ["react-flow__edge-path", "smoothstep", "EAP | GESTÃO DE CAPACIDADE PRODUTIVA", "/api/bootstrap", "/api/auth/login", "/api/system/status", "auth_sessions", "audit_log", "nomus-consistency-active-only-2026-12-04-v2", "nomus-estrutura-auditada-2026-12-07-v4", "export default"]) {
   if (!worker.includes(marker)) throw new Error(`Artefato sem marcador obrigatório: ${marker}`);
 }
 const release = worker.match(/const RELEASE = "([a-f0-9]{12})";/)?.[1];
@@ -28,7 +28,7 @@ for (const marker of ["MODULE_RETIRED", "chamados-retirados-integracao-externa-v
 for (const marker of ["renderAccessGroups", "accessGroupModal", "CURATED_THEME_IDS", "theme-dot-option", "Grupos e usuários", "Funções por grupos de usuários"]) {
   if (!client.includes(marker)) throw new Error(`Organização e personalização incompletas: ${marker}`);
 }
-for (const marker of ["capacity-date-from", "capacity-date-to", "Intervalo personalizado", "businessDaysBetween", "balance-scenario", "Distribuição das operações", "Carga por operador", "POP_MODULES", "Procedimentos", "CONSOLIDATED_WORKSPACES", "Quantidade planejada", "product-connection-summary", "dashboard-chart-search", "structure-orientation", "DADOS DE TESTE / DEMONSTRAÇÃO", "planning-demo-toggle"]) {
+for (const marker of ["capacity-date-from", "capacity-date-to", "Intervalo personalizado", "businessDaysBetween", "balance-scenario", "Distribuição das operações", "Carga por operador", "POP_MODULES", "Procedimentos", "CONSOLIDATED_WORKSPACES", "Quantidade planejada", "production-flow", "window.EapFlow.mount", "dashboard-chart-search", "structure-orientation", "DADOS DE TESTE / DEMONSTRAÇÃO", "planning-demo-toggle"]) {
   if (!client.includes(marker)) throw new Error(`Evolução operacional ou documental incompleta: ${marker}`);
 }
 for (const marker of ["globalSearchItems", "showGlobalSearchSuggestions", "data-global-view", "global-search-results", "allowedNavigationIds"]) {
