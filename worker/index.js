@@ -1069,6 +1069,45 @@ function applyTicketPolicy(state) {
   return { changed, initial, summary: { tickets: state.tickets.length, categories: state.ticketCategories.length, tags: state.ticketTags.length } };
 }
 
+function dailyLinks(operator) {
+  return (operator.links || []).filter(link => link.operational !== false && link.status !== "Inativo");
+}
+
+function applyDailyMinutesPolicy(state) {
+  const policyId = "daily-484-20261214";
+  state.integrations ||= {};
+  if (state.integrations.dailyMinutesPolicy?.policyId === policyId) return null;
+  const minutes = 484;
+  state.settings ||= {};
+  const previousMinutes = state.settings.defaultMinutes;
+  state.settings.defaultMinutes = minutes;
+  let resources = 0, operators = 0;
+  for (const resource of state.resources || []) {
+    if (Number(resource.availableMinutes) !== 508) continue;
+    resource.availableMinutes = minutes;
+    resources++;
+  }
+  for (const operator of state.operators || []) {
+    const links = dailyLinks(operator);
+    if (!links.length) continue;
+    const weights = links.map(link => Math.max(0, Number(link.minutes) || 0));
+    const total = weights.reduce((sum, value) => sum + value, 0);
+    // Arredondamento acumulado mantém o total exato mesmo com vários vínculos.
+    let accumulated = 0, assigned = 0, percent = 0;
+    links.forEach((link, i) => {
+      accumulated += weights[i];
+      const fraction = total ? accumulated / total : (i + 1) / links.length;
+      const end = Math.round(minutes * fraction), share = Math.round(100 * fraction);
+      link.minutes = end - assigned;
+      link.allocation = share - percent;
+      assigned = end;
+      percent = share;
+    });
+    operators++;
+  }
+  return state.integrations.dailyMinutesPolicy = { policyId, previousMinutes, minutes, operators, resources, appliedAt: new Date().toISOString() };
+}
+
 async function loadState(env) {
   if (!env.DB) throw new Error("Banco D1 indisponível");
   const row = await env.DB.prepare("SELECT data, version, updated_at, updated_by FROM app_state WHERE id = ?").bind("main").first();
@@ -1133,12 +1172,16 @@ async function loadState(env) {
     if (resourcePolicyResult.changed) changed = true;
     const ticketPolicyResult = applyTicketPolicy(state);
     if (ticketPolicyResult.changed) changed = true;
+    const dailyMinutesResult = applyDailyMinutesPolicy(state);
+    if (dailyMinutesResult) changed = true;
     if (changed) {
       const nextVersion = Number(row.version) + 1, now = new Date().toISOString();
       const updated = await env.DB.prepare("UPDATE app_state SET version = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?")
         .bind(nextVersion, JSON.stringify(state), now, "system-access", "main", row.version).run();
       if (updated.meta?.changes) {
         const audits = [];
+        if (dailyMinutesResult) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind("system", "system@eap", "daily_minutes_policy", "settings", dailyMinutesResult.policyId, "Jornada produtiva atualizada para 484 minutos por dia.", JSON.stringify(dailyMinutesResult), now));
         if (profilesChanged) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
           .bind("system", "system@eap", "access_profile", "user", "managed-profiles", "Perfis de acesso gerenciados sincronizados para VRA, FAM e ES.", now));
         if (accessPolicyInitial) audits.push(env.DB.prepare("INSERT INTO audit_log (actor_id, actor_email, action, entity_type, entity_id, summary, after_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -1176,6 +1219,7 @@ async function loadState(env) {
   applyResourcePolicy(INITIAL_STATE);
   applySkillScalePolicy(INITIAL_STATE);
   applyTicketPolicy(INITIAL_STATE);
+  applyDailyMinutesPolicy(INITIAL_STATE);
   const now = new Date().toISOString();
   await env.DB.prepare("INSERT INTO app_state (id, version, data, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)")
     .bind("main", 1, JSON.stringify(INITIAL_STATE), now, "system").run();
@@ -1459,6 +1503,9 @@ async function handleApi(request, env, pathname) {
     const productionConsistent = (data.state.production || []).every(row => productById.get(row.productId)?.companyId === row.companyId);
     return json({
       stateVersion: data.version,
+      defaultMinutes: data.state.settings.defaultMinutes,
+      operatorMinutesConsistent: (data.state.operators || []).filter(op => op.isOperational).every(op =>
+        dailyLinks(op).reduce((sum, link) => sum + Number(link.minutes), 0) === Number(data.state.settings.defaultMinutes)),
       updatedAt: data.updatedAt,
       importId: data.state.integrations?.nomus?.importId || null,
       consistencyPolicyId: data.state.integrations?.consistencyPolicy?.policyId || null,

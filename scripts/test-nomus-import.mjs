@@ -39,6 +39,16 @@ const context = vm.createContext({
   crypto: globalThis.crypto, atob: globalThis.atob, btoa: globalThis.btoa,
 });
 vm.runInContext(source, context);
+const legacy = { settings: { defaultMinutes: 508 }, resources: [{ availableMinutes: 508 }, { availableMinutes: 450 }],
+  operators: [[508], [450], [480], [308, 200], [1, 1, 1]].map(values => ({ links: values.map(minutes => ({ minutes })) })) };
+context.applyDailyMinutesPolicy(legacy);
+assert.deepEqual(legacy.resources.map(r => r.availableMinutes), [484, 450]);
+for (const op of legacy.operators) {
+  assert.equal(op.links.reduce((sum, link) => sum + link.minutes, 0), 484);
+  assert.equal(op.links.reduce((sum, link) => sum + link.allocation, 0), 100);
+}
+assert.deepEqual(legacy.operators[3].links.map(link => link.minutes), [293, 191]);
+assert.equal(context.applyDailyMinutesPolicy(legacy), null);
 
 const request = new Request("https://eap.example/api/auth/status");
 const response = await context.__worker.fetch(request, { DB });
@@ -51,6 +61,10 @@ assert.equal(systemStatusBody.productsAudited, 4201);
 assert.equal(systemStatusBody.companyCorrections, 25);
 assert.equal(systemStatusBody.productionConsistent, true);
 const imported = JSON.parse(row.data);
+assert.equal(systemStatusBody.defaultMinutes, 484);
+assert.equal(systemStatusBody.operatorMinutesConsistent, true);
+assert.ok(audits.some(entry => entry.includes("daily_minutes_policy")));
+assert.ok(imported.resources.every(r => r.availableMinutes !== 508));
 assert.equal(imported.integrations.nomus.importId, "nomus-estrutura-auditada-2026-12-07-v4");
 assert.equal(imported.integrations.nomus.sourceStats.productsSelected, 4201);
 assert.equal(imported.integrations.nomus.sourceStats.routesSelected, 1407);

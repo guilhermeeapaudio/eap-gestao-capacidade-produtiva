@@ -20643,7 +20643,7 @@
         "line": "Operador - Canion",
         "type": "Máquina",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20660,7 +20660,7 @@
         "line": "Operador - Canion",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20677,7 +20677,7 @@
         "line": "MARCENEIRO",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20694,7 +20694,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20711,7 +20711,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20728,7 +20728,7 @@
         "line": "MONTADOR",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20745,7 +20745,7 @@
         "line": "MONTADOR",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20762,7 +20762,7 @@
         "line": "EMBALADOR",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20779,7 +20779,7 @@
         "line": "MONTADOR",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20796,7 +20796,7 @@
         "line": "Operador - Canion",
         "type": "Máquina",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20813,7 +20813,7 @@
         "line": "MONTADOR",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20830,7 +20830,7 @@
         "line": "MONTADOR",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20847,7 +20847,7 @@
         "line": "MONTADOR",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20864,7 +20864,7 @@
         "line": "AUXILIAR",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20881,7 +20881,7 @@
         "line": "Colaborador FAM",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20898,7 +20898,7 @@
         "line": "Operador - Canion",
         "type": "Máquina",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20915,7 +20915,7 @@
         "line": "Operador - Canion",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20932,7 +20932,7 @@
         "line": "Operação - EC",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20949,7 +20949,7 @@
         "line": "Operação - EC",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "source": "Nomus",
@@ -20971,7 +20971,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -20994,7 +20994,7 @@
           {
             "companyId": "es",
             "sector": "ES - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21017,7 +21017,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Membrana 02",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21040,7 +21040,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21063,7 +21063,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Exaustão",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21086,7 +21086,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21109,7 +21109,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -21132,7 +21132,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Driver's",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21155,7 +21155,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -21178,7 +21178,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21201,7 +21201,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21224,7 +21224,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21247,7 +21247,7 @@
           {
             "companyId": "es",
             "sector": "FA - Membrana",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21270,7 +21270,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21293,7 +21293,7 @@
           {
             "companyId": "es",
             "sector": "CN - Maquina laser Gweike/CO2",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21316,7 +21316,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21339,7 +21339,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21362,7 +21362,7 @@
           {
             "companyId": "es",
             "sector": "FA - Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21385,7 +21385,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21408,7 +21408,7 @@
           {
             "companyId": "es",
             "sector": "FA - Montagem de reparos ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21431,7 +21431,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Exaustão",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21454,7 +21454,7 @@
           {
             "companyId": "es",
             "sector": "ES - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21477,7 +21477,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21500,7 +21500,7 @@
           {
             "companyId": "es",
             "sector": "FA - Membrana",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21523,7 +21523,7 @@
           {
             "companyId": "es",
             "sector": "FA - Montagem de reparos ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21546,7 +21546,7 @@
           {
             "companyId": "es",
             "sector": "FA - Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21569,7 +21569,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21592,7 +21592,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21615,7 +21615,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -21638,7 +21638,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -21661,7 +21661,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21684,7 +21684,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Driver's",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21707,7 +21707,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21730,7 +21730,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21753,7 +21753,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21776,7 +21776,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21799,7 +21799,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem inicial",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21822,7 +21822,7 @@
           {
             "companyId": "es",
             "sector": "CN - Router - 01",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21845,7 +21845,7 @@
           {
             "companyId": "es",
             "sector": "CN-Aluminio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21868,7 +21868,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem Final Caixas",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21891,7 +21891,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -21914,7 +21914,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -21937,7 +21937,7 @@
           {
             "companyId": "fam",
             "sector": "04 CT: FAM AUDIO",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21960,7 +21960,7 @@
           {
             "companyId": "es",
             "sector": "FA - Gravação",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -21983,7 +21983,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Membrana 02",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22006,7 +22006,7 @@
           {
             "companyId": "es",
             "sector": "FA - Controle de Qualidade",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22029,7 +22029,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Montagem de Tampas",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22052,7 +22052,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22075,7 +22075,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem inicial",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22098,7 +22098,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -22121,7 +22121,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22144,7 +22144,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22167,7 +22167,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -22190,7 +22190,7 @@
           {
             "companyId": "es",
             "sector": "CN - Seccionadora",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22213,7 +22213,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22236,7 +22236,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem Final Caixas",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22259,7 +22259,7 @@
           {
             "companyId": "es",
             "sector": "FA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22282,7 +22282,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22305,7 +22305,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Montagem Reparo",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22328,7 +22328,7 @@
           {
             "companyId": "es",
             "sector": "FA - Membrana",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22351,7 +22351,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -22374,7 +22374,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -22397,7 +22397,7 @@
           {
             "companyId": "es",
             "sector": "ES -  Exaustão ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22420,7 +22420,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Montagem Reparo",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22443,7 +22443,7 @@
           {
             "companyId": "es",
             "sector": "CN - Seccionadora",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22466,7 +22466,7 @@
           {
             "companyId": "es",
             "sector": "FA - Membrana",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22489,7 +22489,7 @@
           {
             "companyId": "es",
             "sector": "02 CT: ESTRANHO AUDIO PARTS",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22512,7 +22512,7 @@
           {
             "companyId": "es",
             "sector": "CN - Maquina laser Gweike/CO2",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22535,7 +22535,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22558,7 +22558,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22581,7 +22581,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22604,7 +22604,7 @@
           {
             "companyId": "fam",
             "sector": "04 CT: FAM AUDIO",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22627,7 +22627,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22650,7 +22650,7 @@
           {
             "companyId": "es",
             "sector": "ES -  Exaustão ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22673,7 +22673,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Driver's",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22696,7 +22696,7 @@
           {
             "companyId": "es",
             "sector": "ES - Controle de qualidade",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22719,7 +22719,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Controle de Qualidade",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22742,7 +22742,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Montagem Reparo",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22765,7 +22765,7 @@
           {
             "companyId": "es",
             "sector": "ES - Conjunto Magnético ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22788,7 +22788,7 @@
           {
             "companyId": "es",
             "sector": "ES - Conjunto Magnético ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22811,7 +22811,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22834,7 +22834,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Tampas",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22857,7 +22857,7 @@
           {
             "companyId": "es",
             "sector": "ES - Conjunto Magnético ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22880,7 +22880,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Driver's",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22903,7 +22903,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22926,7 +22926,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -22949,7 +22949,7 @@
           {
             "companyId": "es",
             "sector": "FA - Montagem de reparos ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -22972,7 +22972,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -22995,7 +22995,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -23018,7 +23018,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -23041,7 +23041,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -23064,7 +23064,7 @@
           {
             "companyId": "es",
             "sector": "CN - Corte livres ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }

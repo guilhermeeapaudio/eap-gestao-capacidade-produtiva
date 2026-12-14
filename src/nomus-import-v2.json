@@ -188851,7 +188851,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-125",
@@ -188867,7 +188867,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-96",
@@ -188883,7 +188883,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-96",
@@ -188899,7 +188899,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-96",
@@ -188915,7 +188915,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-96",
@@ -188931,7 +188931,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-97",
@@ -188947,7 +188947,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-120",
@@ -188963,7 +188963,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-108",
@@ -188979,7 +188979,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-105",
@@ -188995,7 +188995,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-13",
@@ -189011,7 +189011,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-104",
@@ -189027,7 +189027,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-106",
@@ -189043,7 +189043,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-106",
@@ -189059,7 +189059,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-108",
@@ -189075,7 +189075,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-11",
@@ -189091,7 +189091,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-118",
@@ -189107,7 +189107,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-118",
@@ -189123,7 +189123,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-118",
@@ -189139,7 +189139,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-118",
@@ -189155,7 +189155,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-118",
@@ -189171,7 +189171,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-118",
@@ -189187,7 +189187,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-117",
@@ -189203,7 +189203,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-117",
@@ -189219,7 +189219,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-117",
@@ -189235,7 +189235,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-128",
@@ -189251,7 +189251,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-106",
@@ -189267,7 +189267,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-107",
@@ -189283,7 +189283,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-102",
@@ -189299,7 +189299,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-120",
@@ -189315,7 +189315,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-120",
@@ -189331,7 +189331,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-102",
@@ -189347,7 +189347,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-108",
@@ -189363,7 +189363,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-102",
@@ -189379,7 +189379,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-108",
@@ -189395,7 +189395,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-101",
@@ -189411,7 +189411,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-108",
@@ -189427,7 +189427,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-101",
@@ -189443,7 +189443,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-108",
@@ -189459,7 +189459,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-105",
@@ -189475,7 +189475,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-108",
@@ -189491,7 +189491,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-106",
@@ -189507,7 +189507,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-105",
@@ -189523,7 +189523,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-105",
@@ -189539,7 +189539,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-105",
@@ -189555,7 +189555,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-107",
@@ -189571,7 +189571,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-103",
@@ -189587,7 +189587,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-103",
@@ -189603,7 +189603,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-125",
@@ -189619,7 +189619,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-103",
@@ -189635,7 +189635,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-103",
@@ -189651,7 +189651,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-76",
@@ -189667,7 +189667,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-76",
@@ -189683,7 +189683,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-76",
@@ -189699,7 +189699,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-129",
@@ -189715,7 +189715,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-83",
@@ -189731,7 +189731,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-81",
@@ -189747,7 +189747,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-81",
@@ -189763,7 +189763,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-81",
@@ -189779,7 +189779,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-81",
@@ -189795,7 +189795,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-81",
@@ -189811,7 +189811,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-81",
@@ -189827,7 +189827,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-73",
@@ -189843,7 +189843,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-73",
@@ -189859,7 +189859,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-73",
@@ -189875,7 +189875,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-119",
@@ -189891,7 +189891,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-119",
@@ -189907,7 +189907,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-85",
@@ -189923,7 +189923,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-85",
@@ -189939,7 +189939,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-125",
@@ -189955,7 +189955,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-85",
@@ -189971,7 +189971,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-85",
@@ -189987,7 +189987,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-109",
@@ -190003,7 +190003,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-85",
@@ -190019,7 +190019,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-109",
@@ -190035,7 +190035,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-88",
@@ -190051,7 +190051,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-88",
@@ -190067,7 +190067,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-88",
@@ -190083,7 +190083,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-110",
@@ -190099,7 +190099,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-91",
@@ -190115,7 +190115,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-88",
@@ -190131,7 +190131,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-92",
@@ -190147,7 +190147,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-92",
@@ -190163,7 +190163,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-92",
@@ -190179,7 +190179,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-76",
@@ -190195,7 +190195,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-101",
@@ -190211,7 +190211,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-106",
@@ -190227,7 +190227,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-121",
@@ -190243,7 +190243,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-125",
@@ -190259,7 +190259,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-122",
@@ -190275,7 +190275,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-123",
@@ -190291,7 +190291,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-123",
@@ -190307,7 +190307,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-123",
@@ -190323,7 +190323,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-123",
@@ -190339,7 +190339,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-133",
@@ -190355,7 +190355,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-123",
@@ -190371,7 +190371,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-123",
@@ -190387,7 +190387,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-125",
@@ -190403,7 +190403,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-124",
@@ -190419,7 +190419,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-133",
@@ -190435,7 +190435,7 @@
         "line": "Produção",
         "type": "Máquina",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-11",
@@ -190451,7 +190451,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-125",
@@ -190467,7 +190467,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-125",
@@ -190483,7 +190483,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-125",
@@ -190499,7 +190499,7 @@
         "line": "Produção",
         "type": "Bancada",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-126",
@@ -190515,7 +190515,7 @@
         "line": "Produção",
         "type": "Máquina",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-126",
@@ -190531,7 +190531,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-126",
@@ -190547,7 +190547,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-101",
@@ -190563,7 +190563,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-127",
@@ -190579,7 +190579,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-33",
@@ -190595,7 +190595,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-32",
@@ -190611,7 +190611,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-122",
@@ -190627,7 +190627,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-102",
@@ -190643,7 +190643,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-132",
@@ -190659,7 +190659,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-132",
@@ -190675,7 +190675,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-131",
@@ -190691,7 +190691,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-131",
@@ -190707,7 +190707,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-130",
@@ -190723,7 +190723,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-134",
@@ -190739,7 +190739,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-25",
@@ -190755,7 +190755,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-13",
@@ -190771,7 +190771,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-29",
@@ -190787,7 +190787,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-28",
@@ -190803,7 +190803,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-38",
@@ -190819,7 +190819,7 @@
         "line": "Produção",
         "type": "Máquina",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-27",
@@ -190835,7 +190835,7 @@
         "line": "Produção",
         "type": "Máquina",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-26",
@@ -190851,7 +190851,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-32",
@@ -190867,7 +190867,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-33",
@@ -190883,7 +190883,7 @@
         "line": "Produção",
         "type": "Máquina",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-34",
@@ -190899,7 +190899,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-35",
@@ -190915,7 +190915,7 @@
         "line": "Produção",
         "type": "Máquina",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-37",
@@ -190931,7 +190931,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-38",
@@ -190947,7 +190947,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-38",
@@ -190963,7 +190963,7 @@
         "line": "Produção",
         "type": "Posto",
         "quantity": 1,
-        "availableMinutes": 508,
+        "availableMinutes": 484,
         "status": "Ativo",
         "efficiency": 100,
         "workCenterId": "nomus-center-38",
@@ -192424,7 +192424,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -192447,7 +192447,7 @@
           {
             "companyId": "es",
             "sector": "ES - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192470,7 +192470,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Membrana 02",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192493,7 +192493,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192516,7 +192516,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Exaustão",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192539,7 +192539,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192562,7 +192562,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -192585,7 +192585,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Driver's",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192608,7 +192608,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -192631,7 +192631,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192654,7 +192654,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192677,7 +192677,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192700,7 +192700,7 @@
           {
             "companyId": "es",
             "sector": "FA - Membrana",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192723,7 +192723,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192746,7 +192746,7 @@
           {
             "companyId": "es",
             "sector": "CN - Maquina laser Gweike/CO2",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192769,7 +192769,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192792,7 +192792,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192815,7 +192815,7 @@
           {
             "companyId": "es",
             "sector": "FA - Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192838,7 +192838,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192861,7 +192861,7 @@
           {
             "companyId": "es",
             "sector": "FA - Montagem de reparos ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192884,7 +192884,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Exaustão",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192907,7 +192907,7 @@
           {
             "companyId": "es",
             "sector": "ES - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192930,7 +192930,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192953,7 +192953,7 @@
           {
             "companyId": "es",
             "sector": "FA - Membrana",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192976,7 +192976,7 @@
           {
             "companyId": "es",
             "sector": "FA - Montagem de reparos ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -192999,7 +192999,7 @@
           {
             "companyId": "es",
             "sector": "FA - Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193022,7 +193022,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193045,7 +193045,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193068,7 +193068,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -193091,7 +193091,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -193114,7 +193114,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193137,7 +193137,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Driver's",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193160,7 +193160,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193183,7 +193183,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193206,7 +193206,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193229,7 +193229,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193252,7 +193252,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem inicial",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193275,7 +193275,7 @@
           {
             "companyId": "es",
             "sector": "CN - Router - 01",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193298,7 +193298,7 @@
           {
             "companyId": "es",
             "sector": "CN-Aluminio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193321,7 +193321,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem Final Caixas",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193344,7 +193344,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -193367,7 +193367,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -193390,7 +193390,7 @@
           {
             "companyId": "fam",
             "sector": "04 CT: FAM AUDIO",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193413,7 +193413,7 @@
           {
             "companyId": "es",
             "sector": "FA - Gravação",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193436,7 +193436,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Membrana 02",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193459,7 +193459,7 @@
           {
             "companyId": "es",
             "sector": "FA - Controle de Qualidade",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193482,7 +193482,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Montagem de Tampas",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193505,7 +193505,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193528,7 +193528,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem inicial",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193551,7 +193551,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -193574,7 +193574,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193597,7 +193597,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193620,7 +193620,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -193643,7 +193643,7 @@
           {
             "companyId": "es",
             "sector": "CN - Seccionadora",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193666,7 +193666,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193689,7 +193689,7 @@
           {
             "companyId": "es",
             "sector": "CN - Montagem Final Caixas",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193712,7 +193712,7 @@
           {
             "companyId": "es",
             "sector": "FA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193735,7 +193735,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193758,7 +193758,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Montagem Reparo",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193781,7 +193781,7 @@
           {
             "companyId": "es",
             "sector": "FA - Membrana",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193804,7 +193804,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -193827,7 +193827,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -193850,7 +193850,7 @@
           {
             "companyId": "es",
             "sector": "ES -  Exaustão ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193873,7 +193873,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Montagem Reparo",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193896,7 +193896,7 @@
           {
             "companyId": "es",
             "sector": "CN - Seccionadora",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193919,7 +193919,7 @@
           {
             "companyId": "es",
             "sector": "FA - Membrana",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193942,7 +193942,7 @@
           {
             "companyId": "es",
             "sector": "02 CT: ESTRANHO AUDIO PARTS",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193965,7 +193965,7 @@
           {
             "companyId": "es",
             "sector": "CN - Maquina laser Gweike/CO2",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -193988,7 +193988,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194011,7 +194011,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194034,7 +194034,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Apoio",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194057,7 +194057,7 @@
           {
             "companyId": "fam",
             "sector": "04 CT: FAM AUDIO",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194080,7 +194080,7 @@
           {
             "companyId": "es",
             "sector": "ST - Inspeção Storago",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194103,7 +194103,7 @@
           {
             "companyId": "es",
             "sector": "ES -  Exaustão ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194126,7 +194126,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Driver's",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194149,7 +194149,7 @@
           {
             "companyId": "es",
             "sector": "ES - Controle de qualidade",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194172,7 +194172,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Controle de Qualidade",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194195,7 +194195,7 @@
           {
             "companyId": "vra",
             "sector": "VRA- Montagem Reparo",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194218,7 +194218,7 @@
           {
             "companyId": "es",
             "sector": "ES - Conjunto Magnético ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194241,7 +194241,7 @@
           {
             "companyId": "es",
             "sector": "ES - Conjunto Magnético ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194264,7 +194264,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194287,7 +194287,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Tampas",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194310,7 +194310,7 @@
           {
             "companyId": "es",
             "sector": "ES - Conjunto Magnético ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194333,7 +194333,7 @@
           {
             "companyId": "es",
             "sector": "ES - Montagem de Driver's",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194356,7 +194356,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Montagem de Driver",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194379,7 +194379,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -194402,7 +194402,7 @@
           {
             "companyId": "es",
             "sector": "FA - Montagem de reparos ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194425,7 +194425,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -194448,7 +194448,7 @@
           {
             "companyId": "vra",
             "sector": "VRA - Embalagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194471,7 +194471,7 @@
           {
             "companyId": "es",
             "sector": "EC Centro de Usinagem",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
@@ -194494,7 +194494,7 @@
           {
             "companyId": "es",
             "sector": "Não definido",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Pendente"
           }
@@ -194517,7 +194517,7 @@
           {
             "companyId": "es",
             "sector": "CN - Corte livres ",
-            "minutes": 508,
+            "minutes": 484,
             "allocation": 100,
             "status": "Ativo"
           }
