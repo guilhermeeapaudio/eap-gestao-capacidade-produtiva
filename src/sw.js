@@ -6,6 +6,7 @@ const SHELL = [
   "/",
   VERSIONED("/app.css"),
   VERSIONED("/app.js"),
+  VERSIONED("/twin.js"),
   VERSIONED("/manifest.webmanifest"),
   VERSIONED("/eap-app-blue-v1-32.png"),
   VERSIONED("/eap-app-blue-v1-64.png"),

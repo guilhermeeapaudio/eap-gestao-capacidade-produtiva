@@ -15,6 +15,6 @@ for(const area of [
 assert.match(css,/input,textarea\)::placeholder\{[^}]*--light-muted/s,"Placeholder do modo claro sem contraste explicito.");
 assert.match(css,/input,select,textarea\):disabled\{[^}]*-webkit-text-fill-color/s,"Campos desabilitados sem cor legivel no modo claro.");
 assert.match(css,/option\{[^}]*--light-surface[^}]*--light-text/s,"Opcoes nativas nao acompanham o tema claro.");
-assert.match(css,/twin-stage[^\n]*color-scheme:dark/s,"Viewport 3D nao foi isolado dos paineis claros.");
+assert.match(readFileSync("src/twin/style.css","utf8"),/#factory\{[^}]*color-scheme:dark/);
 
 console.log("OK: modo claro possui camada final para tipografia, campos, tabelas, estados e modulos especializados.");

@@ -1,0 +1,84 @@
+<header><div class="tabs"><button id="space" class="active"><i data-lucide="box"></i>Ambiente 3D</button><button id="flow"><i data-lucide="workflow"></i>Fluxo</button><button id="versions">Versões</button></div><span class="tag">ES · Alocações simuladas</span><button id="focusTwin" title="Ocultar ou mostrar a navegação do EAP" aria-pressed="false">Ampliar</button><button id="help" title="Como usar"><i data-lucide="circle-help"></i></button></header>
+<main><section><div class="metrics"><label><b>P400-8</b><small>Driver Poliimida EAP P400 8 ohms</small><span>1002019 · Conjunto magnético → 1 por driver</span></label>
+<label class="plan">Quantidade planejada<input id="qty" type="number" inputmode="numeric" min="0" max="8188362958855446" step="1" placeholder="Informe as unidades" autocomplete="off"></label><label class="pRule">Proteção (min)<input id="protection" type="number" min="0" step="any" placeholder="Automática" title="Em branco: até a primeira entrega. Zero: sem reserva."><span id="margin"></span></label><div>Drivers prontos <strong id="count"></strong></div><div>Conjuntos prontos<strong id="rate"></strong></div><div>Gargalo<strong id="limit"></strong></div></div>
+<div id="view"><button id="showSchedule">Horários</button>
+<div id="schedule" hidden>
+<div class="scheduleTitle"><b>Produção e buffers</b><button id="hideSchedule" aria-label="Recolher horários">×</button></div>
+<select id="sequence" aria-label="Sequência do roteiro"></select><div class="scheduleInfo"><details id="stocks"><summary id="stockSummary"></summary><small>Por destino · abertura → previsão de fechamento</small><div id="stockList"></div><div id="finishedStock"></div></details>
+<div id="crewDone" hidden><strong>Plano atingido</strong><div id="achieved"></div></div>
+<div id="helpNeeded" hidden><strong>Reforço sugerido</strong><div id="support"></div></div>
+</div>
+<div class="timeHead"><span>Recurso</span><span>Agora</span><span id="planHead"></span><span>Ideal p/ próximo</span><span id="marginHead"></span></div>
+<div id="times"></div>
+<small>✓ Meta · ✓✓ Necessidade atendida<br>Saldo inclui peças em fila e em produção. Buffer real = produção acima da meta. * Estimativa com 1 operador no posto sem equipe.</small>
+</div><div id="factory"><button id="tourStart" hidden><i data-lucide="footprints"></i>Passeio pela linha</button>
+<div id="tourUI" hidden>
+ <div class="tourHead"><div><strong id="tourIndex"></strong><span id="tourTask"></span><small id="tourCount"></small></div><button id="tourExit">Sair do passeio</button></div>
+ <div class="tourFoot">
+ <small id="tourHint"></small>
+ <div class="tourControls">
+ <button id="tourPrev" aria-label="Etapa anterior">‹</button>
+ <select id="tourPick" aria-label="Ir para etapa"></select>
+ <button id="tourNext" aria-label="Próxima etapa">›</button>
+ <button id="tourPause">Pausar</button><select id="tourSpeed" aria-label="Velocidade do passeio"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+ <button id="tourFree">Caminhar</button></div>
+ </div>
+ <div id="tourPad"><button data-key="KeyW" aria-label="Frente">▲</button><button data-key="KeyA" aria-label="Esquerda">◀</button><button data-key="KeyS" aria-label="Trás">▼</button><button data-key="KeyD" aria-label="Direita">▶</button></div>
+</div><div id="wideClock"></div><div id="model"></div><div id="diagram" hidden></div><div class="tools"><button id="expand" title="Ampliar fábrica" aria-label="Ampliar fábrica" aria-pressed="false">⛶</button><button id="fit" title="Enquadrar linha"><i data-lucide="scan"></i></button><button id="topView" title="Vista superior"><i data-lucide="map"></i></button><button id="plus" title="Aproximar">+</button><button id="minus" title="Afastar">−</button><button class="active" id="labels" title="Identificações"><i data-lucide="tags"></i></button><button class="active" id="path" title="Trajeto das peças"><i data-lucide="route"></i></button></div>
+<div class="legend"><span>Atende / disponível</span><span>◆ Gargalo</span><span>Aguardando abastecimento</span><span>Insuficiente / parado</span><span class="qc">Sem tempo validado</span><span class="transit">Tempo de percurso</span></div></div></div>
+<div class="team"><div class="row"><button id="manage">Definir operadores</button><b>Reserva</b><div id="reserve"></div><button id="undo">Desfazer</button></div>
+<div id="feedback" role="status"></div></div>
+<div class="shift"><button id="nextDay" disabled><b id="dayNumber">Dia 1</b> · Fechamento</button><div class="hours"><b>08:00 – 17:54</b><small>Almoço 90 min · Lanche 20 min</small></div><label>Minutos úteis <input type="number" min="1" id="minutes"></label><span id="buffer"></span><button id="resetAll" title="Limpar a quantidade e voltar à configuração inicial">Resetar simulação</button></div><footer><button id="play" title="Pausar ou iniciar"></button><button id="reset" title="Voltar às 08:00 mantendo os ajustes"><i data-lucide="rotate-ccw"></i></button><div class="simClock"><span>Hora simulada</span><b id="clock"></b></div><div id="timeline"><input aria-label="Horário do turno" type="range" id="time" min="0" max="35640" value="0"><div id="marks"></div><output id="peek" hidden></output></div><select id="speed" aria-label="Velocidade"><option value="1">1×</option><option selected value="30">30×</option><option value="120">120×</option></select></footer></section>
+<aside><div class="row"><small><span id="stepTitle">POSTO SELECIONADO</span></small><div><button id="prev" title="Anterior">‹</button><button id="next" title="Próximo">›</button></div></div>
+<div id="station"></div><div id="bench" hidden><label>Produzir nesta bancada<select id="task"></select></label><div id="taskInfo"></div></div>
+<div id="livePost" hidden>
+ <div class="postNumbers"><span id="postCaption"></span><strong id="postCount"></strong></div>
+ <progress id="postProgress" aria-label="Progresso do posto"></progress>
+ <div id="postForecast"></div>
+</div>
+<details id="postInfo"><summary>Capacidade e saldos</summary>
+ <div id="postCapacity" class="details"></div>
+ <div id="liveStock" hidden></div><div id="balanceNow"></div><div id="blockHint"></div>
+ <div id="neighbors"></div>
+</details>
+<label id="keepRow"><input type="checkbox" id="keepRunning"><span>Continuar após cumprir o plano<small id="keepHelp"></small></span></label>
+<div class="crewHead">Equipe do posto</div><div id="crew"></div>
+<div class="move"><select id="person" aria-label="Selecionar operador"></select><button id="put">Vincular aqui</button></div><button id="release">Enviar à reserva</button><div class="row"><label for="cycle">Tempo de ciclo</label><b id="seconds"></b></div><input type="range" id="cycle" min="10" max="150">
+<div class="row lanes"><label for="parallel">Operadores em paralelo</label><select id="parallel"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></div><div class="row"><button id="stop"></button><button id="restore">Restaurar linha</button></div>
+<button id="bufferReport">Relatório de cálculos</button><details id="parts"><summary>Tampa e produção de apoio</summary>
+<p>Plano em branco acompanha o P400-8. A primeira etapa da tampa repõe a fila da segunda. BVD-01 e GLD-02 são fixos. Selecione uma BAP para reforçar uma etapa.</p>
+<div id="benchLinks"></div>
+<label>0802036 — TAMPA DRIVER P400<input id="lidPlan" type="number" min="0" step="1" max="9999999"></label>
+<div id="lidProgress"></div>
+<label>1902017 — KIT PARAFUSOS DRIVER - P400, P400ND e P400L<input id="kitPlan" type="number" min="0" step="1" max="9999999"></label>
+<div id="kitProgress"></div></details>
+<div class="impact"><small>P400-8 · PREVISÃO ATÉ 17:54</small><div class="row"><strong id="forecast"></strong><b id="diff"></b></div><div id="base"></div><button id="target">Simular reforço</button><small id="note">QC-01, QC-02 e QC-03 sem tempo validado</small></div><details id="allPosts"><summary>Previsão por posto até 17:54</summary><div id="bars"></div></details>
+
+</aside></main>
+<dialog><button id="close" style="float:right">Fechar</button><h2>Explorar a linha</h2><p>Arraste uma pessoa até um posto ou clique no operador e depois no destino. Também é possível escolher no seletor e usar Vincular aqui para manter os demais recursos. A reserva recebe operadores de volta. Desfazer reverte a última alteração de equipe.</p>
+<p>Os 13 operadores começam sem recurso definido. A distribuição, a reserva e as habilidades são simuladas. Em Definir operadores, use + Recurso para manter os vínculos existentes. O tempo é dividido igualmente, inclusive quando um posto está parado. Cada vínculo mostra um boneco com o nome e a parcela do turno. Arrastar o boneco ou seu nome transfere apenas aquele vínculo. Aproxime para ver etiquetas agrupadas. O cenário supõe profissionais polivalentes e uma bancada equivalente disponível por pessoa, até quatro por etapa. Postos vazios interrompem o fluxo. A movimentação vale a partir do horário simulado.</p>
+<p>O passeio percorre o roteiro em primeira pessoa. Pause para olhar ao redor arrastando o mouse ou use WASD para andar, Shift para acelerar e Esc para voltar. A velocidade do passeio é independente da produção.</p><p>Em Produção de apoio, selecione as bancadas. A tampa passa pela BVD-01 (19 s) e pela GLD-02 (23 s). Cada bancada de apoio pode reforçar uma dessas etapas. BAP-01, BAP-02 e BAP-03 podem montar o kit individualmente ou em paralelo, com uma única meta. Horários de apoio indicam a conclusão coletiva do produto ou da etapa. A produção de apoio não bloqueia a linha principal. O saldo entre etapas da tampa passa ao próximo dia.</p><p>Em Horários, use a sequência para consultar as etapas 01 a 15. Passe o mouse sobre uma pessoa para ver o nome. O aro dourado indica plano atingido e o verde indica necessidade atendida no posto. As bancadas de apoio ficam fora do roteiro. A alocação nelas participa do rateio de tempo.</p><p>Às 17:54, clique em Próximo dia para transferir as peças ainda não concluídas pelo posto seguinte. Elas entram primeiro na fila às 08:00. Operações em andamento reiniciam o ciclo. Os drivers prontos acima do plano são acumulados separadamente. O plano diário é de produção e permanece editável. O início do novo dia fica salvo em Versões.</p><p>O buffer depende dos ciclos, da equipe e dos saldos. Meta às indica a hora simulada em que a meta informada foi atingida. Para operações compartilhadas, o horário é do grupo e a produção é individual. Buffer produzido indica unidades além da meta, mesmo que já consumidas. Os percentuais são relativos à meta. Em operações compartilhadas, a necessidade é do grupo e cada bancada mostra a própria contribuição. O nome recebe ✓✓ ao voltar para a reserva. Agora indica a produção individual da bancada. Confira tarefas sem tempo antes de deslocar alguém.</p><p>Reforço sugerido indica capacidade própria abaixo da quantidade que pode chegar ao posto. O número mostra a falta de capacidade para o total necessário. Postos parados ou com quatro operadores exigem revisão manual. Os horários são estimados com as pausas distribuídas pelo turno.</p><p>◆ indica a etapa de menor ritmo. Vermelho indica parada ou capacidade própria abaixo do plano. Azul indica falta de abastecimento. O código identifica a restrição anterior, mesmo quando há etapas intermediárias. Cinza indica que a linha precisa de mais tempo para concluir as peças, sem insuficiência própria identificada. A ociosidade teórica é a parcela da capacidade do posto que a previsão não utiliza, inclusive por falta de demanda. Ela não mede o tempo livre do operador. O número negativo é a falta projetada da etapa. Os déficits não se somam.</p><p>Arraste para girar, use a roda para aproximar e o botão direito para deslocar. Em telas sensíveis ao toque, use dois dedos para aproximar ou deslocar.</p><p>Selecione um posto pela máquina, etiqueta ou gráfico. Compare a planta e o fluxo. A linha pontilhada indica o sentido da montagem.</p><p>Lista Nomus 2846 · Um conjunto 1002019 por P400-8. Roteiros do EAP 04/26 e 09/26. O GLI-01 executa duas operações em sequência. QC-01, QC-02 e QC-03 aceitam operadores. Sem ciclo validado, ficam fora do cálculo de capacidade e do reforço automático. A divisão de tempo do operador inclui essas bancadas.</p><p>O turno começa vazio às 08:00. Informe a quantidade de drivers. Dos 594 minutos corridos, descontamos 90 de almoço e 20 de lanche. Restam 484 minutos úteis (8h04). As pausas são distribuídas proporcionalmente na simulação, pois os horários não foram definidos. Reduza os minutos úteis apenas para simular perdas adicionais. O reforço adiciona postos paralelos nos gargalos enquanto houver reserva e espaço, até alcançar o plano. Os demais materiais estão disponíveis. Cada peça aguarda a conclusão da etapa anterior e a liberação do posto.</p><p>Resetar simulação limpa a quantidade e restaura o turno, a equipe, os tempos e a câmera. A seta volta à equipe inicial das 08:00. A reprodução repete os remanejamentos até você alterar a equipe.</p><p>Ao concluir o total necessário, o posto fecha e libera sua equipe. A pessoa entra na reserva quando termina o último vínculo. Remanejamentos valem a partir do horário atual. Volte às 08:00 para editar parâmetros do turno. Postos paralelos representam recursos hipotéticos. Os blocos em movimento ilustram a rota. O desenho da fábrica é demonstrativo.</p></dialog>
+<dialog id="roster" aria-labelledby="rosterTitle">
+<div class="row"><h2 id="rosterTitle">Definir operadores</h2><button id="dismiss">Fechar</button></div>
+<p>Selecione um recurso e use + Recurso para incluir outros. O tempo útil é dividido igualmente. O × retira só aquele vínculo.</p>
+<form id="addForm"><input type="search" aria-label="Filtrar ou adicionar operador" aria-controls="members" id="newName" placeholder="Filtrar ou adicionar operador" required maxlength="45" autocomplete="off"><select id="newPost" aria-label="Destino do novo operador"></select><button>Adicionar</button></form>
+<div id="result" role="status"></div><div class="row"><b id="total"></b><button id="revert">Desfazer</button></div>
+<small id="matches" role="status"></small><div id="members"></div></dialog>
+<div id="archive" hidden>
+<div class="archiveHead"><div><h2>Versões da simulação</h2><p id="summary"></p></div><button id="saveNow" class="active">Salvar versão atual</button></div>
+<div class="files"><button id="downloadNow">Baixar atual</button><button id="openFile">Abrir arquivo</button><input hidden type="file" id="sourceFile" accept=".json,application/json"></div>
+<div class="files"><span id="cloudStatus" role="status">Perfil EAP</span>
+
+
+<button id="importFiles">Importar versões</button><input type="file" accept=".json" multiple hidden id="imports"></div>
+<p>As versões acompanham seu perfil EAP. Para trazer uma versão do Lab, baixe o arquivo lá e importe aqui.</p>
+<p id="saveStatus" role="status"></p><div id="saved"></div></div>
+<dialog id="closing" aria-labelledby="closeDayTitle" aria-describedby="closingQuestion">
+<div><h2 id="closeDayTitle"></h2><strong id="closingTotals"></strong></div>
+<div id="closeScroll" tabindex="0" aria-label="Saldos para o próximo dia">
+<table><thead><tr><th>Origem e equipe</th><th>Destino</th><th>Às 08:00</th><th>Produzidas</th><th>Usadas</th><th>Transferir</th><th>Buffer ideal</th><th>Buffer real</th><th>Saldo acima do ideal</th></tr></thead><tbody id="closingRows"></tbody></table>
+<p>Buffer real = produção acima da meta. O ideal usa o ciclo do destino. Informe os minutos de proteção para reservar peças completas no destino. A última peça iniciada pode depender de reposição. Zero desativa a reserva. Em branco, a proteção cobre a primeira entrega. Parte do buffer real pode ter sido usada nas etapas seguintes. Saldo a transferir = saldo inicial + peças recebidas − peças usadas. O percentual compara esse saldo com a meta do produto. A equipe indicada trabalhou na origem hoje. Sobras anteriores permanecem no destino.</p>
+<p>Os controles QC ainda não têm tempo medido. Tampas em processo ficam na fila da segunda etapa. Produtos finalizados não entram na transferência entre postos.</p></div>
+<div><strong id="closingQuestion"></strong><p>A meta e a equipe inicial serão mantidas. O início do novo turno será salvo em Versões.</p>
+<div class="dayActions"><button id="closingPdf">Exportar PDF</button><button id="closingExcel">Exportar Excel</button><span id="exportStatus" role="status"></span><button id="stayDay" autofocus>Continuar neste dia</button><button id="acceptDay"></button></div></div>
+</dialog><dialog id="calcReport"></dialog>

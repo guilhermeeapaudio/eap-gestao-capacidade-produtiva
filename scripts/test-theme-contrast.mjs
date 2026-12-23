@@ -39,7 +39,7 @@ for(const selector of [".callout p",".workload p",".assignment-row small",".mini
   assert.ok(appearance.includes(selector),`Texto secundário sem token de contraste: ${selector}`);
 }
 assert.doesNotMatch(digitalTwin,/var\(--ap-inner/,'Gêmeo Digital ainda depende de --ap-inner, token inexistente que força campos escuros no tema claro.');
-assert.match(digitalTwin,/\.twin-data-panel select\{[^}]*var\(--ap-surface[^}]*var\(--ap-text/s,'Seletores do Gêmeo Digital não acompanham superfície e texto do tema ativo.');
-assert.match(digitalTwin,/\.twin-product-search input\{[^}]*var\(--ap-surface[^}]*var\(--ap-text/s,'Pesquisa de produtos do Gêmeo Digital não acompanha superfície e texto do tema ativo.');
-assert.match(digitalTwin,/\.twin-data-panel select option\{[^}]*var\(--ap-surface[^}]*var\(--ap-text/s,'Opções dos seletores do Gêmeo Digital não acompanham o tema ativo.');
+const simCss=fs.readFileSync("src/twin/style.css","utf8");
+assert.match(simCss,/select,option\)\{background:var\(--ap-panel\);color:var\(--ink\)/);
+assert.match(simCss,/--ink:var\(--ap-panel-text\)/);
 console.log(`OK: ${themes.length} temas auditados; texto, superfícies, botões e destaques atendem contraste mínimo de 4,5:1.`);
