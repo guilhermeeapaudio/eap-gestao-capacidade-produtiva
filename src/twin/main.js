@@ -2,7 +2,7 @@ import {twinHost,scope} from './dom.js'
 import {settlement,showClosing} from './closing.js'
 let reviewed=false,closingData=null
 import {sizeLine,analysis} from './buffers.js'
-import {showReport,liveBalances} from './report.js'
+import {showReport,liveBalances,showFacts} from './report.js'
 let policy
 import {track,events,loadShift,restart,prepare,back,completionEvents,release} from './shift.js'
 let completed=[]
@@ -84,6 +84,14 @@ $('task').onchange=e=>{
  $('parts').open=true
  pausePlan()
 }
+for(const button of scope.querySelectorAll('.postSwitch button')){
+ button.onclick=()=>{
+  for(const item of button.parentElement.children){
+   item.setAttribute('aria-pressed',String(item===button))
+   $(item.getAttribute('aria-controls')).hidden=item!==button
+  }
+ }
+}
 function update(){
  prepare(time)
  const row=rows[sel],rates=rows.map(pace)
@@ -158,24 +166,24 @@ function update(){
  const st=status[sel],target=st.target??policy.targets[sel]??goal
  const product=row.fixed?'0802036':row.support?'Apoio':sel<4?'1002019':'P400-8'
  $('station').innerHTML='<h2>'+row.name+' <span>'+product+'</span></h2><p>'+row.part+'</p><b style="--signal:'+colors[sel]+'">'+st.label+'</b>'
- const info=$('postCapacity')
- info.textContent=row.cycle===null&&!st.task?'Sem ciclo medido. É possível alocar operadores.':'Capacidade do posto · '+st.capacity+' un.'
- if(sel===1)info.append(' · Referência de 16 + 33 s')
  const predicted=st.task?st.progress.length:st.done
  const missing=Math.max(0,target-predicted)
  const fmt=n=>n.toLocaleString('pt-BR')
  $('postForecast').textContent=target&&predicted!=null?'Até 17:54 · '+fmt(predicted)+' un.'+(missing?' · Faltam '+fmt(missing):''):''
  $('postForecast').classList.toggle('short',missing>0)
- if(st.task)info.append(' · Previsão nesta bancada: '+st.done+' un.')
+ const capacity=[]
+ if(row.cycle===null&&!st.task)capacity.push(['Sem ciclo medido. É possível alocar operadores.'])
+ else capacity.push(['Capacidade do posto',fmt(st.capacity)+' un.'])
+ if(sel===1)capacity.push(['Ciclo de referência','16 + 33 s'])
+ if(st.task)capacity.push(['Previsto nesta bancada',fmt(st.done)])
  if(st.unused!=null){
-  const line=text=>{const div=document.createElement('div');div.textContent=text;info.append(div)}
   if(st.upstream){
-   if(!st.waiting)line('Restrição anterior · '+st.upstream)
-   line('Recebidas · '+st.received+' un. · Pendentes no posto · '+(st.received-st.done))
+   if(!st.waiting)capacity.push(['Restrição anterior',st.upstream])
+   capacity.push(['Recebimento previsto',fmt(st.received)],['Pendentes às 17:54',fmt(st.received-st.done)])
   }
-  const pct=st.unused.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})
-  line('Capacidade ociosa teórica · '+pct+'%')
+  capacity.push(['Ociosidade teórica',st.unused.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'])
  }
+ showFacts('postCapacity',capacity)
  showTeam()
  $('parallel').value=row.parallel
  for(const option of $('parallel').options)option.disabled=+option.value>row.parallel+crew(-1).length

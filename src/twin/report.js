@@ -46,53 +46,77 @@ export function stationBalance(sim,i,time){
  const inProgress=count(lid.starts,t)-done
  return {opening:lid.opening,delivered,queue:pending-inProgress,inProgress,pending,group:true}
 }
+// Atualiza apenas os valores alterados durante a reprodução.
+export function showFacts(id,rows){
+ const el=$(id)
+ rows.forEach(([label,value,tone],i)=>{
+  let line=el.children[i]
+  if(!line){
+   line=document.createElement('div')
+   line.append(document.createElement('span'),document.createElement('strong'))
+   el.append(line)
+  }
+  const kind=tone||(value==null?'note':'fact')
+  if(line.className!==kind)line.className=kind
+  if(line.firstChild.textContent!==label)line.firstChild.textContent=label
+  if(line.lastChild.textContent!==String(value??''))line.lastChild.textContent=value??''
+ })
+ while(el.children.length>rows.length)el.lastChild.remove()
+}
+const units=n=>n.toLocaleString('pt-BR')+' un.'
 export function liveBalances(sim,time,sel){
  const k=sim.details.findIndex(d=>d.i===sel),d=sim.details[k]
- const b=$('balanceNow')
- const stock=$('liveStock')
  const current=stationBalance(sim,sel,time)
- stock.hidden=!current
- if(current){
-  const message='Saldo a processar'+(current.group?' do grupo':'')+' · '+current.pending+' un.\nÀs 08:00 · '+current.opening+'  ·  Recebidas · '+current.delivered+'\nEm fila · '+current.queue+'  ·  Em produção · '+current.inProgress
-  if(stock.textContent!==message)stock.textContent=message
- }
  const station=sim.support.stations[sel-route.length]
  const plan=d?.base??station?.group.base
- let text=''
+ const next=d?sim.details[k+1]:null
+ const lid=sim.support.lid
+ const now=[],shift=[],stock=[]
+ if(current){
+  now.push([current.group?'Saldo do grupo':'Saldo a processar',units(current.pending),'lead'],
+   ['Na fila',units(current.queue)],['Em produção',units(current.inProgress)],
+   ['Saldo às 08:00',units(current.opening)],['Recebidas até agora',units(current.delivered)])
+ }else if(d||station)now.push(['Início da linha','Matéria-prima'])
+ else now.push([rows[sel].support?'Escolha uma operação para acompanhar a bancada.':'Sem tempo validado. Este posto não entra no cálculo da capacidade.'])
  if(plan){
   const shared=station&&sim.support.stations.filter(s=>s?.task===station.task).length>1
-  const v=d?balances(sim,k,time):null
   const total=d?.required??station.target
   const required=Math.max(0,total-plan)
   const reserve=inputReserve(sim,sel)
-  const next=d?sim.details[k+1]:null
-  const ideal=next?.ideal??(station?.progress===sim.support.lid.first?sim.support.lid.reserve:null)
-  const {real:made}=productionBuffer(v?v.done:count(station.progress,time*sim.total/duration),plan,ideal)
+  const ideal=next?.ideal??(station?.progress===lid.first?lid.reserve:null)
+  const done=d?balances(sim,k,time).done:count(station.progress,time*sim.total/duration)
+  const {real:made}=productionBuffer(done,plan,ideal)
   const left=Math.max(0,required-made)
-  const lines=[reserve==null?'Reserva na entrada · a calcular':'Reserva na entrada · '+bufferLabel(reserve,plan)+(d?.assumed?' *':station&&reserve?' no grupo':''),
-   'Meta '+plan+' · Total a produzir '+total+(shared?' no grupo':''),
-   'Buffer real produzido · '+bufferLabel(made,plan)]
-  if(d?.group)lines.push('Operações em conjunto · '+d.group.cycle+' s/un. '+(d.group.internal?'Sem reserva interna.':''))
-  if(ideal!=null&&!next?.needs&&!station)lines.push('Reserva para a próxima etapa · '+ideal+' un.')
-  if(d?.consumption!=null&&next)lines.push(next.name+' planeja usar '+d.consumption+' · Saldo inicial '+next.opening)
-  if(shared)lines.push('Desta bancada · '+bufferLabel(count(station.bufferEnds,time*sim.total/duration),plan))
-  lines.push(required?'Falta produzir · '+left+' un. extras · '+(100*Math.min(made,required)/required).toLocaleString('pt-BR',{maximumFractionDigits:1})+'% atendido':'Sem reserva adicional necessária')
-  if(next?.needs){
-   const waiting=balances(sim,k+1,time).queue
-   lines.push('Para '+next.name+' · reservar '+next.ideal+' un.','Na fila agora '+waiting+' · Saldo previsto · '+next.closing)
-   if(next.closing<next.ideal)lines.push('Reserva em risco · faltam '+(next.ideal-next.closing)+' un.')
-  }else if(station?.progress===sim.support.lid.first){
-   lines.push('Para GLD-02 e apoios · reservar '+sim.support.lid.reserve+' un.','Previsão às 17:54 · '+sim.support.lid.pending+' un.')
+  now.push([shared?'Buffer do grupo':'Buffer produzido',bufferLabel(made,plan)])
+  if(shared)now.push(['Desta bancada',bufferLabel(count(station.bufferEnds,time*sim.total/duration),plan)])
+  shift.push(['Meta do produto',units(plan)],[shared?'Plano do grupo':'Plano do posto',units(total),'lead'])
+  if(required)shift.push(['Extras a produzir',units(left)],['Extras atendidos',Math.min(made,required).toLocaleString('pt-BR')+' de '+required.toLocaleString('pt-BR')+' ('+(100*Math.min(made,required)/required).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%)'])
+  if(d?.group)shift.push(['Ciclo conjunto',d.group.cycle+' s/un.'],...(d.group.internal?[['Sem reserva interna entre as operações.']]:[]))
+  if(d?.consumption!=null&&next)shift.push(['Consumo de '+next.name,units(d.consumption)],['Saldo inicial de '+next.name,units(next.opening)])
+  if(current){
+   stock.push(['Entrada amanhã',d?.name??'Grupo','heading'],['Reserva necessária',reserve==null?'A calcular':bufferLabel(reserve,plan)])
+   if(d?.needs){
+    stock.push(['Saldo previsto',units(d.closing)])
+    stock.push(d.closing<d.ideal?['Faltam na entrada',units(d.ideal-d.closing),'risk']:['Entrada suficiente','','ok'])
+   }else if(d)stock.push(['Sem previsão de abastecimento para este bloco.'])
+   if(station)stock.push(['A reserva da tampa é compartilhada entre bancadas da mesma etapa.'])
   }
-  if(sel===0)lines.shift()
-  text=lines.join('\n')
- }
- const hint=$('blockHint')
- const summary=sim.policy.mode!=='supply'?'Plano salvo em andamento. Novo cálculo no próximo turno. ':d?.ideal?sim.policy.protectionMinutes!=null?'Proteção de '+sim.policy.protectionMinutes+' min. ':d.ideal+' un. para começar até a primeira entrega em '+d.firstDelivery+' s. ':''
- const ref=station&&station.progress===sim.support.lid.ends&&(!sim.support.lid.first.length||!sim.support.lid.ends.length)
- const note=(d?.assumed||ref?'* Referência com 1 operador no posto sem equipe ou parado. ':'')+summary+(plan&&d&&k?d.needs?'Entrada desejada amanhã · '+d.ideal+' un. '+(d.closing<d.ideal?'Faltarão '+(d.ideal-d.closing)+' pela previsão.':'Previsão de saldo suficiente.'):'Sem previsão de abastecimento para este bloco.':station?.group===sim.support.lid?'A reserva da tampa é compartilhada entre bancadas da mesma etapa.':station?'Kit · entrada de matéria-prima.':!plan?'Informe a quantidade planejada.':d?'Início da linha · matéria-prima.':'QC sem tempo medido não entram no cálculo.')
- if(hint.textContent!==note)hint.textContent=note
- if(b.textContent!==text)b.textContent=text
+  const first=station?.progress===lid.first
+  if(next||first){
+   const closing=next?next.closing:lid.pending
+   stock.push(['Para amanhã',next?.name??'GLD-02 e apoios','heading'])
+   if(next?.needs)stock.push(['Na fila agora',units(balances(sim,k+1,time).queue)])
+   stock.push(['Reserva necessária',ideal==null?'A calcular':units(ideal)],['Saldo previsto',units(closing)])
+   if(ideal!=null)stock.push(closing<ideal?['Faltam para reservar',units(ideal-closing),'risk']:['Reserva suficiente','','ok'])
+  }else if(!current)stock.push(['Sem próxima etapa para abastecer.'])
+  if(sim.policy.mode!=='supply')stock.push(['Plano salvo em andamento. Novo cálculo no próximo turno.'])
+  else if(sim.policy.protectionMinutes!=null)stock.push(['Proteção',sim.policy.protectionMinutes+' min'])
+  else if(d?.ideal)stock.push(['Primeira entrega',d.firstDelivery+' s'])
+  if(d?.assumed||station&&station.progress===lid.ends&&(!lid.first.length||!lid.ends.length))stock.push(['Estimativa com 1 operador no posto parado ou sem equipe.'])
+ }else stock.push([d||station?'Informe a quantidade planejada.':'Sem operação com tempo validado.'])
+ showFacts('liveStock',now)
+ showFacts('postPlan',shift)
+ showFacts('balanceNow',stock)
 }
 const table=(headers,body)=>'<div class="scrollCalc"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body.map(row=>'<tr>'+row.map(v=>'<td>'+safe(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 export function operatorWindows(sim){

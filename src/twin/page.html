@@ -36,15 +36,21 @@
  <progress id="postProgress" aria-label="Progresso do posto"></progress>
  <div id="postForecast"></div>
 </div>
-<details id="postInfo"><summary>Capacidade e saldos</summary>
- <div id="postCapacity" class="details"></div>
- <div id="liveStock" hidden></div><div id="balanceNow"></div><div id="blockHint"></div>
- <div id="neighbors"></div>
-</details>
-<label id="keepRow"><input type="checkbox" id="keepRunning"><span>Continuar após cumprir o plano<small id="keepHelp"></small></span></label>
+
+<div id="postInfo">
+ <div class="postSwitch" role="group" aria-label="Informações do posto">
+  <button aria-pressed="true" aria-controls="postNow">Agora</button>
+  <button aria-pressed="false" aria-controls="postShift">Turno</button>
+  <button aria-pressed="false" aria-controls="postStock">Reservas</button>
+ </div>
+ <div id="postNow"><div id="liveStock"></div></div>
+ <div id="postShift" hidden><div id="postCapacity"></div><div id="postPlan"></div><div id="neighbors"></div></div>
+ <div id="postStock" hidden><div id="balanceNow"></div></div>
+</div>
+<label id="keepRow"><input type="checkbox" id="keepRunning"><span>Continuar após atingir o plano<small id="keepHelp"></small></span></label>
 <div class="crewHead">Equipe do posto</div><div id="crew"></div>
-<div class="move"><select id="person" aria-label="Selecionar operador"></select><button id="put">Vincular aqui</button></div><button id="release">Enviar à reserva</button><div class="row"><label for="cycle">Tempo de ciclo</label><b id="seconds"></b></div><input type="range" id="cycle" min="10" max="150">
-<div class="row lanes"><label for="parallel">Operadores em paralelo</label><select id="parallel"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></div><div class="row"><button id="stop"></button><button id="restore">Restaurar linha</button></div>
+<div class="move"><select id="person" aria-label="Selecionar operador"></select><button id="put">Vincular aqui</button></div><button id="release">Enviar à reserva</button><details class="postSettings"><summary>Ajustes do posto</summary><div class="row"><label for="cycle">Tempo de ciclo</label><b id="seconds"></b></div><input type="range" id="cycle" min="10" max="150">
+<div class="row lanes"><label for="parallel">Operadores em paralelo</label><select id="parallel"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></div><div class="row"><button id="stop"></button><button id="restore">Restaurar linha</button></div></details>
 <button id="bufferReport">Relatório de cálculos</button><details id="parts"><summary>Tampa e produção de apoio</summary>
 <p>Plano em branco acompanha o P400-8. A primeira etapa da tampa repõe a fila da segunda. BVD-01 e GLD-02 são fixos. Selecione uma BAP para reforçar uma etapa.</p>
 <div id="benchLinks"></div>

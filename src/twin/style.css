@@ -553,9 +553,9 @@ footer{padding:9px 18px}
 
 #nextDay:disabled{color:var(--muted);opacity:1}
 
-#liveStock{white-space:pre-line;padding:9px 10px;line-height:1.55;border-radius:9px;background:var(--ap-panel);color:var(--muted);font-size:13px}
 
-#liveStock::first-line{font-weight:700;color:var(--a);font-size:14px}
+
+
 
 #times .pendingStock{display:block;white-space:normal;color:var(--info);font-weight:500;font-size:11px;margin-top:2px}
 
@@ -700,7 +700,7 @@ footer{padding:9px 18px}
 
 #bufferReport{margin:6px 0 14px;color:var(--a);width:100%}
 
-#balanceNow{font-size:13px;line-height:1.55;color:var(--muted)}
+
 
 #calcReport{width:1120px;max-width:96vw;max-height:92dvh;overflow:auto;color:var(--ink);padding:22px}
 
@@ -727,7 +727,7 @@ footer{padding:9px 18px}
 #times button{font-variant-numeric:tabular-nums}
 
 
-#balanceNow{white-space:pre-line}
+
 
 #calcReport td{font-variant-numeric:tabular-nums}
 
@@ -765,7 +765,7 @@ footer{padding:9px 18px}
 
 #times button{min-height:38px;font-size:12px}
 
-#balanceNow{line-height:1.65}
+
 
 @container (max-width:391px){
  #times button,.timeHead{grid-template-columns:70px 36px 53px minmax(0,1fr) minmax(0,1fr);gap:2px;font-size:11px}
@@ -777,7 +777,7 @@ footer{padding:9px 18px}
 
 
 
-#blockHint{font-size:14px;color:var(--muted);line-height:1.45}
+
 
 #calcReport .pickedBlock{background:var(--ap-panel);color:var(--accent);font-weight:bold}
 
@@ -884,13 +884,13 @@ aside #station b{font-size:13px;font-weight:600}
 
 #postForecast.short{color:var(--gold)}
 
-#postInfo{border-block:1px solid var(--line);font-size:13px;line-height:1.5;margin:12px 0}
 
-#postInfo summary{cursor:pointer;padding:11px 0;font-weight:600;color:var(--a)}
 
-#postInfo>div{margin-bottom:10px;overflow-wrap:anywhere}
 
-#postInfo #blockHint,#postInfo #balanceNow,#postInfo #liveStock{font-size:13px}
+
+
+
+
 
 #keepRow{margin-bottom:16px;color:var(--muted)}
 
@@ -904,7 +904,7 @@ aside #bufferReport{margin-top:14px}
 
 #bars{margin-top:12px}
 
-#postCapacity,#balanceNow{border-bottom:1px solid var(--line);padding-bottom:10px}
+
 
 
 :host{
@@ -1020,3 +1020,31 @@ section{grid-template-columns:minmax(0,1fr)}
  #factory .tools button{height:26px;width:27px}
  #factory .legend{bottom:2px}
 }
+
+/* Leituras do posto selecionado */
+aside{scrollbar-width:thin;scrollbar-color:var(--ap-line) transparent}
+aside #station{margin:10px 0}
+aside #station h2 span{background:var(--raised);padding:3px 7px;border-radius:5px}
+aside #station b{display:flex;align-items:center;gap:6px}
+#station b::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
+aside #livePost{padding:10px 12px;background:var(--raised);border-radius:10px;margin-bottom:14px}
+#postInfo{font:inherit;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
+.postSwitch{display:grid;grid-template-columns:1fr 1fr 1.16fr;padding:3px;background:var(--raised);border-radius:10px;gap:2px;margin-bottom:8px}
+.postSwitch button{padding:0 3px;height:31px;font-size:12px;border:1px solid transparent;background:transparent;color:var(--muted)}
+.postSwitch button:hover{color:var(--ink)}
+.postSwitch button[aria-pressed=true]{background:var(--ap-panel);color:var(--ink);border-color:var(--line);box-shadow:0 1px 3px #0001}
+#postInfo :is(.fact,.lead,.heading,.risk,.ok){display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 2px;color:var(--muted);overflow-wrap:anywhere}
+#postInfo strong{text-align:right;color:var(--ink);font-weight:650}
+#postInfo .lead,#postInfo .heading{color:var(--ink);font-size:13px;font-weight:650}
+#postInfo .lead strong{font-size:15px}
+#postInfo .heading:not(:first-child),#postPlan:not(:empty){margin-top:9px;padding-top:10px;border-top:1px solid var(--line)}
+#postInfo .risk,#postInfo .ok{color:var(--accent);background:var(--tint);padding:6px 8px;border-radius:6px;font-weight:650;margin:4px 0}
+#postInfo .risk{color:var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--ap-panel))}
+#postInfo :is(.ok,.risk) strong{color:inherit}
+#postInfo .note,#neighbors{color:var(--muted);padding:6px 2px;line-height:1.5}
+#keepRow{padding:10px 0;margin:8px 0 12px;border-block:1px solid var(--line);font-size:12px}
+.postSettings{margin-top:12px;border-block:1px solid var(--line)}
+.postSettings summary{cursor:pointer;font-size:13px;font-weight:650;padding:12px 0}
+.postSettings[open]{padding-bottom:12px}
+aside .crewHead{margin:10px 0 6px}
+aside #crew{font-size:12px}
