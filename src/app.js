@@ -2089,25 +2089,85 @@
     const profile=currentProfile(),allowed=new Set((Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:operationalCompanies().map(company=>company.id)).filter(isOperationalCompany));
     return manufacturingProducts().filter(product=>allowed.has(product.companyId));
   }
-  function assistantFindProduct(text) {
+  const assistantAliases={
+    dashboard:["painel","home","inicio","dashboard","centro de comando","tela inicial"],
+    digitalTwin:["gemeo","gemeo digital","ambiente 3d","fabrica 3d","digital twin","gemeo 3d","gemeo digital em 3d"],
+    products:["produtos","semiacabados","cadastro de produtos"],operators:["equipe","colaboradores","cadastro de operadores"],
+    companies:["empresas"],resources:["recursos","bancadas","postos"],structure:["estrutura"],
+    trees:["roteiros","producao","arvores produtivas"],skills:["habilidades"],planning:["planejamento","demanda","metas"],
+    capacity:["capacidade","capacidade produtiva"],studies:["estudos"],balance:["simulacoes","balanceamento"],
+    simulator:["simulador","cenarios"],bottlenecks:["desempenho","gargalos","alertas"],pop:["procedimentos","ajuda do sistema"],
+    settings:["preferencias","ajustes"]
+  };
+  function assistantIntent(question){
+    const q=normalizedKey(question).replace(/[?!.,;:]/g," ").replace(/\s+/g," ").trim()
+      .replace(/^(?:(?:OI|OLA|ATLAS(?: QUANTUM)?|BOM DIA|BOA TARDE|BOA NOITE|POR FAVOR|PFV|POR GENTILEZA) )+/,"")
+      .replace(/ (?:POR FAVOR|PRA MIM|PARA MIM|PFV|AGORA|POR GENTILEZA)$/,"");
+    if(/\b(?:NAO|NUNCA|EVITE|SEM ABRIR)\b/.test(q))return {q};
+    const target=q.replace(/^(?:(?:EU|QUERO|PRECISO|GOSTARIA|DE|QUE|VOCE|PODE|PODERIA|CONSEGUE|ME|NOS|COMO|FACO|PARA|ONDE|FICA|ENCONTRO|ACESSO|ABRO|VA|VAMOS|IR|VOLTE|VOLTAR|ABRA|ABRIR|ABRE|LEVE|LEVAR|LEVA|DIRECIONE|DIRECIONAR|DIRECIONA|REDIRECIONE|REDIRECIONAR|ENCAMINHE|MOSTRE|MOSTRAR|EXIBA|EXIBIR|NAVEGUE|NAVEGAR|ENTRAR|ENTRE|ACESSE|ACESSAR|VER|ATE|PRA|PRO|AO|A|O|OS|AS|DA|DO|NO|NA|EM|UM|UMA|TELA|ABA|MODULO|PAGINA|SECAO|AREA|MENU|AMBIENTE|SISTEMA|CHAMADO|CHAMADA) )+/,"");
+    const explicit=/\b(?:TELA|MODULO|ABA|PAGINA|ABRA|ABRIR|ABRE|DIRECION\w+|REDIRECION\w+|LEVE|LEVA|LEVAR|ENTRAR|VA|IR|ONDE|ACESSE|ACESSAR|NAVEGUE|VOLTE)\b/.test(q);
+    const match=NAV.find(([id,,title])=>[title,...(assistantAliases[id]||[])].some(name=>[q,target].includes(normalizedKey(name))));
+    if(match&&(explicit||q===target||!["GARGALOS","CAPACIDADE","DEMANDA","METAS"].includes(target)))return {q,view:match[0]};
+    return {q,explicit,target};
+  }
+  function assistantNavigate(view,detail){
+    const label=NAV.find(item=>item[0]===view)?.[2];
+    if(!label||(!allowedNavigationIds().includes(view)&&!REQUIRED_NAV_ITEMS.has(view)))return '<p>Seu perfil não tem acesso a essa tela.</p>';
+    assistantPending=null;
+    ui.view=view;
+    hideGlobalSearchSuggestions();
+    $("#global-search").value="";
+    closeDrawer();
+    render();
+    if(detail)openDetail(detail.type,detail.id);
+    setAssistantOpen(false);
+    return '<p>Abri <b>'+esc(detail?.title||label)+'</b> para você.</p>';
+  }
+  function assistantChoices(text,choices){
+    return '<p>'+esc(text)+'</p><div class="assistant-action-buttons">'+choices.map(([label,command])=>'<button data-assistant-suggestion="'+esc(command)+'">'+esc(label)+'</button>').join("")+'</div>';
+  }
+  function assistantFindProduct(text,writing=false) {
     const query=normalizedKey(text),products=assistantAllowedProducts();
-    return products.find(product=>query.includes(normalizedKey(product.code))) ||
-      products.filter(product=>normalizedKey(product.name).length>5).sort((a,b)=>b.name.length-a.name.length).find(product=>query.includes(normalizedKey(product.name))) ||
-      products.find(product=>product.id===assistantContext.productId) || null;
+    const codes=new Set(query.match(/[A-Z0-9]+(?:[-_/][A-Z0-9]+)*/g)||[]);
+    const exact=products.filter(product=>codes.has(normalizedKey(product.code)));
+    if(exact.length)return exact.length===1?exact[0]:null;
+    const named=products.filter(product=>normalizedKey(product.name).length>5&&query.includes(normalizedKey(product.name)));
+    if(named.length===1)return named[0];
+    if((!writing||/\b(DELE|DESSE|NESSE|ESSE|MESMO PRODUTO)\b/.test(query))&&!/\d/.test(query)&&/GARGALO|CAPACIDADE|ROTEIRO|ETAPAS|SALDO|REFORCO|MELHORAR|META|DEMANDA|REDISTRIBU|DELE|DESSE|NESSE|ESSE|MESMO PRODUTO/.test(query)&&/^(E |QUAL |QUANTO |COMO )|\b(DELE|DESSE|NESSE|ESSE|MESMO PRODUTO)\b/.test(query))
+      return products.find(product=>product.id===assistantContext.productId)||null;
+    return null;
   }
   function assistantTimestamp() {
     const sync=state.integrations?.nomus;
     const value=sync?.generatedAt||sync?.importedAt;
     return value?new Date(value).toLocaleString("pt-BR"):"horário não informado";
   }
-  function assistantProductAnalysis(product) {
+  function assistantProductAnalysis(product,query) {
+    assistantContext.productId=product.id;
     const routes=activeRoutesFor(product.id),route=routes.find(item=>item.isCapacityRoute)||routes[0];
     if(!route)return '<strong>'+esc(product.code+' · '+product.name)+'</strong><p>O produto está ativo, mas não possui roteiro ativo vinculado. Não é possível calcular capacidade com segurança.</p>';
     const metrics=routeLaborScenario(route);
+    const title='<strong>'+esc(product.code+' · '+product.name)+'</strong>';
+    if(/ROTEIRO|ETAPAS|OPERACOES|TEMPOS?/.test(query)&&metrics.rows.length)
+      return title+'<ol>'+metrics.rows.map(({operation,resource})=>'<li>'+esc(operation.name)+' · '+esc(resource?.code||resource?.name||"Sem recurso")+' · '+(operation.seconds?fmt(operation.seconds)+' s':'Tempo pendente')+'</li>').join("")+'</ol>';
     if(!metrics.bottleneck)return '<strong>'+esc(product.code+' · '+product.name)+'</strong><p>O roteiro ativo foi localizado, porém faltam tempos ou recursos ativos para calcular a capacidade.</p>';
     assistantContext.productId=product.id;assistantContext.operationId=metrics.bottleneck.operation.id;
     const humanBottleneck=metrics.currentRows.slice().sort((a,b)=>a.achievable-b.achievable)[0];
-    return '<strong>'+esc(product.code+' · '+product.name)+'</strong><div class="assistant-kpis"><span><small>Sem reforço</small><b>'+fmt(metrics.currentCapacity)+' un./dia</b></span><span><small>Com reforço</small><b>'+fmt(metrics.simulatedCapacity)+' un./dia</b></span><span><small>Demanda</small><b>'+fmt(metrics.demand)+' un./dia</b></span><span><small>Saldo projetado</small><b>'+(metrics.simulatedBalance>0?'+':'')+fmt(metrics.simulatedBalance)+'</b></span></div><p><b>Gargalo atual:</b> '+esc(humanBottleneck?.operation.name||metrics.bottleneck.operation.name)+' · fator limitante: '+esc(humanBottleneck?.limitingFactor||"recurso")+'.</p><p><b>Redistribuições seguras identificadas:</b> '+fmt(metrics.suggestions.length)+'. O mesmo operador nunca é contabilizado em duas operações simultaneamente.</p><p class="assistant-source">Fonte: DataHub/Nomus, matriz de habilidades e parâmetros EAP · atualização '+assistantTimestamp()+'.</p>';
+    const gap=metrics.demand-metrics.currentCapacity;
+    const advice=metrics.demand<=0?"Falta informar a demanda diária para saber se a equipe atende à meta.":
+      gap<=0?"A equipe atual cobre a demanda diária. A margem é de "+fmt(-gap)+" unidades.":
+      "Faltam "+fmt(gap)+" unidades por dia com a equipe atual. "+(metrics.simulatedCapacity>metrics.currentCapacity?
+        "Com a redistribuição simulada, "+(metrics.simulatedCapacity>=metrics.demand?"a meta fica ao alcance.":"ainda faltariam "+fmt(metrics.demand-metrics.simulatedCapacity)+" unidades."):
+        "A simulação não encontrou ganho com redistribuição interna.");
+    if(/REFORC|MELHORAR|REDISTRIBU|SUGER|COMO RESOLV/.test(query)){
+      const moves=metrics.suggestions.map(move=>'<li>'+esc(move.operatorName)+' · '+esc(move.sourceOperationName)+' → '+esc(move.targetOperationName)+'</li>');
+      return title+'<p>'+advice+'</p>'+(moves.length?'<p>Vale testar estas mudanças antes de alterar a escala.</p><ol>'+moves.join("")+'</ol>':'<p>Eu começaria revisando '+esc(humanBottleneck?.operation.name||metrics.bottleneck.operation.name)+' e a disponibilidade da equipe nesse posto.</p>');
+    }
+    if(/GARGALO|LIMITA|ATRASA/.test(query)&&humanBottleneck)
+      return title+'<p>A etapa que limita a produção é <b>'+esc(humanBottleneck.operation.name)+'</b> ('+esc(humanBottleneck.resource?.code||"sem recurso identificado")+'). Ela permite '+fmt(humanBottleneck.achievable)+' un./dia. Motivo: '+esc(humanBottleneck.limitingFactor)+'.</p>';
+    if(/SALDO|DEMANDA|META/.test(query)&&!query.includes("CAPACIDADE"))
+      return title+'<p>A capacidade atual é de '+fmt(metrics.currentCapacity)+' un./dia. '+(metrics.demand>0?'Para uma demanda de '+fmt(metrics.demand)+', o saldo diário é de <b>'+fmt(metrics.currentCapacity-metrics.demand)+' un.</b>':'Ainda não há demanda positiva para calcular o saldo.')+'</p>';
+    return title+'<p>'+advice+'</p><div class="assistant-kpis"><span><small>Sem reforço</small><b>'+fmt(metrics.currentCapacity)+' un./dia</b></span><span><small>Com reforço</small><b>'+fmt(metrics.simulatedCapacity)+' un./dia</b></span><span><small>Demanda</small><b>'+fmt(metrics.demand)+' un./dia</b></span><span><small>Saldo projetado</small><b>'+(metrics.simulatedBalance>0?'+':'')+fmt(metrics.simulatedBalance)+'</b></span></div><p><b>Gargalo atual:</b> '+esc(humanBottleneck?.operation.name||metrics.bottleneck.operation.name)+' · fator limitante: '+esc(humanBottleneck?.limitingFactor||"recurso")+'.</p><p><b>Redistribuições seguras identificadas:</b> '+fmt(metrics.suggestions.length)+'. O mesmo operador nunca é contabilizado em duas operações simultaneamente.</p><p class="assistant-source">Fonte: DataHub/Nomus, matriz de habilidades e parâmetros EAP · atualização '+assistantTimestamp()+'.</p>'+assistantChoices('Quer detalhar o resultado?', [['Roteiro','Roteiro do '+product.code],['Avaliar reforço','Como melhorar a produção do '+product.code+'?']]);
   }
   function assistantSector(text) {
     const query=normalizedKey(text),sectors=[...new Set(operationalOperators().flatMap(operator=>(operator.links||[]).filter(link=>link.status!=="Inativo"&&link.operational!==false).map(link=>link.sector)).filter(Boolean))].sort((a,b)=>b.length-a.length);
@@ -2115,7 +2175,7 @@
   }
   function assistantOperationalRead(question) {
     const query=normalizedKey(question),product=assistantFindProduct(question),products=assistantAllowedProducts();
-    if(query.includes("META")&&query.includes("PRODUT")&&(query.includes("SEM META")||query.includes("NAO CADASTR")||query.includes("NAO POSSU"))){
+    if(/META|QUANTIDADE PLANEJADA|DEMANDA/.test(query)&&/SEM |NAO CADASTR|NAO POSSU|PENDENTE|NAO TEM/.test(query)){
       const missing=products.filter(item=>![item.demandDaily,item.demandWeekly,item.demandMonthly].some(value=>Number(value)>0));
       return '<strong>Produtos sem meta de produção</strong><p>'+fmt(missing.length)+' de '+fmt(products.length)+' produtos elegíveis não possuem demanda diária, semanal ou mensal informada.</p>'+(missing.length?'<ol>'+missing.slice(0,15).map(item=>'<li>'+esc(item.code+' · '+item.name)+'</li>').join('')+'</ol><p>'+(missing.length>15?'Exibindo 15 registros. Use Planejamento e demanda para revisar a lista completa.':'')+'</p>':'<p>Todos os produtos do seu escopo possuem ao menos uma meta cadastrada.</p>');
     }
@@ -2124,18 +2184,18 @@
       const diagnostics=capacityDiagnostics(),rows=diagnostics.resources.filter(item=>allowedCompanies.has(item.resource.companyId)&&item.utilization!=null&&item.utilization<60).sort((a,b)=>a.utilization-b.utilization).slice(0,12),pending=diagnostics.resources.filter(item=>allowedCompanies.has(item.resource.companyId)&&item.utilization==null).length;
       return '<strong>Recursos com capacidade disponível</strong><p>Cálculo central baseado somente no roteiro oficial, demanda diária, ciclos, disponibilidade, quantidade e eficiência do recurso.</p>'+(rows.length?'<ol>'+rows.map(item=>'<li>'+esc(item.resource.name||item.resource.code)+' — <b>'+pct(item.utilization)+'</b> de carga · '+item.operations.length+' operação(ões) vinculada(s)</li>').join('')+'</ol>':'<p>Nenhum recurso abaixo de 60% foi confirmado com metas informadas.</p>')+(pending?'<p><b>'+fmt(pending)+' recurso(s)</b> permanecem pendentes por ausência de meta. Abra Planejamento e demanda para completar o diagnóstico.</p>':'');
     }
-    if(query.includes("OPERADOR")&&(query.includes("DISPON")||query.includes("AUXILI"))){
+    if(query.includes("OPERADOR")&&(/DISPON|AUXILI|LIVRE|OCIOS/.test(query))){
       const sector=assistantSector(question),profile=currentProfile(),allowed=new Set((Array.isArray(profile?.companyIds)&&profile.companyIds.length?profile.companyIds:operationalCompanies().map(item=>item.id)).filter(isOperationalCompany));
       const rows=operationalOperators().map(operator=>{const links=(operator.links||[]).filter(link=>allowed.has(link.companyId)&&link.status!=="Inativo"&&link.operational!==false&&(!sector||normalizedKey(link.sector).includes(normalizedKey(sector)))),minutes=links.reduce((sum,link)=>sum+Number(link.minutes||0),0),skills=(state.skills||[]).filter(skill=>skill.operatorId===operator.id&&Number(skill.level||0)>=2);return{operator,links,minutes,skills};}).filter(item=>item.links.length&&item.minutes<Number(state.settings.defaultMinutes||484)&&(product?item.skills.some(skill=>state.operations.some(operation=>operation.id===skill.operationId&&operation.productId===product.id)):true)).sort((a,b)=>a.minutes-b.minutes).slice(0,12);
       return '<strong>Operadores disponíveis'+(sector?' · '+esc(sector):'')+'</strong>'+(rows.length?'<ol>'+rows.map(item=>'<li>'+esc(item.operator.name)+' — '+fmt(Number(state.settings.defaultMinutes||484)-item.minutes)+' min de reserva · '+item.skills.length+' habilidades validadas</li>').join('')+'</ol>':'<p>Nenhum operador com reserva e habilidade compatível foi confirmado.</p>');
     }
-    if(query.includes("COMPARE")&&query.includes("SIMUL")){
+    if(/COMPAR/.test(query)&&/SIMUL|CENARIO/.test(query)){
       const candidates=(state.scenarios||[]).filter(item=>!product||item.productId===product.id).slice(-2);
       if(candidates.length<2)return '<strong>Comparação de simulações</strong><p>São necessários ao menos dois cenários'+(product?' para '+esc(product.code):'')+'. Crie ou selecione outro cenário antes de comparar.</p>';
       const rows=candidates.map(item=>({item,result:scenarioResult(item)}));
       return '<strong>Comparação de simulações</strong><div class="assistant-kpis">'+rows.map(row=>'<span><small>'+esc(row.item.name)+'</small><b>'+fmt(row.result.theoretical)+' un./dia</b></span>').join('')+'</div><p>Melhor capacidade: <b>'+esc(rows.sort((a,b)=>b.result.theoretical-a.result.theoretical)[0].item.name)+'</b>. Abra o Simulador para comparar distribuição por operação.</p>';
     }
-    if(query.includes("RELATORIO")&&query.includes("EFICIENCIA")){
+    if(query.includes("EFICIENCIA")){
       const productIds=new Set(products.map(item=>item.id)),rows=(state.production||[]).filter(item=>productIds.has(item.productId)),planned=rows.reduce((sum,item)=>sum+Number(item.planned||0),0),realized=rows.reduce((sum,item)=>sum+Number(item.realized||0),0),efficiency=planned?realized/planned*100:0;
       return '<strong>Relatório de eficiência</strong><div class="assistant-kpis"><span><small>Registros</small><b>'+fmt(rows.length)+'</b></span><span><small>Planejado</small><b>'+fmt(planned)+'</b></span><span><small>Realizado</small><b>'+fmt(realized)+'</b></span><span><small>Eficiência</small><b>'+pct(efficiency)+'</b></span></div><p><button class="assistant-inline-button" data-assistant-download="efficiency">Baixar relatório PDF</button></p><p class="assistant-source">Base: apontamentos produtivos disponíveis no EAP. Não foram inventados valores ausentes.</p>';
     }
@@ -2144,7 +2204,9 @@
   function assistantAnswer(question) {
     const operational=assistantOperationalRead(question);if(operational)return operational;
     const query=normalizedKey(question),product=assistantFindProduct(question),products=assistantAllowedProducts();
-    if(product&&(query.includes("CAPACIDADE")||query.includes("GARGALO")||query.includes("ROTEIRO")||query.includes("SALDO")||query.includes("RESERVA")))return assistantProductAnalysis(product);
+    if(product&&!/MAIOR CAPACIDADE|PRINCIPAIS GARGALOS/.test(query))return assistantProductAnalysis(product,query);
+    if(/d/.test(query)&&/PRODUTO|CAPACIDADE|GARGALO|ROTEIRO|SALDO/.test(query))
+      return '<p>Não identifiquei um único produto com esse código. Pode enviar o código completo do cadastro?</p>';
     if(query.includes("MAIOR CAPACIDADE")){
       const ranked=products.map(item=>{const route=activeRoutesFor(item.id).find(r=>r.isCapacityRoute)||activeRoutesFor(item.id)[0];return{item,metrics:route?routeLaborScenario(route,null,false):null};}).filter(x=>x.metrics?.currentCapacity>0).sort((a,b)=>b.metrics.currentCapacity-a.metrics.currentCapacity).slice(0,5);
       return '<strong>Produtos com maior capacidade alcançável</strong><ol>'+ranked.map(x=>'<li>'+esc(x.item.code+' · '+x.item.name)+' — <b>'+fmt(x.metrics.currentCapacity)+' un./dia</b> sem reforço</li>').join('')+'</ol><p class="assistant-source">Comparação baseada em recursos, operadores ativos e habilidades cadastradas.</p>';
@@ -2166,22 +2228,25 @@
       const pending=state.operations.filter(operation=>operation.status==="Tempo a validar").length;
       return '<strong>Resumo executivo da estrutura ativa</strong><div class="assistant-kpis"><span><small>Produtos</small><b>'+fmt(products.length)+'</b></span><span><small>Com roteiro</small><b>'+fmt(withRoutes)+'</b></span><span><small>Roteiros</small><b>'+fmt(activeRoutesFor().length)+'</b></span><span><small>Pendências</small><b>'+fmt(pending)+'</b></span></div><p>Prioridade recomendada: revisar produtos sem roteiro e operações sem tempo ou recurso ativo antes de utilizar os indicadores para compromissos de produção.</p><p class="assistant-source">Atualização da fonte: '+assistantTimestamp()+'.</p>';
     }
-    return '<strong>Posso analisar e executar tarefas no EAP.</strong><p>Peça uma análise de capacidade, gargalos, operadores disponíveis, produtos sem meta, recursos ociosos, relatório de eficiência ou comparação de cenários.</p><p>Também posso criar estudos, simulações e árvores produtivas derivadas. Para gravações, solicito os dados faltantes, mostro o plano e aguardo sua confirmação.</p>';
+    if(/CAPACIDADE|PRODUZIR|ROTEIRO|SALDO|PRODUTO/.test(query))return '<p>Qual produto você quer analisar? Pode me enviar só o código completo ou a descrição cadastrada.</p>';
+    return assistantChoices("Não consegui identificar o pedido “"+question.slice(0,100)+"”. Você quer abrir uma tela ou consultar dados da produção?",[["Abrir o Gêmeo","Abra o Gêmeo Digital"],["Ver gargalos","Identifique os principais gargalos"],["Resumo","Resumo executivo"]]);
   }
 
   function assistantMutationPlan(question, base=null) {
     const query=normalizedKey(question);let action=base?.action||null;
-    if(!action&&((query.includes("CRI")&&query.includes("SIMUL"))||(query.includes("CRI")&&query.includes("CENARIO"))))action="create_scenario";
-    if(!action&&((query.includes("ADICION")&&query.includes("ANALISE"))||(query.includes("CRI")&&query.includes("ESTUDO"))))action="create_study";
-    if(!action&&query.includes("CRI")&&query.includes("ARVORE"))action="create_tree_snapshot";
+    if(!action&&/\b(CRIE|CRIAR|CRIA|MONTE|MONTAR|GERE|GERAR|ADICIONE|ADICIONAR|FACA)\b/.test(query)&&!/\b(COMO|NAO|SEM|EXPLIQUE)\b/.test(query)){
+      if(/SIMUL|CENARIO/.test(query))action="create_scenario";
+      else if(/ESTUDO|ANALISE/.test(query))action="create_study";
+      else if(/ARVORE/.test(query))action="create_tree_snapshot";
+    }
     if(!action)return null;
-    const product=assistantFindProduct(question)||state.products.find(item=>item.id===base?.productId),countMatch=question.match(/(\d{1,3})\s+operador/i),sectorMatch=question.match(/setor(?:\s+de)?\s+([A-Za-zÀ-ÿ0-9 _-]{2,60}?)(?=$|[,.]|\s+para\b|\s+com\b)/i),sector=assistantSector(question)||(sectorMatch?sectorMatch[1].trim():"")||base?.sector||"";
+    const product=assistantFindProduct(question,true)||(!/\b[A-Z]+\d|\b\d{4,}/.test(query)&&assistantAllowedProducts().find(item=>item.id===base?.productId)),countMatch=question.match(/(\d{1,3})\s+operador/i),sectorMatch=question.match(/setor(?:\s+de)?\s+([A-Za-zÀ-ÿ0-9 _-]{2,60}?)(?=$|[,.]|\s+para\b|\s+com\b)/i),sector=assistantSector(question)||(sectorMatch?sectorMatch[1].trim():"")||base?.sector||"";
     const plan={...(base||{}),action,productId:product?.id||null,productCode:product?.code||"",productName:product?.name||"",operatorCount:countMatch?Number(countMatch[1]):base?.operatorCount||0,sector};
     plan.missing=[];if(!plan.productId)plan.missing.push("produto");if(action==="create_scenario"&&!plan.operatorCount)plan.missing.push("quantidade de operadores");if(action==="create_scenario"&&!plan.sector)plan.missing.push("setor");
     return plan;
   }
   function assistantPlanHtml(plan) {
-    if(plan.missing.length)return '<strong>Preciso de mais informações</strong><p>Para continuar, informe: <b>'+esc(plan.missing.join(", "))+'</b>.</p><p>Você pode responder naturalmente, por exemplo: “produto P400, 5 operadores, setor Montagem”.</p>';
+    if(plan.missing.length)return '<strong>Preciso de mais informações</strong><p>Para continuar, informe: <b>'+esc(plan.missing.join(", "))+'</b>.</p><p>Você pode responder naturalmente, por exemplo: “produto P400-8, 5 operadores, setor Montagem”.</p>';
     const labels={create_scenario:"Criar simulação produtiva",create_study:"Criar estudo de capacidade",create_tree_snapshot:"Criar árvore produtiva derivada"},details=[['Produto',plan.productCode+' · '+plan.productName]];
     if(plan.action==="create_scenario")details.push(['Equipe',plan.operatorCount+' operadores'],['Setor',plan.sector]);
     details.push(['Efeito',plan.action==="create_tree_snapshot"?'Cria uma fotografia rastreável; não altera o roteiro oficial':'Cria um registro novo; não altera estruturas oficiais']);
@@ -2203,14 +2268,45 @@
     return '<strong>Ação concluída com segurança</strong><p>'+esc(result.name||"Registro criado")+' foi criado e sincronizado na versão '+fmt(data.version)+'.</p>'+extra+'<p class="assistant-source">Autoria: '+esc(currentUser.name||currentUser.email)+' · auditoria registrada pelo Atlas Quantum.</p>';
   }
   async function assistantCommand(question) {
-    const query=normalizedKey(question);
-    if(assistantPending){
-      if(query==="CONFIRMAR"||query==="CONFIRMO"||query.includes("PODE EXECUTAR"))return executeAssistantPending();
-      if(query==="CANCELAR"||query==="CANCELE"||query.includes("NAO EXECUTAR")){assistantPending=null;return '<strong>Ação cancelada</strong><p>Nenhum dado foi alterado.</p>';}
-      const revised=assistantMutationPlan(question,assistantPending);if(revised){assistantPending=revised;return assistantPlanHtml(revised);}
+    const {q,view,explicit,target}=assistantIntent(question);
+    if(view)return assistantNavigate(view);
+    if(/^(EM QUE TELA ESTOU|ONDE ESTOU|QUAL A TELA ATUAL)$/.test(q))return "<p>Você está em "+esc(NAV.find(item=>item[0]===ui.view)?.[2]||"EAP")+".</p>";
+    if(explicit||/^(OI|OLA|AJUDA|OBRIGAD|VALEU|BOM DIA|BOA TARDE|BOA NOITE|ATLAS)/.test(q))assistantPending=null;
+    if(/^(CANCELAR|CANCELE|CANCELA|NAO|DESISTI|ESQUECA|DEIXA PRA LA)\b/.test(q)&&assistantPending){
+      assistantPending=null;
+      return '<p>Cancelei o pedido. Nenhum dado foi alterado.</p>';
     }
-    const plan=assistantMutationPlan(question);if(plan){assistantPending=plan;return assistantPlanHtml(plan);}
-    return assistantAnswer(question);
+    if(!question.includes("?")&&/^(SIM|CONFIRMAR|CONFIRMO|CONFIRMAR E EXECUTAR|PODE EXECUTAR|SIM PODE EXECUTAR)$/.test(q)){
+      return assistantPending?executeAssistantPending():'<p>Não há nenhum pedido aguardando confirmação.</p>';
+    }
+    if(/\b(?:NAO|NUNCA|SEM)\b.*\b(?:ABR\w+|DIRECION\w+|LEV\w+|EXECUT\w+|CRI\w+|CONFIRM\w+|SALV\w+)\b/.test(q)){
+      assistantPending=null;return '<p>Tudo bem, não executei nenhuma ação.</p>';
+    }
+    if(explicit&&target&&!/^(QUAL|QUAIS|QUANTO|COMO FUNCIONA|POR QUE|EXPLIQUE|ANALISE)\b/.test(q)){
+      const term=target.replace(/^(?:CADASTRO DE |PRODUTO |RECURSO |OPERADOR |OPERACAO |EMPRESA )/,"");
+      const results=globalSearchItems(term).filter(item=>item.kind!=="module");
+      const exact=results.filter(item=>normalizedKey(item.title)===term);
+      if(exact.length===1)return assistantNavigate(exact[0].view,exact[0].kind==="entity"?exact[0]:null);
+      if(results.length)return assistantChoices("Qual destes você quer abrir?",results.slice(0,3).map(item=>[item.title,"Abra "+item.title]));
+      return assistantChoices("Não encontrei esse destino entre os seus acessos. Qual tela você procura?",[["Gêmeo Digital","Abrir Gêmeo Digital"],["Painel","Abrir painel"]]);
+    }
+    if(/^(OI|OLA|BOM DIA|BOA TARDE|BOA NOITE|ATLAS|AJUDA|O QUE VOCE (FAZ|PODE FAZER))$/.test(q))
+      return assistantChoices("Olá! Posso abrir uma tela, consultar a produção ou preparar um estudo. Por onde começamos?",[["Gêmeo Digital","Abra o Gêmeo Digital"],["Resumo","Resumo executivo"],["Novo estudo","Crie um estudo"]]);
+    if(/^(OBRIGAD[OA]|VALEU|PERFEITO)$/.test(q))return '<p>Por nada! Se quiser continuar, é só perguntar.</p>';
+    const previous=renderCache;
+    renderCache=newRenderCache();
+    try{
+      const plan=assistantMutationPlan(question);
+      if(plan){assistantPending=plan;return assistantPlanHtml(plan);}
+      if(assistantPending&&!/^(QUAL|QUAIS|COMO|MOSTRE|IDENTIFIQUE|COMPARE|QUANTO|ANALISE|RESUMO|RELATORIO)\b/.test(q)){
+        const revised=assistantMutationPlan(question,assistantPending);
+        if(["productId","sector","operatorCount"].some(key=>revised[key]!==assistantPending[key])){
+          assistantPending=revised;return assistantPlanHtml(revised);
+        }
+      }
+      assistantPending=null;
+      return assistantAnswer(question);
+    }finally{renderCache=previous;}
   }
   function downloadAssistantEfficiency() {
     const productIds=new Set(assistantAllowedProducts().map(item=>item.id)),rows=(state.production||[]).filter(item=>productIds.has(item.productId)),header=["Data","Produto","Planejado","Realizado","Eficiência (%)"],data=rows.map(item=>{const product=state.products.find(candidate=>candidate.id===item.productId),planned=Number(item.planned||0),realized=Number(item.realized||0);return[item.date||"",product?.code||item.productId,planned,realized,planned?(realized/planned*100).toFixed(2):""];});
@@ -2220,21 +2316,27 @@
   function renderAssistantHistory() {
     const container=$("#ai-assistant-messages");if(!container)return;
     container.innerHTML=assistantHistory.map(message=>'<article class="assistant-message '+message.role+'"><span>'+(message.role==="user"?"VOCÊ":"ATLAS QUANTUM")+'</span><div>'+message.html+'</div>'+(message.role==="assistant"?'<button data-copy-assistant="'+message.id+'">Copiar</button>':'')+'</article>').join('');
+    const last=container.lastElementChild;
+    container.querySelectorAll(".assistant-action-buttons").forEach(group=>{
+      if(group.querySelector("[data-assistant-confirm]")&&(!assistantPending||!last.contains(group)))group.remove();
+    });
     container.scrollTop=container.scrollHeight;
   }
   function setAssistantState(next,label){
     const assistant=$("#ai-assistant"),status=$("#ai-assistant-status span");if(assistant)assistant.dataset.state=next;if(status)status.textContent=label||({waiting:"Aguardando sua pergunta",analyzing:"Analisando o contexto produtivo",thinking:"Processando dados e relações",responding:"Preparando a resposta",concluded:"Análise concluída",error:"Não foi possível concluir a análise"}[next]||next);
     $$('[data-bot]').forEach(bot=>bot.dataset.state=next);
   }
-  const assistantDelay=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
+  let assistantBusy=false;
   async function askAssistant(question) {
-    if(!question.trim())return;
+    if(!question.trim()||assistantBusy)return;
+    assistantBusy=true;
     try{
-      setAssistantState("analyzing");assistantHistory.push({id:uid("msg"),role:"user",html:'<p>'+esc(question)+'</p>'});renderAssistantHistory();await assistantDelay(220);
-      setAssistantState("thinking");const answer=await assistantCommand(question);await assistantDelay(420);
-      setAssistantState("responding");assistantHistory.push({id:uid("msg"),role:"assistant",html:answer});assistantHistory=assistantHistory.slice(-30);sessionStorage.setItem("eap-assistant-history",JSON.stringify(assistantHistory));renderAssistantHistory();await assistantDelay(360);
+      setAssistantState("analyzing");assistantHistory.push({id:uid("msg"),role:"user",html:'<p>'+esc(question)+'</p>'});renderAssistantHistory();
+      setAssistantState("thinking");const answer=await assistantCommand(question);
+      setAssistantState("responding");assistantHistory.push({id:uid("msg"),role:"assistant",html:answer});assistantHistory=assistantHistory.slice(-30);renderAssistantHistory();try{sessionStorage.setItem("eap-assistant-history",JSON.stringify(assistantHistory));}catch{}
       setAssistantState("concluded");setTimeout(()=>setAssistantState("waiting"),1100);
     }catch(error){setAssistantState("error");assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Não consegui concluir esta análise.</strong><p>"+esc(error.message||"Revise os dados e tente novamente.")+"</p>"});renderAssistantHistory();setTimeout(()=>setAssistantState("waiting"),1800);}
+    finally{assistantBusy=false;}
   }
   function initAssistant() {
     if ($("#ai-assistant")?.dataset.bound) return;
@@ -2242,9 +2344,9 @@
     try{assistantHistory=JSON.parse(sessionStorage.getItem("eap-assistant-history")||"[]").map(message=>({...message,html:String(message.html||"").replace(/Assistente\s+(?:Anal.tica\s+)?EAP/gi,"Atlas Quantum")}));sessionStorage.setItem("eap-assistant-history",JSON.stringify(assistantHistory));}catch{assistantHistory=[];}
     $("#ai-assistant-button")?.addEventListener("click",()=>{const assistant=$("#ai-assistant"),opening=!assistant.classList.contains("open");setAssistantOpen(opening);renderAssistantHistory();if(opening){setAssistantState("analyzing","Reconhecendo o ambiente atual");setTimeout(()=>setAssistantState("waiting"),650);}});
     $("#ai-assistant-close")?.addEventListener("click",()=>{setAssistantOpen(false);setAssistantState("waiting");});
-    $("#ai-assistant-form")?.addEventListener("submit",event=>{event.preventDefault();const input=$("#ai-assistant-input"),value=input.value;input.value="";askAssistant(value);});
+    $("#ai-assistant-form")?.addEventListener("submit",event=>{event.preventDefault();if(assistantBusy)return;const input=$("#ai-assistant-input"),value=input.value;input.value="";askAssistant(value);});
     document.addEventListener("click",event=>{const suggestion=event.target.closest("[data-assistant-suggestion]");if(suggestion)askAssistant(suggestion.dataset.assistantSuggestion);const copy=event.target.closest("[data-copy-assistant]");if(copy){const message=assistantHistory.find(item=>item.id===copy.dataset.copyAssistant);navigator.clipboard?.writeText(message?message.html.replace(/<[^>]+>/g," "):"");toast("Resposta copiada.","success");}if(event.target.closest("[data-assistant-confirm]"))askAssistant("CONFIRMAR");if(event.target.closest("[data-assistant-cancel]"))askAssistant("CANCELAR");if(event.target.closest("[data-assistant-download='efficiency']"))downloadAssistantEfficiency();});
-    if(!assistantHistory.length)assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Olá! Sou Atlas Quantum.</strong><p>Analiso a estrutura produtiva e executo ações autorizadas no EAP. Posso criar estudos, simulações e árvores derivadas, comparar cenários, localizar gargalos, operadores disponíveis, metas pendentes e recursos ociosos.</p><p>Antes de qualquer gravação, mostrarei o plano e pedirei sua confirmação.</p>"});setAssistantState("waiting");
+    if(!assistantHistory.length)assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Olá! Sou Atlas Quantum.</strong><p>Para começar, diga “me leve ao Gêmeo Digital” ou pergunte “qual a capacidade do P400-8?”. Depois, pode perguntar “e o gargalo?” sem repetir o código.</p><p>Antes de qualquer gravação, mostrarei o plano e pedirei sua confirmação.</p>"});setAssistantState("waiting");
   }
   function setAssistantOpen(open){
     const assistant=$("#ai-assistant"),button=$("#ai-assistant-button");
