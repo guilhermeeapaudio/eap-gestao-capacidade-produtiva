@@ -32,3 +32,22 @@ html:has(.entry:not([hidden])),body:has(.entry:not([hidden])){overflow:hidden}
 .entry-beams{opacity:.2;mix-blend-mode:screen}.entry-particles{opacity:.9;mix-blend-mode:screen}.entry-noise{opacity:.045}
 @keyframes entry-cosmic-flow{0%{transform:translate3d(-.6%,.2%,0) scale(1.006);background-position:49% 57%}50%{transform:translate3d(.45%,-.35%,0) scale(1.012);background-position:51% 59%}100%{transform:translate3d(.8%,.15%,0) scale(1.008);background-position:50% 58%}}
 @media(prefers-reduced-motion:reduce){.entry:after{animation:none;transform:none;opacity:.12}.entry-beams{opacity:.08}}
+
+/* A confirmação de acesso substitui o formulário inclusive durante a animação. */
+#entry:has(> #entry-welcome:not([hidden])) > :is(.entry-layout,.entry-footer){
+  display:none;
+}
+#entry-welcome{
+  position:fixed;
+  background:radial-gradient(ellipse at center,#1b1d21,var(--entry-bg) 75%);
+  backdrop-filter:none;
+  padding:24px 16px;
+  overflow:auto;
+  align-content:safe center;
+  grid-template-columns:minmax(0,1fr);
+  overflow-wrap:anywhere;
+}
+#entry-welcome .entry-welcome-line{max-width:100%}
+@media(prefers-reduced-motion:reduce){
+  #entry-welcome{animation:none}
+}
