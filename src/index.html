@@ -113,6 +113,12 @@
   </button>
   <aside id="ai-assistant" class="ai-assistant" aria-label="Atlas Quantum" hidden>
     <header><div><span class="eap-bot bot-panel" data-bot data-state="waiting" aria-hidden="true"><span class="bot-antenna"><i></i></span><span class="bot-head"><i class="bot-ear left"></i><i class="bot-ear right"></i><span class="bot-visor"><i class="bot-eye left"></i><i class="bot-eye right"></i><i class="bot-mouth"></i></span></span><span class="bot-neck"></span><span class="bot-body"><i class="bot-core"></i><i class="bot-arm left"></i><i class="bot-arm right"></i></span></span><div><strong>Atlas Quantum</strong><small>Avatar 3D · dados produtivos oficiais</small></div></div><button id="ai-assistant-close" type="button" aria-label="Fechar Atlas Quantum">×</button></header>
+    <div class="atlas-tabs" role="group" aria-label="Conversas do Atlas">
+      <button type="button" id="atlas-current">Conversa atual</button>
+      <button type="button" id="atlas-history">Histórico</button>
+      <button type="button" id="atlas-new">+ Nova</button>
+    </div>
+    <small id="atlas-storage-error" role="alert" hidden>Não foi possível salvar o histórico neste navegador.</small>
     <div id="ai-assistant-status" class="ai-assistant-status"><i></i><span>Aguardando sua pergunta</span></div>
     <div class="ai-assistant-suggestions"><button data-assistant-suggestion="Identifique os principais gargalos da produção">Gargalos</button><button data-assistant-suggestion="Mostre quais produtos não possuem quantidade planejada cadastrada">Quantidades pendentes</button><button data-assistant-suggestion="Identifique recursos com capacidade ociosa">Recursos ociosos</button></div>
     <div id="ai-assistant-messages" class="ai-assistant-messages" aria-live="polite"></div>

@@ -330,77 +330,84 @@
   }
 
   function startEntryParticles() {
-    const canvas = $("#entry-particles");
-    if (!canvas || DEVICE_PROFILE.lowPower || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
-    const context = canvas.getContext("2d", {alpha:true}), particles = [];
-    let frame, width = 0, height = 0, ratio = 1, lastPaint = 0;
-    const randomNormal = () => {
-      let first = 0, second = 0;
-      while (!first) first = Math.random();
-      while (!second) second = Math.random();
-      return Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * second);
-    };
-    function resize() {
-      ratio = Math.min(devicePixelRatio || 1, DEVICE_PROFILE.canvasRatio); width = innerWidth; height = innerHeight;
-      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); canvas.style.width = width + "px"; canvas.style.height = height + "px"; context.setTransform(ratio,0,0,ratio,0,0);
-      createParticles();
+    const canvas=$("#entry-particles"),motion=matchMedia("(prefers-reduced-motion: reduce)");
+    const ctx=canvas?.getContext("2d",{alpha:true});
+    if(!ctx)return ()=>{};
+    const light=DEVICE_PROFILE.lowPower, tau=Math.PI*2;
+    let width,height,count,frame,last=0,time=0,px=0,py=0,x=0,y=0;
+    // Normalized positions survive resizes. Each layer follows the same luminous current.
+    const grains=Array.from({length:light?360:1100},(_,i)=>{
+      const depth=(i%3+Math.random())/3;
+      return {u:Math.random(),band:i%2,depth,phase:Math.random()*tau,
+        spread:(Math.random()+Math.random()+Math.random()-1.5)*(.045+depth*.1),
+        speed:.009+depth*.028+Math.random()*.006,
+        radius:.38+depth*depth*1.1,alpha:.11+depth*.4,soft:i%29===0};
+    });
+    const halo=document.createElement("canvas");
+    halo.width=halo.height=48;
+    const brush=halo.getContext("2d"),gradient=brush.createRadialGradient(24,24,0,24,24,24);
+    gradient.addColorStop(0,"#fff");gradient.addColorStop(.35,"#ffffff70");gradient.addColorStop(1,"#ffffff00");
+    brush.fillStyle=gradient;brush.fillRect(0,0,48,48);
+    function resize(){
+      width=canvas.parentElement.clientWidth||innerWidth;
+      height=canvas.parentElement.clientHeight||innerHeight;
+      const scale=Math.min(devicePixelRatio||1,DEVICE_PROFILE.canvasRatio,Math.sqrt((light?1100000:2800000)/(width*height)));
+      canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
+      ctx.setTransform(scale,0,0,scale,0,0);
+      count=Math.min(grains.length,Math.round(width*(light?.32:.78)));
     }
-    function createParticles() {
-      particles.length = 0;
-      const mobile = width < 900, total = Math.min(mobile ? 180 : DEVICE_PROFILE.particleCount, DEVICE_PROFILE.particleCount);
-      for(let index=0;index<total;index++){
-        const depth=Math.pow(Math.random(),.82), band=index%2, direction=band ? -1 : 1;
-        const spread=(mobile?.075:.07)*height, offset=Math.max(-2.15,Math.min(2.15,randomNormal()))*spread;
-        particles.push({
-          x:Math.random()*(width+80)-40,
-          band,
-          direction,
-          offset,
-          depth,
-          phase:Math.random()*Math.PI*2,
-          drift:.035+depth*.12+Math.random()*.035,
-          wave:3+depth*14+Math.random()*7,
-          size:.22+depth*1.42,
-          alpha:.035+depth*.245,
-          kind:index%19===0?"flake":index%23===0?"star":"grain"
-        });
-      }
+    function wave(u,band){
+      return .64+.058*band-(.49-.14*band)*u*u+
+        .026*Math.sin(5.3*u-time*.46+band*2)+.012*Math.sin(10*u-time*.29+band);
     }
-    function drawParticle(particle,x,y,alpha,rotation=0){
-      const shade=Math.round(112+particle.depth*104), finalAlpha=Math.max(0,alpha);
-      context.fillStyle="rgba("+shade+","+shade+","+(shade+Math.round(particle.depth*5))+","+finalAlpha+")";
-      if(particle.kind==="flake"){
-        context.save(); context.translate(x,y); context.rotate(rotation); context.beginPath();
-        const radius=particle.size*1.85; context.moveTo(-radius*.85,-radius*.25); context.lineTo(radius*.7,-radius*.55); context.lineTo(radius*.42,radius*.68); context.lineTo(-radius*.55,radius*.38); context.closePath(); context.fill(); context.restore();
-      }else{
-        context.beginPath();context.arc(x,y,particle.size,0,Math.PI*2);context.fill();
-        if(particle.kind==="star" && finalAlpha>.08){
-          context.fillStyle="rgba(212,212,216,"+(finalAlpha*.12)+")";context.beginPath();context.arc(x,y,particle.size*3.4,0,Math.PI*2);context.fill();
+    function draw(now){
+      frame=requestAnimationFrame(draw);
+      if(last&&now-last<(light?39:16))return;
+      const dt=last?Math.min(.08,(now-last)/1000):0;
+      time+=dt;last=now;
+      const ease=1-Math.exp(-dt*3);
+      x+=(px-x)*ease;y+=(py-y)*ease;
+      ctx.clearRect(0,0,width,height);
+      for(let band=0;band<2;band++){
+        ctx.beginPath();
+        for(let i=-2;i<=82;i++){
+          const u=i/80;
+          ctx.lineTo(u*width+x*5,height*wave(u,band)+y*4);
+        }
+        const shine=ctx.createLinearGradient(0,0,width,0);
+        const center=.54+.31*Math.sin(.33*time+band*2);
+        shine.addColorStop(0,"#ffffff00");shine.addColorStop(center,"#fff");shine.addColorStop(1,"#ffffff38");
+        ctx.strokeStyle=shine;
+        for(const size of [24,9,3,1]){
+          ctx.lineWidth=size;ctx.globalAlpha=.26/Math.sqrt(size);ctx.stroke();
         }
       }
-    }
-    function draw(now) {
-      if(document.visibilityState==="visible"&&now-lastPaint>=DEVICE_PROFILE.motionFrameMs){
-      const elapsed=lastPaint?Math.min(2.2,(now-lastPaint)/16.67):1,time=now*.001;lastPaint=now; context.clearRect(0,0,width,height);
-      particles.forEach(particle=>{
-        particle.x+=particle.drift*particle.direction*(.72+particle.depth)*elapsed;
-        if(particle.direction>0 && particle.x>width+28) particle.x=-28;
-        if(particle.direction<0 && particle.x<-28) particle.x=width+28;
-        const baseY=height*(particle.band ? (width<900?.79:.82) : (width<900?.17:.15));
-        const longWave=Math.sin((particle.x/Math.max(width,1))*Math.PI*2.1+particle.phase+time*(particle.band?-.09:.075))*particle.wave;
-        const crossWave=Math.cos((particle.x/Math.max(width,1))*Math.PI*4.2-particle.phase+time*.055)*particle.wave*.38;
-        const floatY=Math.sin(time*(.12+particle.depth*.08)+particle.phase)*(.7+particle.depth*2.8);
-        const floatX=Math.cos(time*.1+particle.phase)*(.25+particle.depth*.7);
-        const y=baseY+particle.offset+longWave+crossWave+floatY;
-        const edge=Math.min(1,Math.max(0,(particle.x+30)/75),Math.max(0,(width+30-particle.x)/75));
-        const twinkle=.68+.2*Math.sin(time*(.28+particle.depth*.22)+particle.phase)+.12*Math.sin(time*.67+particle.phase*1.7);
-        drawParticle(particle,particle.x+floatX,y,particle.alpha*twinkle*edge,time*.075+particle.phase);
-      });
+      ctx.fillStyle="#fff";
+      for(let i=0;i<count;i++){
+        const p=grains[i],d=p.depth;
+        p.u=(p.u+dt*p.speed*(1+.1*Math.sin(time*.54+p.phase)))%1;
+        const u=p.u*1.14-.07;
+        const cx=u*width+x*d*16+3*Math.sin(time*.7+p.phase);
+        const cy=height*(wave(u,p.band)+p.spread*(.84+.23*Math.sin(7*u-time*.62+p.phase)))+y*d*12+Math.sin(p.phase+time*.83)*d*6;
+        ctx.globalAlpha=p.alpha*Math.min(1,p.u*15,(1-p.u)*15);
+        const r=p.radius;
+        if(p.soft){const size=r*13;ctx.drawImage(halo,cx-size/2,cy-size/2,size,size);}
+        else {ctx.beginPath();ctx.arc(cx,cy,r,0,tau);ctx.fill();}
       }
-      frame=requestAnimationFrame(draw);
     }
-    addEventListener("resize",resize,{passive:true}); resize(); frame=requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(frame); removeEventListener("resize",resize); context.clearRect(0,0,width,height); };
+    function point(event){px=event.clientX/innerWidth-.5;py=event.clientY/innerHeight-.5;}
+    function sync(){
+      cancelAnimationFrame(frame);last=0;
+      if(!motion.matches&&!document.hidden)frame=requestAnimationFrame(draw);
+    }
+    resize();sync();
+    addEventListener("resize",resize);addEventListener("pointermove",point,{passive:true});
+    document.addEventListener("visibilitychange",sync);motion.addEventListener("change",sync);
+    return ()=>{
+      cancelAnimationFrame(frame);removeEventListener("resize",resize);removeEventListener("pointermove",point);
+      document.removeEventListener("visibilitychange",sync);motion.removeEventListener("change",sync);
+      canvas.width=canvas.height=1;
+    };
   }
 
   function themeById(id) { return THEME_OPTIONS.find(theme => theme.id === id) || THEME_OPTIONS.find(theme => theme.id === DEFAULT_APPEARANCE.theme); }
@@ -2313,7 +2320,116 @@
     saveRows("Relatório de eficiência",[header,...data]);
   }
 
+  // O histórico guarda texto, nunca botões executáveis ou planos pendentes.
+  let atlasPrefix="", atlasThread="", atlasPane="current";
+  function atlasPlainText(html){
+    const template=document.createElement("template");
+    template.innerHTML=String(html||"");
+    template.content.querySelectorAll("button").forEach(button=>button.remove());
+    for(const node of template.content.querySelectorAll("p,li,div,span,strong,br,small,b")){
+      node.after(node.matches("small,b,strong")?" ":"\n");
+    }
+    return template.content.textContent.replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+  }
+  function storeAtlasThread(key,messages,legacy=false){
+    if(!atlasPrefix)throw Error("Conta ausente");
+    const first=messages.findIndex(m=>m.role==="user");
+    if(first<0)return;
+    const rows=messages.slice(legacy?0:first).map(m=>({
+      role:m.role==="user"?"user":"assistant",
+      text:m.plain??(m.plain=atlasPlainText(m.html))
+    }));
+    localStorage.setItem(atlasPrefix+key,JSON.stringify({updated:Date.now(),legacy,rows}));
+  }
+  function saveAtlasConversation(){
+    try{
+      storeAtlasThread(atlasThread,assistantHistory);
+      $("#atlas-storage-error").hidden=true;
+    }catch{
+      $("#atlas-storage-error").hidden=false;
+    }
+  }
+  function startAtlasConversation(){
+    atlasThread=uid("chat");
+    assistantPending=null;
+    assistantContext.productId=null;
+    assistantContext.operationId=null;
+    assistantHistory=[];
+    $("#ai-assistant-input").value="";
+    setAssistantState("waiting");
+    showAtlasPane("current");
+  }
+  function showAtlasPane(pane,record){
+    atlasPane=pane;
+    const panel=$("#ai-assistant"),container=$("#ai-assistant-messages");
+    panel.dataset.pane=pane;
+    $("#atlas-current").setAttribute("aria-pressed",String(pane==="current"));
+    $("#atlas-history").setAttribute("aria-pressed",String(pane!=="current"));
+    $("#atlas-history").textContent=pane==="read"?"‹ Histórico":"Histórico";
+    container.replaceChildren();
+    if(pane==="current"){
+      renderAssistantHistory();
+      if(panel.classList.contains("open"))$("#ai-assistant-input").focus();
+      return;
+    }
+    if(pane==="read"){
+      container.innerHTML='<strong>Somente leitura</strong>'+record.rows.map(row=>
+        '<article class="assistant-message '+(row.role==="user"?'user':'assistant')+'"><span>'+
+        (row.role==="user"?'VOCÊ':'ATLAS QUANTUM')+'</span><div>'+esc(row.text)+'</div></article>').join("");
+    }else{
+      const threads=[];
+      let failed=!atlasPrefix;
+      try{
+        if(atlasPrefix)for(let i=0;i<localStorage.length;i++){
+          const key=localStorage.key(i);
+          if(!key?.startsWith(atlasPrefix)||key===atlasPrefix+atlasThread)continue;
+          try{
+            const item=JSON.parse(localStorage.getItem(key));
+            if(item?.rows?.length)threads.push(item);
+          }catch{failed=true;}
+        }
+      }catch{failed=true;}
+      container.innerHTML='<small>Conversas anteriores desta conta neste navegador.</small>';
+      for(const item of threads.sort((a,b)=>b.updated-a.updated)){
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="atlas-thread";
+        const title=item.rows.find(row=>row.role==="user")?.text||"Conversa anterior";
+        button.innerHTML='<strong>'+esc(title.slice(0,100))+(title.length>100?'…':'')+'</strong><small>'+
+          (item.legacy?"Recuperada da sessão anterior":new Date(item.updated).toLocaleString("pt-BR"))+' · '+item.rows.length+' mensagens</small>';
+        button.onclick=()=>showAtlasPane("read",item);
+        container.append(button);
+      }
+      if(failed||!threads.length){
+        const notice=document.createElement("p");
+        notice.textContent=failed?"Não foi possível acessar todo o histórico local.":"Ainda não há conversas anteriores.";
+        container.append(notice);
+      }
+    }
+    container.scrollTop=0;
+  }
+  function initAtlasArchive(){
+    const account=currentUser.id||currentUser.email?.trim().toLowerCase();
+    atlasPrefix=account?"eap-atlas:v1:"+encodeURIComponent(account)+":":"";
+    try{
+      const old=sessionStorage.getItem("eap-assistant-history");
+      if(old&&atlasPrefix){
+        const messages=JSON.parse(old);
+        if(Array.isArray(messages)){
+          storeAtlasThread("legacy-"+(messages[0]?.id||uid("chat")),messages,true);
+          sessionStorage.removeItem("eap-assistant-history");
+        }
+      }
+    }catch{ $("#atlas-storage-error").hidden=false; }
+    $("#atlas-current").onclick=()=>showAtlasPane("current");
+    $("#atlas-history").onclick=()=>showAtlasPane("history");
+    $("#atlas-new").onclick=()=>{if(!assistantBusy)startAtlasConversation();};
+    window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
+    startAtlasConversation();
+  }
+
   function renderAssistantHistory() {
+    if(atlasPane!=="current")return;
     const container=$("#ai-assistant-messages");if(!container)return;
     container.innerHTML=assistantHistory.map(message=>'<article class="assistant-message '+message.role+'"><span>'+(message.role==="user"?"VOCÊ":"ATLAS QUANTUM")+'</span><div>'+message.html+'</div>'+(message.role==="assistant"?'<button data-copy-assistant="'+message.id+'">Copiar</button>':'')+'</article>').join('');
     const last=container.lastElementChild;
@@ -2328,25 +2444,24 @@
   }
   let assistantBusy=false;
   async function askAssistant(question) {
-    if(!question.trim()||assistantBusy)return;
-    assistantBusy=true;
+    if(atlasPane!=="current"||!question.trim()||assistantBusy)return;
+    assistantBusy=true;$("#atlas-new").disabled=true;
     try{
-      setAssistantState("analyzing");assistantHistory.push({id:uid("msg"),role:"user",html:'<p>'+esc(question)+'</p>'});renderAssistantHistory();
+      setAssistantState("analyzing");assistantHistory.push({id:uid("msg"),role:"user",html:'<p>'+esc(question)+'</p>'});saveAtlasConversation();renderAssistantHistory();
       setAssistantState("thinking");const answer=await assistantCommand(question);
-      setAssistantState("responding");assistantHistory.push({id:uid("msg"),role:"assistant",html:answer});assistantHistory=assistantHistory.slice(-30);renderAssistantHistory();try{sessionStorage.setItem("eap-assistant-history",JSON.stringify(assistantHistory));}catch{}
+      setAssistantState("responding");assistantHistory.push({id:uid("msg"),role:"assistant",html:answer});renderAssistantHistory();
       setAssistantState("concluded");setTimeout(()=>setAssistantState("waiting"),1100);
     }catch(error){setAssistantState("error");assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Não consegui concluir esta análise.</strong><p>"+esc(error.message||"Revise os dados e tente novamente.")+"</p>"});renderAssistantHistory();setTimeout(()=>setAssistantState("waiting"),1800);}
-    finally{assistantBusy=false;}
+    finally{assistantBusy=false;$("#atlas-new").disabled=false;saveAtlasConversation();}
   }
   function initAssistant() {
     if ($("#ai-assistant")?.dataset.bound) return;
     if ($("#ai-assistant")) $("#ai-assistant").dataset.bound = "true";
-    try{assistantHistory=JSON.parse(sessionStorage.getItem("eap-assistant-history")||"[]").map(message=>({...message,html:String(message.html||"").replace(/Assistente\s+(?:Anal.tica\s+)?EAP/gi,"Atlas Quantum")}));sessionStorage.setItem("eap-assistant-history",JSON.stringify(assistantHistory));}catch{assistantHistory=[];}
+    initAtlasArchive();
     $("#ai-assistant-button")?.addEventListener("click",()=>{const assistant=$("#ai-assistant"),opening=!assistant.classList.contains("open");setAssistantOpen(opening);renderAssistantHistory();if(opening){setAssistantState("analyzing","Reconhecendo o ambiente atual");setTimeout(()=>setAssistantState("waiting"),650);}});
     $("#ai-assistant-close")?.addEventListener("click",()=>{setAssistantOpen(false);setAssistantState("waiting");});
-    $("#ai-assistant-form")?.addEventListener("submit",event=>{event.preventDefault();if(assistantBusy)return;const input=$("#ai-assistant-input"),value=input.value;input.value="";askAssistant(value);});
+    $("#ai-assistant-form")?.addEventListener("submit",event=>{event.preventDefault();if(assistantBusy||atlasPane!=="current")return;const input=$("#ai-assistant-input"),value=input.value;input.value="";askAssistant(value);});
     document.addEventListener("click",event=>{const suggestion=event.target.closest("[data-assistant-suggestion]");if(suggestion)askAssistant(suggestion.dataset.assistantSuggestion);const copy=event.target.closest("[data-copy-assistant]");if(copy){const message=assistantHistory.find(item=>item.id===copy.dataset.copyAssistant);navigator.clipboard?.writeText(message?message.html.replace(/<[^>]+>/g," "):"");toast("Resposta copiada.","success");}if(event.target.closest("[data-assistant-confirm]"))askAssistant("CONFIRMAR");if(event.target.closest("[data-assistant-cancel]"))askAssistant("CANCELAR");if(event.target.closest("[data-assistant-download='efficiency']"))downloadAssistantEfficiency();});
-    if(!assistantHistory.length)assistantHistory.push({id:uid("msg"),role:"assistant",html:"<strong>Olá! Sou Atlas Quantum.</strong><p>Para começar, diga “me leve ao Gêmeo Digital” ou pergunte “qual a capacidade do P400-8?”. Depois, pode perguntar “e o gargalo?” sem repetir o código.</p><p>Antes de qualquer gravação, mostrarei o plano e pedirei sua confirmação.</p>"});setAssistantState("waiting");
   }
   function setAssistantOpen(open){
     const assistant=$("#ai-assistant"),button=$("#ai-assistant-button");
@@ -2354,7 +2469,7 @@
     document.body.classList.toggle("atlas-open",Boolean(open));
     button?.setAttribute("aria-expanded",String(Boolean(open)));
     assistant?.setAttribute("aria-hidden",String(!open));
-    if(open)setTimeout(()=>$("#ai-assistant-input")?.focus(),180);
+    if(open&&atlasPane==="current")setTimeout(()=>$("#ai-assistant-input")?.focus(),180);
   }
 
   function tablePreferenceKey(id){return "eap-table:"+String(currentUser.email||"guest").toLowerCase()+":"+id;}

@@ -372,7 +372,8 @@ main{min-height:540px}
 .nameLeader[hidden]{display:none}
 
 
-#view.expanded{position:fixed;inset:0;z-index:9}
+.shell:has(#view.expanded){position:relative;overflow:hidden}
+#view.expanded{position:absolute;inset:0;min-height:0;z-index:9}
 
 #expand{font-size:22px}
 
@@ -1048,3 +1049,30 @@ aside #livePost{padding:10px 12px;background:var(--raised);border-radius:10px;ma
 .postSettings[open]{padding-bottom:12px}
 aside .crewHead{margin:10px 0 6px}
 aside #crew{font-size:12px}
+
+/* O passeio ocupa apenas o espaço disponível dentro do módulo. */
+#tourUI:not([hidden]){
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;
+ padding:clamp(6px,1.2vw,18px);box-sizing:border-box;gap:6px;
+}
+#tourUI .tourHead{padding:0;background:none;min-width:0}
+#tourUI .tourHead div{min-width:0;overflow-wrap:anywhere;line-height:1.35}
+#tourUI #tourExit{flex:none;white-space:nowrap}
+#tourUI .tourFoot{position:static;grid-row:4;min-width:0}
+#tourUI #tourPad{position:static;grid-row:3;justify-self:start}
+#tourUI .tourControls{max-width:100%;box-sizing:border-box}
+#tourUI :is(select,option){color:#f1f7ff;background:#182a3d}
+#tourUI #tourPick{min-width:0;max-width:min(45cqw,335px)}
+@container (max-width:520px){
+ #tourUI .tourControls{display:grid;min-width:0;width:100%}
+ #tourUI #tourPick{max-width:100%;width:100%}
+ #tourUI .tourControls{grid-template-columns:1fr minmax(54px,1.4fr) 1fr}
+ #tourUI :is(button,select){padding:0 4px}
+}
+@media(max-height:540px){
+ #tourUI:not([hidden]){padding:5px;gap:3px}
+ #tourUI .tourHead div{padding:6px 10px;gap:1px;font-size:12px}
+ #tourUI #tourIndex{font-size:14px}
+ #tourUI .tourControls{padding:4px}
+ #tourUI :is(button,select){height:31px;font-size:12px}
+}

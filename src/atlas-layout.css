@@ -123,3 +123,20 @@ body.atlas-open .ai-assistant-button {
     border-radius: 18px;
   }
 }
+
+.atlas-tabs { display:flex; flex-wrap:wrap; gap:4px; padding:0 12px 10px; }
+.atlas-tabs button,.atlas-thread {
+  background:transparent; border:1px solid var(--ap-line,#8886); color:inherit;
+  padding:8px 10px; border-radius:10px; font-size:12px; cursor:pointer;
+}
+.atlas-tabs button:hover,.atlas-thread:hover,.atlas-tabs [aria-pressed=true] {
+  background:color-mix(in srgb,currentColor 10%,transparent);
+}
+.atlas-tabs [aria-pressed=true] { font-weight:700; border-color:currentColor; }
+#atlas-new { margin-left:auto; }
+#atlas-storage-error { padding:8px 14px; }
+#ai-assistant:not([data-pane=current]) :is(.ai-assistant-form,.ai-assistant-status,.ai-assistant-suggestions) { display:none!important; }
+#ai-assistant-messages { grid-template-columns:minmax(0,1fr); min-height:0; overflow-wrap:anywhere; }
+.atlas-thread { display:grid; text-align:left; gap:6px; padding:12px; overflow-wrap:anywhere; }
+.atlas-thread small { font-size:11px; }
+#ai-assistant[data-pane=read] .assistant-message>div { white-space:pre-wrap; }
