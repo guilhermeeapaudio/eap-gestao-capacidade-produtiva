@@ -180,6 +180,7 @@
     }catch{}
   }
   function setupPwa(){
+    document.documentElement.classList.toggle("eap-lightweight",DEVICE_PROFILE.lowPower);
     updateConnectionState();addEventListener("online",()=>{updateConnectionState();toast("Conexão restabelecida. Seu trabalho foi preservado; os dados serão sincronizados nas próximas ações.","success");});addEventListener("offline",updateConnectionState);
     addEventListener("load",registerPwaUpdates);
     const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,installButtons=()=>$$('[data-install-app]');
@@ -288,7 +289,7 @@
   function startBeams(canvas, options={}) {
     if (!canvas) return () => {};
     const context=canvas.getContext("2d",{alpha:true}), beams=[];
-    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced=DEVICE_PROFILE.lowPower||matchMedia("(prefers-reduced-motion: reduce)").matches;
     const count=options.count||10, intensity=options.intensity||.5;
     let frame,width=0,height=0,ratio=1,lastPaint=0;
     function createBeam(){return {x:Math.random()*width*1.4-width*.2,y:Math.random()*(height*2.3)-height*1.3,width:34+Math.random()*74,length:height*(1.25+Math.random()*.85),angle:(-42+Math.random()*15)*Math.PI/180,speed:.15+Math.random()*.34,opacity:(.018+Math.random()*.038)*intensity,pulse:Math.random()*Math.PI*2,pulseSpeed:.006+Math.random()*.012,drift:(Math.random()-.5)*.025};}
@@ -317,7 +318,7 @@
   }
 
   function startDashboardVisuals(){
-    const cleanupBeams=startBeams($("#gd-beams-eap"),{count:11,intensity:.62}),frames=new Set(),reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const cleanupBeams=startBeams($("#gd-beams-eap"),{count:11,intensity:.62}),frames=new Set(),reduced=DEVICE_PROFILE.lowPower||matchMedia("(prefers-reduced-motion: reduce)").matches;
     if(!reduced) $$('[data-count]',$('#workspace')).forEach((element,index)=>{
       const final=element.dataset.count||element.textContent,match=final.match(/\d[\d.]*(?:,\d+)?/); if(!match)return;
       const decimals=(match[0].split(",")[1]||"").length,target=Number(match[0].replace(/\./g,"").replace(",",".")); if(!Number.isFinite(target))return;
@@ -330,7 +331,7 @@
 
   function startEntryParticles() {
     const canvas = $("#entry-particles");
-    if (!canvas || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+    if (!canvas || DEVICE_PROFILE.lowPower || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
     const context = canvas.getContext("2d", {alpha:true}), particles = [];
     let frame, width = 0, height = 0, ratio = 1, lastPaint = 0;
     const randomNormal = () => {
@@ -555,7 +556,13 @@
     if(tabs.length<2)return "";
     return '<section class="workspace-switcher" aria-label="'+esc(workspace.label)+'"><div class="workspace-switcher-copy"><span>AMBIENTE INTEGRADO</span><strong>'+esc(workspace.label)+'</strong><small>'+esc(workspace.description)+'</small></div><nav>'+tabs.map(item=>'<button type="button" data-view="'+item[0]+'" class="'+(item[0]===view?'active':'')+'" '+(item[0]===view?'aria-current="page"':'')+'>'+esc(item[1])+'</button>').join('')+'</nav></section>';
   }
+  function newRenderCache(){return {capacity:new Map(),routeValidation:new Map(),activeRoutes:new Map(),visibleProducts:new Map(),visibleOperations:new Map(),capacityOperations:new Map(),resourceDiagnostics:new Map(),alerts:new Map(),indexes:null,productCatalogRecords:null,manufacturingProducts:null,operationalOperators:null};}
   function globalSearchItems(query) {
+    const previous=renderCache;
+    renderCache=newRenderCache();
+    try{return searchCatalog(query)}finally{renderCache=previous}
+  }
+  function searchCatalog(query) {
     const q=normalizedKey(query);if(!q)return [];
     const allowed=new Set([...allowedNavigationIds(),...REQUIRED_NAV_ITEMS]),items=[];
     for(const item of NAV){if(allowed.has(item[0])&&normalizedKey(item[2]).includes(q))items.push({category:"Telas",kind:"screen",view:item[0],icon:item[1],title:item[2],subtitle:activeNavigationGroup(item[0])?.label||"Acesso direto"});}
@@ -720,7 +727,15 @@
   function renderIndexes(){
     if(!renderCache)return null;
     if(!renderCache.indexes){
-      const operationsByRoute=new Map();
+      const operationsByRoute=new Map(),routesByProduct=new Map(),operationsByResource=new Map();
+      for(const route of state.routes||[]){
+        if(!routesByProduct.has(route.productId))routesByProduct.set(route.productId,[]);
+        routesByProduct.get(route.productId).push(route);
+      }
+      for(const op of state.operations||[]){
+        if(!operationsByResource.has(op.resourceId))operationsByResource.set(op.resourceId,[]);
+        operationsByResource.get(op.resourceId).push(op);
+      }
       for(const operation of state.operations||[]){const rows=operationsByRoute.get(operation.routeId)||[];rows.push(operation);operationsByRoute.set(operation.routeId,rows);}
       renderCache.indexes={
         productById:new Map((state.products||[]).map(item=>[item.id,item])),
@@ -728,7 +743,7 @@
         resourceById:new Map((state.resources||[]).map(item=>[item.id,item])),
         centerById:new Map((state.workCenters||[]).map(item=>[item.id,item])),
         operatorById:new Map((state.operators||[]).map(item=>[item.id,item])),
-        operationsByRoute
+        operationsByRoute,routesByProduct,operationsByResource
       };
     }
     return renderCache.indexes;
@@ -834,7 +849,7 @@
     if(!route)return {valid:false,issues:["Roteiro inexistente"],operations:[]};
     if(!["ATIVO","ATIVA"].includes(normalizedKey(route.status))||route.activeInAnalysis===false)issues.push("Roteiro inativo");
     if(!product||!["ATIVO","ATIVA"].includes(normalizedKey(product.status))||product.activeInAnalysis===false)issues.push("Produto inexistente ou inativo");
-    const operations=(indexes?.operationsByRoute.get(route.id)||state.operations||[]).filter(operation=>operation.routeId===route.id&&activeOperation(operation)).sort(compareOperations);
+    const operations=(indexes?(indexes.operationsByRoute.get(route.id)||[]):state.operations||[]).filter(operation=>operation.routeId===route.id&&activeOperation(operation)).sort(compareOperations);
     if(!operations.length)issues.push("Roteiro sem operações ativas");
     for(const operation of operations){
       if(operation.productId!==route.productId){issues.push("Operação incompatível com o produto");continue;}
@@ -845,13 +860,15 @@
     }
     const result={valid:issues.length===0,issues:[...new Set(issues)],operations};if(route&&renderCache)renderCache.routeValidation.set(route.id,result);return result;
   }
-  function activeRoutesFor(productId=null) { const key=productId||"*";if(renderCache?.activeRoutes.has(key))return renderCache.activeRoutes.get(key);const rows=(state.routes||[]).filter(route=>(productId==null||route.productId===productId)&&routeValidation(route).valid);if(renderCache)renderCache.activeRoutes.set(key,rows);return rows; }
+  function activeRoutesFor(productId=null) { const key=productId||"*";if(renderCache?.activeRoutes.has(key))return renderCache.activeRoutes.get(key);const index=renderIndexes();
+    const candidates=index&&productId!=null?(index.routesByProduct.get(productId)||[]):(state.routes||[]);
+    const rows=candidates.filter(route=>(productId==null||route.productId===productId)&&routeValidation(route).valid);if(renderCache)renderCache.activeRoutes.set(key,rows);return rows; }
   function orderedRouteOperations(routeId) { const route=renderIndexes()?.routeById.get(routeId)||(state.routes||[]).find(item=>item.id===routeId),validation=routeValidation(route);return validation.valid?validation.operations:[]; }
   function routeAuditSummary(){const routes=state.routes||[],valid=routes.filter(route=>routeValidation(route).valid),invalidRoutes=routes.filter(route=>!routeValidation(route).valid);return {total:routes.length,valid:valid.length,invalidCount:invalidRoutes.length,invalidRoutes};}
   function visibleProducts() { const key=ui.company||"all";if(renderCache?.visibleProducts.has(key))return renderCache.visibleProducts.get(key);const rows=manufacturingProducts().filter(scoped);if(renderCache)renderCache.visibleProducts.set(key,rows);return rows; }
   function visibleResources() { return state.resources.filter(resource=>activeResource(resource)&&scoped(resource)); }
   function resourceWorkCenter(resource) { return (state.workCenters||[]).find(center=>center.id===resource?.workCenterId); }
-  function resourceLinkedOperations(resource){return (state.operations||[]).filter(operation=>operation.resourceId===resource?.id&&activeOperation(operation));}
+  function resourceLinkedOperations(resource){const index=renderIndexes();return (index?(index.operationsByResource.get(resource?.id)||[]):state.operations||[]).filter(operation=>operation.resourceId===resource?.id&&activeOperation(operation));}
   function resourceOperationNames(resource){return [...new Set(resourceLinkedOperations(resource).map(operation=>String(operation.name||"").trim()).filter(Boolean))];}
   function resourceOperationalUse(resource){const names=resourceOperationNames(resource);return names.length?names.slice(0,4).join(" · ")+(names.length>4?" · +"+(names.length-4)+" outra(s)":""):"Sem operação ativa vinculada ao roteiro oficial";}
   function meaningfulResourceDescription(value){const text=String(value||"").trim();return text&&!/^Nomus\s*[·-]?\s*ID\s*\d+$/i.test(text)&&!/^Descri[cç][aã]o (?:n[aã]o informada|pendente)/i.test(text)?text:"";}
@@ -913,7 +930,7 @@
     const cacheKey=ui.company||"all";if(renderCache?.alerts.has(cacheKey))return renderCache.alerts.get(cacheKey);
     const alerts = [];
     visibleProducts().forEach(p => { const r = productCapacity(p); if (r.demand>0&&r.theoretical < r.demand) alerts.push({level:"Crítico", title:p.code + " abaixo da demanda", cause:"Capacidade teórica de " + fmt(r.theoretical) + " para demanda de " + fmt(r.demand) + ".", impact:"Déficit de " + fmt(r.demand-r.theoretical) + " unidades/dia.", action:"Rebalancear operações ou ampliar disponibilidade.", companyId:p.companyId, entity:p.id}); });
-    visibleOperations().filter(o => !Number(o.seconds)).forEach(o => alerts.push({level:"Atenção",title:o.code + " sem tempo validado",cause:"Operação mantida com ciclo igual a zero.",impact:"Excluída do cálculo de capacidade.",action:"Realizar cronoanálise e validar o ciclo.",companyId:state.products.find(p=>p.id===o.productId)?.companyId,entity:o.id}));
+    visibleOperations().filter(o => !Number(o.seconds)).forEach(o => alerts.push({level:"Atenção",title:o.code + " sem tempo validado",cause:"Operação mantida com ciclo igual a zero.",impact:"Excluída do cálculo de capacidade.",action:"Realizar cronoanálise e validar o ciclo.",companyId:(renderIndexes()?.productById.get(o.productId)||state.products.find(p=>p.id===o.productId))?.companyId,entity:o.id}));
     visibleResources().filter(r => r.status === "Manutenção").forEach(r => alerts.push({level:"Crítico",title:r.name + " em manutenção",cause:"Recurso indisponível para operação normal.",impact:"Risco de interrupção no fluxo.",action:"Definir recurso alternativo ou prazo de liberação.",companyId:r.companyId,entity:r.id}));
     capacityDiagnostics().overloaded.forEach(item=>alerts.push({level:"Crítico",title:item.resource.name+" acima da capacidade efetiva",cause:"Carga calculada de "+pct(item.utilization)+" com base na demanda e nos tempos do roteiro oficial.",impact:"Faltam "+fmt(Math.ceil(item.gapSeconds/60))+" minutos produtivos por dia para atender a carga informada.",action:"Redistribuir operações, ampliar disponibilidade ou simular reforço habilitado.",companyId:item.resource.companyId,entity:item.resource.id}));
     capacityDiagnostics().idle.forEach(item=>alerts.push({level:"Oportunidade",title:item.resource.name+" com capacidade disponível",cause:"Carga calculada de "+pct(item.utilization)+" sobre a disponibilidade efetiva.",impact:"Há cerca de "+fmt(Math.floor(item.idleSeconds/60))+" minutos/dia disponíveis para absorver trabalho.",action:"Avaliar redistribuição de operações compatíveis antes de ampliar recursos.",companyId:item.resource.companyId,entity:item.resource.id}));
@@ -1080,8 +1097,35 @@
     return '<div class="callout warn dependency-guidance"><span>!</span><div><strong>Metas pendentes em '+fmt(rows.length)+' produto(s)</strong><p>Os cálculos de '+esc(context)+' ficam sem comparação de atendimento até o preenchimento. Para habilitar: 1) abra Planejamento e demanda; 2) pesquise o produto; 3) informe a meta desejada; 4) aguarde o indicador “Sincronizado”.</p><button class="btn secondary small" data-view="planning">Abrir Planejamento e demanda</button></div></div>';
   }
 
+  const featureLoads=new Map();
+  function loadFeature(name){
+    const globalName={flow:"EapFlow",reports:"EapReports",excel:"EapExcel"}[name];
+    if(!globalName)return Promise.reject(new Error("Módulo desconhecido"));
+    if(window[globalName])return Promise.resolve(window[globalName]);
+    if(!featureLoads.has(name))featureLoads.set(name,new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="/"+name+".js?v=__EAP_ASSET_VERSION__";
+      script.onerror=()=>{featureLoads.delete(name);script.remove();reject(new Error("Falha ao carregar "+name));};
+      script.onload=()=>window[globalName]?resolve(window[globalName]):script.onerror();
+      document.head.append(script);
+    }));
+    return featureLoads.get(name);
+  }
+  function mountProductionFlow(root,model){
+    root.textContent="Carregando estrutura…";
+    loadFeature("flow").then(()=>{
+      if(root.isConnected)window.EapFlow.mount(root,model,connectionModal);
+    }).catch(()=>{
+      if(!root.isConnected)return;
+      const retry=document.createElement("button");
+      retry.className="btn secondary";
+      retry.textContent="Tentar carregar estrutura novamente";
+      retry.onclick=()=>mountProductionFlow(root,model);
+      root.replaceChildren(retry);
+    });
+  }
   function render() {
-    renderCache={capacity:new Map(),routeValidation:new Map(),activeRoutes:new Map(),visibleProducts:new Map(),visibleOperations:new Map(),capacityOperations:new Map(),resourceDiagnostics:new Map(),alerts:new Map(),indexes:null,productCatalogRecords:null,manufacturingProducts:null,operationalOperators:null};
+    renderCache=newRenderCache();
     dashboardVisualStop?.(); dashboardVisualStop = null;
     const activeGroup=activeNavigationGroup();
     if(activeGroup){const section=$("[data-nav-section='"+activeGroup.id+"']",$("#nav")),toggle=section&&$(".nav-group-toggle",section),panel=section&&$(".nav-group-items",section);if(section&&!section.classList.contains("is-open")){section.classList.add("is-open");toggle.setAttribute("aria-expanded","true");panel.hidden=false;}$$('.nav-group',$("#nav")).forEach(group=>group.classList.toggle("has-active",group.dataset.navSection===activeGroup.id));}
@@ -1098,7 +1142,7 @@
     const count = $("#nav-alerts"); if (count) count.textContent = alertCount;
     const topCount=$("#notifications span");if(topCount)topCount.textContent=alertCount;
     if("setAppBadge" in navigator){alertCount?navigator.setAppBadge(alertCount).catch(()=>{}):navigator.clearAppBadge?.().catch(()=>{});}
-    window.EapFlow.unmount();
+    if(window.EapFlow)window.EapFlow.unmount();
     const renderer = RENDERERS[ui.view] || renderDashboard; $("#workspace").innerHTML = renderWorkspaceNavigation()+renderer();
     enhanceTables();
     applyInformationDensity();
@@ -1109,7 +1153,7 @@
     syncDigitalTwin(ui.view==="digitalTwin");
     $("#sidebar").classList.remove("mobile-open");
     if (ui.view === "structure" && $("#production-flow")) {
-      window.EapFlow.mount($("#production-flow"), structureModel, connectionModal);
+      mountProductionFlow($("#production-flow"),structureModel);
     }
     renderCache=null;
   }
@@ -1583,6 +1627,8 @@
       return;
     }
     if(host.dataset.loading)return;
+    host.lowPower=DEVICE_PROFILE.lowPower;
+    host.loadFeature=loadFeature;
     host.readVersions=()=>currentProfile()?.workspace?.twinVersions??[];
     host.writeVersions=async(list,expected)=>{
       const profile=currentProfile();
@@ -2213,10 +2259,28 @@
   function readTablePreference(id){try{return JSON.parse(localStorage.getItem(tablePreferenceKey(id))||"{}");}catch{return {};}}
   function saveTablePreference(id,value){try{localStorage.setItem(tablePreferenceKey(id),JSON.stringify(value));}catch{}}
   function updateTableCount(table,toolbar){const rows=$$("tbody tr",table),visible=rows.filter(row=>row.style.display!=="none").length;$(".table-count",toolbar).textContent=fmt(visible)+" de "+fmt(rows.length)+" linhas";}
-  function filterProfessionalTable(table,toolbar,value){const query=normalizedKey(value);$$("tbody tr",table).forEach(row=>row.style.display=!query||normalizedKey(row.textContent).includes(query)?"":"none");updateTableCount(table,toolbar);if(ui.view==="operators")syncOperatorSelectionUi();}
+  const tableSearchCache=new WeakMap();
+  function filterProfessionalTable(table,toolbar,value){
+    const query=normalizedKey(value),rows=$$("tbody tr",table);
+    let visible=0;
+    for(const row of rows){
+      let hit=true;
+      if(query){
+        const raw=row.textContent;
+        let entry=tableSearchCache.get(row);
+        if(entry?.raw!==raw){entry={raw,key:normalizedKey(raw)};tableSearchCache.set(row,entry);}
+        hit=entry.key.includes(query);
+      }
+      if(hit)visible++;
+      const display=hit?"":"none";
+      if(row.style.display!==display)row.style.display=display;
+    }
+    $(".table-count",toolbar).textContent=fmt(visible)+" de "+fmt(rows.length)+" linhas";
+    if(ui.view==="operators")syncOperatorSelectionUi();
+  }
   function sortProfessionalTable(table,index,header){const body=$("tbody",table),rows=$$("tbody tr",table),direction=header.dataset.sortDir==="asc"?"desc":"asc";$$('thead th',table).forEach(item=>delete item.dataset.sortDir);header.dataset.sortDir=direction;const number=value=>{const cleaned=value.replace(/[^\d,.-]/g,"").replace(/\./g,"").replace(",",".");return cleaned&&Number.isFinite(Number(cleaned))?Number(cleaned):null;};rows.sort((a,b)=>{const av=a.children[index]?.innerText.trim()||"",bv=b.children[index]?.innerText.trim()||"",an=number(av),bn=number(bv),comparison=an!=null&&bn!=null?an-bn:av.localeCompare(bv,"pt-BR",{numeric:true,sensitivity:"base"});return direction==="asc"?comparison:-comparison;}).forEach(row=>body.appendChild(row));}
   function enhanceTables(){
-    $$("#workspace .table-wrap").forEach((wrap,index)=>{if(wrap.closest(".matrix-wrap")||wrap.hasAttribute("data-no-tools")||wrap.dataset.enhanced)return;const table=$("table",wrap);if(!table||!$("thead",table)||!$("tbody",table))return;wrap.dataset.enhanced="true";wrap.classList.add("pro-table");const id=ui.view+"-"+index,preference=readTablePreference(id),density=preference.density||workspacePreferences().tableDensity||"balanced";wrap.dataset.tableId=id;wrap.classList.add(density);const toolbar=document.createElement("div");toolbar.className="table-pro-tools";toolbar.dataset.tableToolbar=id;toolbar.innerHTML='<label><span>⌕</span><input type="search" placeholder="Filtrar linhas desta tabela" aria-label="Filtrar tabela"></label><span class="table-count"></span><button class="btn ghost small" data-action="table-density" data-table-id="'+id+'" title="Alternar densidade">Densidade</button><button class="btn ghost small" data-action="table-columns" data-table-id="'+id+'">Colunas</button><button class="btn secondary small" data-action="table-export" data-table-id="'+id+'">Exportar PDF</button>';wrap.parentNode.insertBefore(toolbar,wrap);const hidden=new Set(preference.hidden||[]);$$('tr',table).forEach(row=>[...row.children].forEach((cell,column)=>cell.hidden=hidden.has(column)));$$('thead th',table).forEach((header,column)=>{if(header.textContent.trim()&&header.textContent.trim()!=="Ações")header.addEventListener("click",()=>sortProfessionalTable(table,column,header));});$("input",toolbar).addEventListener("input",event=>filterProfessionalTable(table,toolbar,event.target.value));updateTableCount(table,toolbar);
+    $$("#workspace .table-wrap").forEach((wrap,index)=>{if(wrap.closest(".matrix-wrap")||wrap.hasAttribute("data-no-tools")||wrap.dataset.enhanced)return;const table=$("table",wrap);if(!table||!$("thead",table)||!$("tbody",table))return;wrap.dataset.enhanced="true";wrap.classList.add("pro-table");const id=ui.view+"-"+index,preference=readTablePreference(id),density=preference.density||workspacePreferences().tableDensity||"balanced";wrap.dataset.tableId=id;wrap.classList.add(density);const toolbar=document.createElement("div");toolbar.className="table-pro-tools";toolbar.dataset.tableToolbar=id;toolbar.innerHTML='<label><span>⌕</span><input type="search" placeholder="Filtrar linhas desta tabela" aria-label="Filtrar tabela"></label><span class="table-count"></span><button class="btn ghost small" data-action="table-density" data-table-id="'+id+'" title="Alternar densidade">Densidade</button><button class="btn ghost small" data-action="table-columns" data-table-id="'+id+'">Colunas</button><button class="btn secondary small" data-action="table-export" data-table-id="'+id+'">Exportar PDF</button>';wrap.parentNode.insertBefore(toolbar,wrap);const hidden=new Set(preference.hidden||[]);if(hidden.size)$$('tr',table).forEach(row=>[...row.children].forEach((cell,column)=>cell.hidden=hidden.has(column)));$$('thead th',table).forEach((header,column)=>{if(header.textContent.trim()&&header.textContent.trim()!=="Ações")header.addEventListener("click",()=>sortProfessionalTable(table,column,header));});$("input",toolbar).addEventListener("input",event=>filterProfessionalTable(table,toolbar,event.target.value));updateTableCount(table,toolbar);
     });
   }
   function tableById(id){return $('[data-table-id="'+CSS.escape(id)+'"]');}
@@ -2676,9 +2740,10 @@
     $("#user-form").addEventListener('submit',event=>{event.preventDefault();const data=new FormData(event.target),role=String(data.get('role')),email=String(data.get('email')).trim().toLowerCase(),group=accessGroups().find(item=>item.id===data.get('accessGroupId'));if(state.users.some(item=>String(item.email).toLowerCase()===email))return toast("Já existe um usuário com este e-mail.","error");const permissions=group?.permissionIds||ROLE_TEMPLATES[role]||[],user={id:uid('user'),name:data.get('name'),email,role,accessGroupId:group?.id||null,moduleIds:[...(group?.moduleIds||NAV.map(item=>item[0]))],companyIds:group?[...group.companyIds]:[data.get('companyId')],status:'Ativo',permissionIds:[...permissions],isSystemAdmin:role==="Administrador geral"};state.users.push(user);closeModal();persist('Perfil interno criado para '+user.email,{entityType:'user',entityId:user.id,action:'create',after:user});render();});
   }
   function saveSettings(){const before=clone(state.settings);state.settings.defaultMinutes=Number($('#setting-minutes').value);state.settings.workingDaysWeek=Number($('#setting-week').value);state.settings.workingDaysMonth=Number($('#setting-month').value);state.settings.warningUtilization=Number($('#setting-warning').value);state.settings.criticalUtilization=Number($('#setting-critical').value);persist('Parâmetros produtivos globais atualizados.',{entityType:'settings',entityId:'global',before,after:state.settings});render();}
-  function saveReport(title,sections,period="",demo=false){
+  async function saveReport(title,sections,period="",demo=false){
     const context=[companyOf(ui.company)?.code||"Grupo EAP",period,demo?"DADOS DE TESTE / DEMONSTRAÇÃO":""].filter(Boolean).join("   ·   ");
     try{
+      await loadFeature("reports");
       const pdf=window.EapReports.reportPdf({title,context,sections});
       pdf.save("EAP-"+title.replace(/[^\p{L}\d]+/gu,"-")+"-"+localIsoDate(new Date())+".pdf");
     }catch(error){

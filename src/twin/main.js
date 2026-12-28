@@ -14,7 +14,7 @@ import {setup} from './scene.js'
 import {createIcons,Footprints,Box,Workflow,CircleHelp,Scan,Map as MapIcon,Tags,Route,RotateCcw,Play,Pause} from 'lucide'
 const $=id=>scope.getElementById(id)
 const icons=()=>createIcons({root:scope,icons:{Footprints,Box,Workflow,CircleHelp,Scan,Map:MapIcon,Tags,Route,RotateCcw,Play,Pause}})
-import {rows,route,step,duration,netMinutes,simulate} from './line.js'
+import {eventsUntil,rows,route,step,duration,netMinutes,simulate} from './line.js'
 $('minutes').max=$('minutes').value=netMinutes
 let sel=7,playing=false,time=0,rate=0,model,phase=0,simulation
 import {sync,posts,share,pace,link,unlink,outside,people,crew,previous,resetTeam,record,snapshot,assign,undo,resizeTeam,assess} from './team.js'
@@ -51,7 +51,7 @@ function view(flow){
  $('model').hidden=flow;$('diagram').hidden=!flow;scope.querySelector('.tools').hidden=flow
  $('space').classList.toggle('active',!flow);$('flow').classList.toggle('active',flow)
 }
-try{model=setup($('model'),select,begin);$('tourStart').hidden=false}catch(err){console.error(err);view(true);$('space').disabled=true;$('space').textContent='3D indisponível'}
+try{model=setup($('model'),select,begin,twinHost.lowPower);$('tourStart').hidden=false}catch(err){console.error(err);view(true);$('space').disabled=true;$('space').textContent='3D indisponível'}
 rows.forEach((r,i)=>$('sequence').add(new Option((r.fixed?'Tampa':r.support?'Apoio':step(i))+' · '+r.name+' — '+r.part,String(i))))
 function browse(i){
  chosen=null;source=null;sel=i;update()
@@ -291,7 +291,7 @@ function clock(){
  $('rate').textContent=goal?result.semi+' / '+goal:'—'
  for(const k of ['lid','kit']){
   const g=simulation.support[k]
-  const done=g.ends.filter(t=>t<=time*simulation.total/duration).length
+  const done=eventsUntil(g.ends,time*simulation.total/duration)
   $(k+'Progress').textContent=(g.active?'Agora · '+done+' / '+g.goal+' · Previsão · '+g.ends.length+' un.':'Sem bancada definida')+' · Excedente anterior · '+g.stock+(k==='lid'?' · Fila GLD-02 · '+(settings.pending||0)+' → '+g.pending:'')
  }
  if(time<duration)reviewed=false
@@ -358,6 +358,7 @@ update();play(false)
 let last=performance.now()
 function tick(now){
  if(twinHost.hidden)return
+ if(twinHost.lowPower&&now-last<32){frame=requestAnimationFrame(tick);return}
  const delta=Math.min(.5,(now-last)/1000);last=now
  if(playing){time=Math.min(duration,time+delta*+$('speed').value);phase+=delta*rate/150;clock();if(time>=duration)play(false)}
  model?.draw(phase,playing,simulation.jobs,time*simulation.total/duration,delta);frame=requestAnimationFrame(tick)

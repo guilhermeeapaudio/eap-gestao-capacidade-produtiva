@@ -1,6 +1,9 @@
 const RELEASE = __EAP_RELEASE__;
 const HTML = __EAP_HTML__;
 const CSS = __EAP_CSS__;
+const FLOW_JS = __EAP_FLOW_JS__;
+const REPORTS_JS = __EAP_REPORTS_JS__;
+const EXCEL_JS = __EAP_EXCEL_JS__;
 const TWIN_JS = __EAP_TWIN_JS__;
 const CLIENT_JS = __EAP_JS__;
 const MANIFEST = __EAP_MANIFEST__;
@@ -1826,6 +1829,9 @@ export default {
       if (url.pathname === "/app.css") return new Response(CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/app.js") return new Response(CLIENT_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/twin.js") return new Response(TWIN_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/flow.js") return new Response(FLOW_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/reports.js") return new Response(REPORTS_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/excel.js") return new Response(EXCEL_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/manifest.webmanifest") return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "no-cache, must-revalidate", "x-eap-release": RELEASE } });
       if (url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache, no-store, must-revalidate", "service-worker-allowed": "/", "x-eap-release": RELEASE } });
       if (url.pathname === "/eap-official-icon-v2-32.png") return new Response(APP_ICON_32, { headers: { "content-type": "image/png", "cache-control": assetCache, "x-eap-release": RELEASE } });

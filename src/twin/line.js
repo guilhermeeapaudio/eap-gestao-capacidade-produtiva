@@ -1,3 +1,23 @@
+// Número de eventos ocorridos até o instante consultado, inclusive após retroceder.
+export function eventsUntil(times,t){
+ let lo=0,hi=times.length
+ while(lo<hi){
+  const mid=(lo+hi)>>>1
+  if(times[mid]<=t)lo=mid+1
+  else hi=mid
+ }
+ return lo
+}
+export function transitWindow(jobs,i){
+ const entries=[],exits=[]
+ for(const job of jobs){
+  const start=job[i].end,end=job[i+1].end
+  if(Number.isFinite(end)&&start<end){entries.push(start);exits.push(end)}
+ }
+ entries.sort((a,b)=>a-b)
+ exits.sort((a,b)=>a-b)
+ return now=>eventsUntil(entries,now)>eventsUntil(exits,now)
+}
 export const duration=594*60
 export const netMinutes=duration/60-90-20
 export const rows=[
@@ -103,10 +123,13 @@ export function simulate(minutes,goal,opening={},policy=null,path=route){
    job.push({start,end,lane})
   }
  }
+ const times=(i,field)=>jobs.map(job=>job[i][field]).sort((a,b)=>a-b)
+ const semiEnds=times(Math.min(3,path.length-2),'end')
+ const assemblyStarts=times(Math.min(4,path.length-1),'start')
+ const finalEnds=times(path.length-1,'end')
  function read(time){
   const now=time*total/duration
-  const done=i=>jobs.filter(j=>j[i].end<=now).length
-  return {semi:done(Math.min(3,path.length-2)),used:jobs.filter(j=>j[Math.min(4,path.length-1)].start<=now).length,finished:done(path.length-1)}
+  return {semi:eventsUntil(semiEnds,now),used:eventsUntil(assemblyStarts,now),finished:eventsUntil(finalEnds,now)}
  }
  const finishedByPost=path.map((_,i)=>jobs.filter(j=>j[i].end<=total).length)
  const closing={}

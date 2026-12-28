@@ -15,7 +15,7 @@ function snapshot(sim,day,summary){
  return {title,context,metrics,records,name:'EAP-P400-8-dia-'+day+'-fechamento'}
 }
 async function pdf(data){
- const {reportPdf}=await import('./report-pdf.js')
+ const {closingPdf:reportPdf}=await twinHost.loadFeature('reports')
  const styles={0:{cellWidth:49,fontStyle:'bold'},1:{cellWidth:34}}
  for(let i=2;i<10;i++)styles[i]={halign:'right',cellWidth:[16,18,23,20,27,26,26,32][i-2]}
  styles[6].fontStyle='bold'
@@ -29,7 +29,7 @@ async function pdf(data){
  return reportPdf({...data,sections:[section]}).output('blob')
 }
 async function excel(data){
- const {default:ExcelJS}=await import('exceljs/dist/exceljs.min.js')
+ const {default:ExcelJS}=await twinHost.loadFeature('excel')
  const book=new ExcelJS.Workbook()
  book.creator='EAP · Capacidade Produtiva'
  const s=book.addWorksheet('Fechamento',{views:[{state:'frozen',ySplit:6,xSplit:1,showGridLines:false}],pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'6:6'}})
@@ -70,7 +70,7 @@ export function bindExports(sim,day,summary){
  for(const [id,render,ext] of [['closingPdf',pdf,'pdf'],['closingExcel',excel,'xlsx']]){
   const btn=$(id)
   btn.onclick=async()=>{
-   btn.disabled=true
+   btn.disabled=true; $('exportStatus').textContent='Gerando arquivo…'
    try{
     const blob=await render(data)
     const a=document.createElement('a')

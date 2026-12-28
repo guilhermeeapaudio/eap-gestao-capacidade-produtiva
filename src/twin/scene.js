@@ -1,13 +1,14 @@
+import {transitWindow} from './line.js'
 import {createTour} from './tour.js'
 import {pathSpots,spots,racks,belts,positions} from './floor.js'
 import {crew,share} from './team.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-export function setup(root,select,pick){
+export function setup(root,select,pick,lowPower=false){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-12,12,8,-8,.1,150)
- const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
- renderer.setPixelRatio(Math.min(2,devicePixelRatio));root.append(renderer.domElement)
+ const renderer=new T.WebGLRenderer({antialias:!lowPower,alpha:true})
+ renderer.setPixelRatio(Math.min(lowPower?1:2,devicePixelRatio));root.append(renderer.domElement)
  const controls=new OrbitControls(camera,renderer.domElement)
  controls.maxPolarAngle=1.38;controls.minZoom=.55;controls.maxZoom=4
  const steel=0x91a9bf,dark=0x243b51,white=0xdee9f4,black=0x0c1a2a,orange=0xff9436,mint=0x43e0c5
@@ -216,7 +217,7 @@ export function setup(root,select,pick){
   if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
   const i=stationAt(e.clientX,e.clientY);if(i!=null)select(i)
  }
- let show=true,lastFrame=-1,lastJobs
+ let show=true,lastFrame=-1,lastJobs,transit
  function fit(top=false){controls.target.set(0,1,0);camera.position.set(...(top?[0,34,.01]:[0,39,25]));camera.zoom=1;camera.updateProjectionMatrix();controls.update();dirty=true}
  function resize(){
   const w=root.clientWidth,h=root.clientHeight;if(!w||!h)return
@@ -259,7 +260,12 @@ export function setup(root,select,pick){
  draw(t,run,jobs,now,delta){
   if(root.hidden)return
   if(tour.active)tour.frame(delta)
-  if(!tour.active&&!dirty&&(!route.visible||(!run&&now===lastFrame&&jobs===lastJobs)))return;lastFrame=now;lastJobs=jobs
+  if(!tour.active&&!dirty&&(!route.visible||(!run&&now===lastFrame&&jobs===lastJobs)))return
+  if(lastJobs!==jobs){
+   transit=partsInTransit.map((_,i)=>transitWindow(jobs,i))
+   lastJobs=jobs
+  }
+  lastFrame=now
   if(dirty){
    camera.updateMatrixWorld()
    const used=[]
@@ -313,7 +319,7 @@ export function setup(root,select,pick){
    }
    dirty=false
   }
-  partsInTransit.forEach((m,i)=>{const [x,z]=spots[i],[a,b]=spots[i+1],f=.19+.62*((t+i*.27)%1);m.visible=jobs.some(j=>j[i].end<=now && j[i+1].end>now && Number.isFinite(j[i+1].end));m.position.set(x+(a-x)*f,1.05,z+(b-z)*f)})
+  partsInTransit.forEach((m,i)=>{const [x,z]=spots[i],[a,b]=spots[i+1],f=.19+.62*((t+i*.27)%1);m.visible=transit[i](now);m.position.set(x+(a-x)*f,1.05,z+(b-z)*f)})
   renderer.render(scene,tour.active?tour.camera:camera)
  }}
 }

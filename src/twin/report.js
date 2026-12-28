@@ -1,17 +1,13 @@
 import {twinHost,scope} from './dom.js'
 import {productionBuffer} from './buffers.js'
 
-import {rows,route,duration} from './line.js'
+import {rows,route,duration,eventsUntil as count} from './line.js'
 import {people,crew} from './team.js'
 const $=id=>scope.getElementById(id)
 const stamp=t=>new Date((28800+t)*1000).toISOString().slice(11,19)
 const min=t=>(t/60).toLocaleString('pt-BR',{maximumFractionDigits:2})
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-function count(times,t){
- let a=0,b=times.length
- while(a<b){const mid=(a+b)>>1;if(times[mid]<=t)a=mid+1;else b=mid}
- return a
-}
+
 export function balances(sim,k,time){
  const item=sim.details[k],t=time*sim.total/duration
  const delivered=k?count(sim.details[k-1].ends,t):0
