@@ -23,3 +23,17 @@ for(const [request,view] of [
 ]) assert.equal(intent(request).view,view,request);
 assert.ok(!source.includes("\x08"),"Verifique os limites de palavras nas expressões regulares");
 console.log("Atlas: destinos e distinção entre consultas e navegação validados.");
+
+const chat=vm.runInNewContext([
+  'const currentUser={name:"Ana Silva"},assistantContext={},assistantHistory=[],esc=String;',
+  part("function atlasDialogue","function atlasFollowUp"),
+  "atlasDialogue"
+].join("\n"));
+const say=text=>chat(intent(text).q,text);
+assert.match(say("olá, qual o seu nome?"),/Atlas Quantum/);
+assert.match(say("Como posso te chamar?"),/Atlas Quantum/);
+assert.match(say("Me chama de Bia"),/Bia/);
+assert.match(say("tudo bem?"),/Bia/);
+assert.match(say("qual o meu nome?"),/Bia/);
+assert.equal(say("Oi, abra o Gêmeo Digital"),null);
+assert.equal(say("Bom dia, qual a capacidade do P400-8?"),null);

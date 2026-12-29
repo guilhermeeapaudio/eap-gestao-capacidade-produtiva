@@ -2149,26 +2149,37 @@
     const value=sync?.generatedAt||sync?.importedAt;
     return value?new Date(value).toLocaleString("pt-BR"):"horário não informado";
   }
-  function assistantProductAnalysis(product,query) {
+  function assistantProductAnalysis(product,query,goal=null) {
     assistantContext.productId=product.id;
+    assistantContext.subject="product";
+    assistantContext.goal=goal;
     const routes=activeRoutesFor(product.id),route=routes.find(item=>item.isCapacityRoute)||routes[0];
     if(!route)return '<strong>'+esc(product.code+' · '+product.name)+'</strong><p>O produto está ativo, mas não possui roteiro ativo vinculado. Não é possível calcular capacidade com segurança.</p>';
-    const metrics=routeLaborScenario(route);
+    const metrics=routeLaborScenario(route,goal);
     const title='<strong>'+esc(product.code+' · '+product.name)+'</strong>';
     if(/ROTEIRO|ETAPAS|OPERACOES|TEMPOS?/.test(query)&&metrics.rows.length)
       return title+'<ol>'+metrics.rows.map(({operation,resource})=>'<li>'+esc(operation.name)+' · '+esc(resource?.code||resource?.name||"Sem recurso")+' · '+(operation.seconds?fmt(operation.seconds)+' s':'Tempo pendente')+'</li>').join("")+'</ol>';
     if(!metrics.bottleneck)return '<strong>'+esc(product.code+' · '+product.name)+'</strong><p>O roteiro ativo foi localizado, porém faltam tempos ou recursos ativos para calcular a capacidade.</p>';
     assistantContext.productId=product.id;assistantContext.operationId=metrics.bottleneck.operation.id;
     const humanBottleneck=metrics.currentRows.slice().sort((a,b)=>a.achievable-b.achievable)[0];
+    if(query==="META HIPOTETICA"&&goal!==null){
+      const margin=metrics.currentCapacity-goal;
+      const result=margin<0?"Faltariam "+fmt(-margin)+" peças.":margin===0?"A equipe ficaria exatamente no limite.":"Sobraria capacidade para mais "+fmt(margin)+" peças.";
+      return title+"<p>Para "+fmt(goal)+" peças por dia, a capacidade calculada com a equipe atual é de "+fmt(metrics.currentCapacity)+". "+result+"</p><small>Essa comparação não altera a meta cadastrada.</small>";
+    }
     const gap=metrics.demand-metrics.currentCapacity;
-    const advice=metrics.demand<=0?"Falta informar a demanda diária para saber se a equipe atende à meta.":
+    const advice=(goal===null?"":"Simulei "+fmt(goal)+" peças por dia sem alterar o cadastro. ")+(metrics.demand<=0?"Falta informar a demanda diária para saber se a equipe atende à meta.":
       gap<=0?"A equipe atual cobre a demanda diária. A margem é de "+fmt(-gap)+" unidades.":
       "Faltam "+fmt(gap)+" unidades por dia com a equipe atual. "+(metrics.simulatedCapacity>metrics.currentCapacity?
         "Com a redistribuição simulada, "+(metrics.simulatedCapacity>=metrics.demand?"a meta fica ao alcance.":"ainda faltariam "+fmt(metrics.demand-metrics.simulatedCapacity)+" unidades."):
-        "A simulação não encontrou ganho com redistribuição interna.");
+        "A simulação não encontrou ganho com redistribuição interna."));
     if(/REFORC|MELHORAR|REDISTRIBU|SUGER|COMO RESOLV/.test(query)){
       const moves=metrics.suggestions.map(move=>'<li>'+esc(move.operatorName)+' · '+esc(move.sourceOperationName)+' → '+esc(move.targetOperationName)+'</li>');
       return title+'<p>'+advice+'</p>'+(moves.length?'<p>Vale testar estas mudanças antes de alterar a escala.</p><ol>'+moves.join("")+'</ol>':'<p>Eu começaria revisando '+esc(humanBottleneck?.operation.name||metrics.bottleneck.operation.name)+' e a disponibilidade da equipe nesse posto.</p>');
+    }
+    if(query==="EXPLICAR"&&humanBottleneck){
+      const row=humanBottleneck;
+      return title+"<p>Mesmo que os outros postos sejam rápidos, toda peça precisa passar por <b>"+esc(row.operation.name)+"</b>. "+(!row.operatorIds.length?"Não encontrei ninguém alocado nessa etapa. Por isso o cálculo com a equipe atual fica em zero.":"Esse posto consegue entregar "+fmt(row.achievable)+" peças por dia com a equipe e os recursos atuais. Esse é o limite da linha.")+"</p>";
     }
     if(/GARGALO|LIMITA|ATRASA/.test(query)&&humanBottleneck)
       return title+'<p>A etapa que limita a produção é <b>'+esc(humanBottleneck.operation.name)+'</b> ('+esc(humanBottleneck.resource?.code||"sem recurso identificado")+'). Ela permite '+fmt(humanBottleneck.achievable)+' un./dia. Motivo: '+esc(humanBottleneck.limitingFactor)+'.</p>';
@@ -2236,7 +2247,7 @@
       return '<strong>Resumo executivo da estrutura ativa</strong><div class="assistant-kpis"><span><small>Produtos</small><b>'+fmt(products.length)+'</b></span><span><small>Com roteiro</small><b>'+fmt(withRoutes)+'</b></span><span><small>Roteiros</small><b>'+fmt(activeRoutesFor().length)+'</b></span><span><small>Pendências</small><b>'+fmt(pending)+'</b></span></div><p>Prioridade recomendada: revisar produtos sem roteiro e operações sem tempo ou recurso ativo antes de utilizar os indicadores para compromissos de produção.</p><p class="assistant-source">Atualização da fonte: '+assistantTimestamp()+'.</p>';
     }
     if(/CAPACIDADE|PRODUZIR|ROTEIRO|SALDO|PRODUTO/.test(query))return '<p>Qual produto você quer analisar? Pode me enviar só o código completo ou a descrição cadastrada.</p>';
-    return assistantChoices("Não consegui identificar o pedido “"+question.slice(0,100)+"”. Você quer abrir uma tela ou consultar dados da produção?",[["Abrir o Gêmeo","Abra o Gêmeo Digital"],["Ver gargalos","Identifique os principais gargalos"],["Resumo","Resumo executivo"]]);
+    return "<p>Não entendi essa parte. Pode me dar um exemplo do que você tem em mente?</p>";
   }
 
   function assistantMutationPlan(question, base=null) {
@@ -2274,8 +2285,69 @@
     const result=data.result||{},extra=result.type==="scenario"?'<p>'+result.assignedOperations+' operações alocadas; '+result.unassignedOperations+' permaneceram sem operador habilitado.</p>':result.type==="tree"?'<p>'+result.operations+' operações, '+result.resources+' recursos e '+result.operators+' operadores foram vinculados na fotografia derivada.</p>':'';
     return '<strong>Ação concluída com segurança</strong><p>'+esc(result.name||"Registro criado")+' foi criado e sincronizado na versão '+fmt(data.version)+'.</p>'+extra+'<p class="assistant-source">Autoria: '+esc(currentUser.name||currentUser.email)+' · auditoria registrada pelo Atlas Quantum.</p>';
   }
+  function atlasDialogue(q,raw){
+    const name=assistantContext.nickname||String(currentUser.name||"").trim().split(/\s+/)[0];
+    const address=name?", "+esc(name):"";
+    const turns=assistantHistory.filter(m=>m.role==="user").length;
+    const say=text=>"<p>"+text+"</p>";
+    const topic=assistantContext.productId;
+    const clean=q.replace(/\bVC\b/g,"VOCE").replace(/\bVCS\b/g,"VOCES")
+      .replace(/^(?:O+I+|O+LA+|E AI|OPA|EI|BOA NOITE|BOM DIA|BOA TARDE|ATLAS QUANTUM|ATLAS)(?: |$)/,"")
+      .replace(/^(?:TUDO BEM|TUDO BOM|TUDO CERTO|COMO VAI) /,"")
+      .replace(/^(?:ME DIZ|ME DIGA|ME CONTA|QUERIA SABER|QUERO SABER) /,"")
+      .replace(/ (?:MESMO|HEIN|ATLAS|POR FAVOR)$/,"");
+    const nickname=raw.trim().match(/^(?:pode me chamar de|me cham[ae] de|meu nome é|me chamo)\s+([\p{L}'-]+(?:\s+[\p{L}'-]+){0,2})[.!]?$/iu);
+    if(nickname){
+      assistantContext.nickname=nickname[1];
+      return say("Combinado, "+esc(nickname[1])+"! Vou te chamar assim nesta conversa.");
+    }
+    if(/^(?:QUAL (?:E )?(?:O )?(?:SEU|TEU) NOME|QUEM (?:E VOCE|VOCE E|E O ATLAS)|COMO (?:VOCE SE CHAMA|SE CHAMA|POSSO (?:TE CHAMAR|CHAMAR VOCE)|TE CHAMO)|SEU NOME|VOCE TEM (?:UM )?NOME)(?: E O SEU)?$/.test(clean))
+      return say((turns<=1?"Oi"+address+"! ":"")+"Sou o <b>Atlas Quantum</b>, assistente do EAP. Pode me chamar de Atlas.");
+    if(/^(?:QUAL (?:E )?(?:O )?MEU NOME|QUEM SOU EU|VOCE SABE (?:QUEM SOU EU|MEU NOME)|E EU|E O MEU)$/.test(clean))
+      return say(assistantContext.nickname?"Você pediu para eu te chamar de "+esc(name)+".":name?"Nesta conta, seu nome aparece como "+esc(currentUser.name)+".":"Como você prefere que eu te chame?");
+    if(/^(?:TUDO (?:BEM|BOM|CERTO|JOIA|TRANQUILO)|COMO (?:VAI|ANDA|ESTA|TA)(?: VOCE)?|COMO VOCE (?:ESTA|TA|VAI)|E VOCE)(?: E (?:COM )?VOCE)?$/.test(clean))
+      return say("Tudo certo por aqui"+address+"! Como está o dia aí na fábrica?");
+    if(/^(?:TUDO OTIMO|TAMBEM|ESTOU BEM|ESTOU OTIM[OA]|TO BEM|BEM TAMBEM|TUDO BEM TAMBEM)$/.test(clean))
+      return say("Que bom!"+(topic?" Quer continuar de onde paramos na análise?":""));
+    if(/^(?:OBRIGAD[OA]|VALEU|PERFEITO|SHOW|BELEZA|ENTENDI|MUITO OBRIGAD[OA])$/.test(clean))
+      return say(clean==="ENTENDI"?"Certo!":"Por nada"+address+"!");
+    if(/^(?:TCHAU|ATE MAIS|ATE LOGO|FALOU)$/.test(clean))return say("Até mais"+address+"! Bom trabalho.");
+    if(/^(?:VOCE E (?:UMA? )?(?:IA|ROBO|PESSOA|HUMAN[OA])|COMO VOCE FUNCIONA)$/.test(clean))
+      return say("Sou o assistente do EAP. Uso regras e os dados disponíveis na sua conta para fazer análises e abrir telas. Ainda tenho limites em conversas abertas.");
+    if(!clean&&q){
+      const greeting=/^BO(M DIA|A TARDE|A NOITE)/.test(q)?q.split(" ").slice(0,2).join(" ").toLowerCase():"oi";
+      return say(greeting.charAt(0).toUpperCase()+greeting.slice(1)+address+"! "+(turns<=1?"Sou o Atlas. O que você quer explorar hoje?":"Estou por aqui. Em que você está pensando?"));
+    }
+    return null;
+  }
+
+  function atlasFollowUp(q){
+    const reason=/^(?:E )?(?:POR ?QUE|PQ|COMO ASSIM|NAO ENTENDI|EXPLI(?:CA|QUE)(?: MELHOR)?|O QUE ISSO SIGNIFICA)$/;
+    const help=/^(?:E )?(?:COMO (?:RESOLVO|RESOLVER|MELHORO|MELHORAR)|O QUE (?:EU )?(?:FACO|FAZER|VOCE SUGERE)|TEM (?:COMO MELHORAR|SOLUCAO))(?:(?: ISSO)| AGORA)?$/;
+    const goal=q.match(/^(?:E SE (?:EU )?(?:FOREM|FOR|QUISER|PRECISAR DE|A META FOR)|DA (?:PRA|PARA) (?:FAZER|PRODUZIR)|CONSIGO (?:FAZER|PRODUZIR)|E SE|E PARA) (\d{1,8})(?: (?:PECAS|UNIDADES|DRIVERS))?(?: (?:POR DIA|HOJE|NO DIA))?$/);
+    const selected=/\b(?:ESSE|ESTE|DESSE|DESTE) PRODUTO\b|PRODUTO SELECIONADO/.test(q);
+    if(!goal&&!reason.test(q)&&!help.test(q)&&!selected)return null;
+    if(reason.test(q)&&assistantContext.subject!=="product")
+      return "<p>Qual parte ficou confusa? Se me disser o termo ou o número, consigo focar nele.</p>";
+    const id=(selected?null:assistantContext.productId)||$("#dashboard-product-select")?.value;
+    const product=id&&assistantAllowedProducts().find(item=>item.id===id);
+    if(!product)return "<p>De qual produto estamos falando? Me diga o código para eu conferir.</p>";
+    const request=goal?"META HIPOTETICA":help.test(q)?"MELHORAR":reason.test(q)?"EXPLICAR":q;
+    const prior=assistantContext.subject==="product"&&assistantContext.productId===id?assistantContext.goal:null;
+    return assistantProductAnalysis(product,request,goal?Number(goal[1]):prior);
+  }
+
   async function assistantCommand(question) {
     const {q,view,explicit,target}=assistantIntent(question);
+    const reply=atlasDialogue(q,question);
+    if(reply){
+      assistantContext.subject="chat";
+      if(assistantPending){
+        assistantPending=null;
+        return reply+"<p>Deixei o pedido anterior de lado sem salvar nenhuma alteração.</p>";
+      }
+      return reply;
+    }
     if(view)return assistantNavigate(view);
     if(/^(EM QUE TELA ESTOU|ONDE ESTOU|QUAL A TELA ATUAL)$/.test(q))return "<p>Você está em "+esc(NAV.find(item=>item[0]===ui.view)?.[2]||"EAP")+".</p>";
     if(explicit||/^(OI|OLA|AJUDA|OBRIGAD|VALEU|BOM DIA|BOA TARDE|BOA NOITE|ATLAS)/.test(q))assistantPending=null;
@@ -2297,14 +2369,15 @@
       if(results.length)return assistantChoices("Qual destes você quer abrir?",results.slice(0,3).map(item=>[item.title,"Abra "+item.title]));
       return assistantChoices("Não encontrei esse destino entre os seus acessos. Qual tela você procura?",[["Gêmeo Digital","Abrir Gêmeo Digital"],["Painel","Abrir painel"]]);
     }
-    if(/^(OI|OLA|BOM DIA|BOA TARDE|BOA NOITE|ATLAS|AJUDA|O QUE VOCE (FAZ|PODE FAZER))$/.test(q))
-      return assistantChoices("Olá! Posso abrir uma tela, consultar a produção ou preparar um estudo. Por onde começamos?",[["Gêmeo Digital","Abra o Gêmeo Digital"],["Resumo","Resumo executivo"],["Novo estudo","Crie um estudo"]]);
-    if(/^(OBRIGAD[OA]|VALEU|PERFEITO)$/.test(q))return '<p>Por nada! Se quiser continuar, é só perguntar.</p>';
+    if(/^(AJUDA|O QUE (VOCE|VC) (FAZ|PODE FAZER|SABE FAZER|CONSEGUE FAZER)|COMO (VOCE|VC) PODE ME AJUDAR)$/.test(q))
+      return assistantChoices("Posso abrir uma tela, conferir um gargalo ou comparar a capacidade com outra meta. Quer experimentar?",[["Gêmeo Digital","Abra o Gêmeo Digital"],["Resumo","Resumo executivo"],["Novo estudo","Crie um estudo"]]);
     const previous=renderCache;
     renderCache=newRenderCache();
     try{
+      const followUp=atlasFollowUp(q);
+      if(followUp){assistantPending=null;return followUp;}
       const plan=assistantMutationPlan(question);
-      if(plan){assistantPending=plan;return assistantPlanHtml(plan);}
+      if(plan){assistantContext.subject=null;assistantPending=plan;return assistantPlanHtml(plan);}
       if(assistantPending&&!/^(QUAL|QUAIS|COMO|MOSTRE|IDENTIFIQUE|COMPARE|QUANTO|ANALISE|RESUMO|RELATORIO)\b/.test(q)){
         const revised=assistantMutationPlan(question,assistantPending);
         if(["productId","sector","operatorCount"].some(key=>revised[key]!==assistantPending[key])){
@@ -2312,6 +2385,7 @@
         }
       }
       assistantPending=null;
+      assistantContext.subject=null;
       return assistantAnswer(question);
     }finally{renderCache=previous;}
   }
@@ -2354,6 +2428,9 @@
     assistantPending=null;
     assistantContext.productId=null;
     assistantContext.operationId=null;
+    assistantContext.nickname=null;
+    assistantContext.goal=null;
+    assistantContext.subject=null;
     assistantHistory=[];
     $("#ai-assistant-input").value="";
     setAssistantState("waiting");
