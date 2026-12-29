@@ -10,7 +10,14 @@
 </div>
 <div class="timeHead"><span>Recurso</span><span>Agora</span><span id="planHead"></span><span>Ideal p/ próximo</span><span id="marginHead"></span></div>
 <div id="times"></div>
-<small>✓ Meta · ✓✓ Necessidade atendida<br>Saldo inclui peças em fila e em produção. Buffer real = produção acima da meta. * Estimativa com 1 operador no posto sem equipe.</small>
+<div class="bufferGuide" role="group" aria-label="Legenda da produção">
+  <div class="bufferMarks"><span><b>✓</b> Meta atingida</span><span><b>✓✓</b> Necessidade atendida</span></div>
+  <dl>
+    <dt>Saldo</dt><dd>Peças na fila e em produção.</dd>
+    <dt>Buffer real</dt><dd>Peças produzidas acima da meta.</dd>
+    <dt>* Estimativa</dt><dd>Considera 1 operador no posto sem equipe.</dd>
+  </dl>
+</div>
 </div><div id="factory"><button id="tourStart" hidden><i data-lucide="footprints"></i>Passeio pela linha</button>
 <div id="tourUI" hidden>
  <div class="tourHead"><div><strong id="tourIndex"></strong><span id="tourTask"></span><small id="tourCount"></small></div><button id="tourExit">Sair do passeio</button></div>

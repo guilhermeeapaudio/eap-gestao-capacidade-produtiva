@@ -842,7 +842,7 @@ footer{padding:9px 18px}
 
 #protection{width:132px;max-width:100%;min-width:0;margin:0;padding:10px;border-radius:8px;border:1px solid var(--a);background:var(--base);color:var(--a);font:700 16px Inter,sans-serif}
 
-#protection::placeholder{font:500 12px Inter;color:var(--muted)}
+#protection::placeholder{font-family:inherit;font-size:12px;font-weight:400;color:var(--muted)}
 
 #protection:invalid{border-color:var(--red)}
 
@@ -1076,3 +1076,23 @@ aside #crew{font-size:12px}
  #tourUI .tourControls{padding:4px}
  #tourUI :is(button,select){height:31px;font-size:12px}
 }
+
+.shell .metrics #protection:placeholder-shown{font-family:inherit}
+.bufferGuide{
+  border-top:1px solid var(--line);
+  padding-top:9px;
+  font:inherit;
+  font-size:12px;
+  font-weight:400;
+  line-height:1.4;
+  color:var(--muted);
+}
+.bufferMarks{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--ink)}
+.bufferMarks span{display:flex;align-items:center;gap:5px}
+.bufferMarks b{color:var(--accent);font-weight:700}
+.bufferGuide dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:8px 0 0}
+.bufferGuide dt{font-weight:600;color:var(--ink)}
+.bufferGuide dd{margin:0;overflow-wrap:anywhere}
+#schedule{overflow-y:auto;scrollbar-width:thin}
+#schedule #times{min-height:76px}
+#schedule .scheduleInfo{flex-shrink:0}
