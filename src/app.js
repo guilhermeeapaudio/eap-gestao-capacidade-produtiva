@@ -33,7 +33,7 @@
   const CONSOLIDATED_WORKSPACES = [
     {id:"production",label:"Produção e roteiros",description:"Estrutura, execução e competência reunidas em um único fluxo.",primary:"trees",views:[["trees","Árvores produtivas"],["operations","Operações"],["skills","Habilidades"]]},
     {id:"capacity",label:"Planejamento e capacidade",description:"Metas, capacidade e estudos compartilham os mesmos produtos e cálculos.",primary:"capacity",views:[["capacity","Capacidade"],["planning","Planejamento"],["studies","Estudos"]]},
-    {id:"simulation",label:"Simulações produtivas",description:"Balanceamento e cenários permanecem isolados dos dados oficiais até confirmação.",primary:"balance",views:[["balance","Balanceamento"],["simulator","Cenários"]]},
+    {id:"simulation",label:"Simulações produtivas",description:"Teste a distribuição de trabalho e compare versões sem alterar a escala oficial.",primary:"balance",views:[["balance","Distribuir equipe"],["simulator","Comparar cenários"]]},
     {id:"performance",label:"Desempenho e relatórios",description:"Exceções operacionais e documentação dos resultados no mesmo ambiente.",primary:"bottlenecks",views:[["bottlenecks","Gargalos e indicadores"],["reports","Relatórios"]]}
   ];
   const REQUIRED_NAV_ITEMS = new Set(["dashboard","settings"]);
@@ -158,7 +158,7 @@
   let dashboardBom={types:{},lists:{}};
   let state, lastSyncedSnapshot = "", version = 0, audit = [], currentUser = {}, saveTimer, appearanceSaveTimer, filterTimer, particleStop, entryBeamStop, dashboardVisualStop, modalReturnFocus, deferredInstallPrompt, appearance = clone(DEFAULT_APPEARANCE), shellBound=false, renderCache=null, stateSyncTimer=null, stateSyncInFlight=false, persistInFlight=false, globalSearchActiveIndex=-1;
   const launchView = new URLSearchParams(location.search).get("view");
-  const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "sc-p400-oficial", reportType: "capacity", skillMode: "operations", skillOperationId:null, structureOrientation:null, dashboardTab: "command", dashboardPeriod: "daily", dashboardProductId:null, dashboardChartProductIds:[], dashboardChartQuery:"", glassTheme: "light", settingsTab:"personal", auditQuery:"", auditAction:"all", auditModule:"all", auditUser:"all", auditDateFrom:"", auditDateTo:"", treeQuery: "", treeDemand: null, treeRoute: "all", treeResource: "all", treeOperator: "all", treeMode: "detail", operationQuery: "", operationPage: 1, productQuery: "", productLifecycle:"active", productView:"list", operatorStatus:"active", operatorSelectedIds:[], capacityQuery: "", capacityPage: 1, capacityPeriod:"today", capacityDateFrom:"", capacityDateTo:"", planningQuery:"", planningPage:1, planningDemo:null, studyQuery:"", studyTab:"overview", studyId:null, popQuery:"" };
+  const ui = { view: "dashboard", company: "all", productId: "prod-p400", scenarioId: "__current__", reportType: "capacity", skillMode: "operations", skillOperationId:null, structureOrientation:null, dashboardTab: "command", dashboardPeriod: "daily", dashboardProductId:null, dashboardChartProductIds:[], dashboardChartQuery:"", glassTheme: "light", settingsTab:"personal", auditQuery:"", auditAction:"all", auditModule:"all", auditUser:"all", auditDateFrom:"", auditDateTo:"", treeQuery: "", treeDemand: null, treeRoute: "all", treeResource: "all", treeOperator: "all", treeMode: "detail", operationQuery: "", operationPage: 1, productQuery: "", productLifecycle:"active", productView:"list", operatorStatus:"active", operatorSelectedIds:[], capacityQuery: "", capacityPage: 1, capacityPeriod:"today", capacityDateFrom:"", capacityDateTo:"", planningQuery:"", planningPage:1, planningDemo:null, studyQuery:"", studyTab:"overview", studyId:null, popQuery:"" };
   const assistantContext = { productId: null, operationId: null };
   let assistantHistory = [], assistantPending = null;
 
@@ -700,6 +700,7 @@
       if (!response.ok) return;
       const data = await response.json();
       if (Number(data.version || 0) <= Number(version || 0)) return;
+      if(ui.view==="products"&&["product-search","tree-matches"].includes(document.activeElement?.id))return;
       dashboardBom=data.dashboardBom||{types:{},lists:{}};
       state = data.state; state.studies ||= []; state.tickets ||= []; state.ticketCategories ||= []; state.ticketTags ||= []; state.ticketNotifications ||= [];
       lastSyncedSnapshot = JSON.stringify(state); version = data.version; audit = data.audit || audit; currentUser = data.user || currentUser;
@@ -829,18 +830,84 @@
     return result;
   }
 
-  function scenarioResult(scenario) {
-    const product = state.products.find(p => p.id === scenario.productId); return productCapacity(product, scenario.assignments);
+  function productionLimits(steps){
+    const resources=new Map(),people=new Map(),issues=[];
+    function accumulate(map,id,name,seconds,available,operation){
+      const group=map.get(id)||{name,seconds:0,available,operations:[]};
+      group.seconds+=seconds;
+      group.operations.push(operation);
+      group.capacity=Math.floor(group.available/group.seconds);
+      map.set(id,group);
+    }
+    for(const step of steps){
+      const {operation,resource,person,seconds}=step;
+      if(!resource||!(seconds>0)||!Number.isFinite(seconds)||!Number.isFinite(resource.available)||resource.available<0){
+        issues.push(operation.id);continue;
+      }
+      accumulate(resources,resource.id,resource.name,seconds,resource.available,operation);
+      if(!person||!(person.available>0)||!Number.isFinite(person.available)||Number(operation.requiredOperators||1)!==1){
+        issues.push(operation.id);continue;
+      }
+      accumulate(people,person.id,person.name,seconds,person.available,operation);
+    }
+    const lowest=rows=>rows.reduce((a,b)=>!a||b.capacity<a.capacity?b:a,null);
+    const machine=lowest([...resources.values()]),labor=lowest([...people.values()]);
+    const bottleneck=issues.length?null:lowest([...resources.values(),...people.values()]);
+    return {resources,machine,labor,issues,bottleneck,capacity:bottleneck?.capacity??null,loads:[...people.values()]};
+  }
+
+  function simulationTarget(product){
+    const date=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
+    const orders=(state.production||[]).filter(o=>o.productId===product.id&&(!o.companyId||o.companyId===product.companyId)&&String(o.date).slice(0,10)===date&&Number(o.planned)>0&&!o.deletedAt&&!o.archivedAt&&!/CANCEL|INATIV/.test(normalizedKey(o.status)));
+    const total=orders.reduce((sum,o)=>sum+Number(o.planned),0);
+    return {value:total||Number(product.demandDaily)>0&&Number(product.demandDaily)||0,source:total?"Ordens de hoje":Number(product.demandDaily)>0?"Demanda diária do cadastro":"Sem meta diária cadastrada"};
+  }
+
+  function simulationInputs(product){
+    const routes=activeRoutesFor(product.id),route=routes.find(r=>r.isCapacityRoute)||(routes.length===1?routes[0]:null);
+    const ops=route?orderedRouteOperations(route.id):[];
+    const steps=ops.map(operation=>{
+      const raw=state.resources.find(r=>r.id===operation.resourceId);
+      const valid=activeResource(raw)&&raw.availableMinutes!=null&&raw.quantity!=null&&raw.efficiency!=null&&Number(raw.availableMinutes)>=0&&Number(raw.quantity)>=0&&Number(raw.efficiency)>=0&&Number(raw.efficiency)<=100;
+      const resource=valid?{id:raw.id,name:raw.name||raw.code,available:Number(raw.availableMinutes)*60*Number(raw.quantity)*Number(raw.efficiency)/100}:null;
+      const link=o=>o.links?.find(l=>l.companyId===product.companyId&&l.status!=="Inativo"&&l.operational!==false&&Number(l.minutes)>0);
+      const candidates=qualifiedOperators(operation).filter(o=>!o.archivedAt&&!o.deletedAt&&lifecycleStatus(o)==="active"&&link(o))
+        .map(o=>({id:o.id,name:o.name,code:o.code,available:Number(link(o).minutes)*60}));
+      return {operation,seconds:Number(operation.seconds),resource,raw,candidates};
+    });
+    const pending=route?(state.operations||[]).filter(o=>o.routeId===route.id&&o.status==="Tempo a validar").length:0;
+    return {product,route,steps,pending,target:simulationTarget(product)};
+  }
+  function evaluateTeam(inputs,scenario){
+    const owners=new Map(),unknown=new Set(),ids=new Set(inputs.steps.map(s=>s.operation.id));
+    for(const a of scenario?.assignments||[])for(const id of a.operationIds||[]){
+      if(!ids.has(id))unknown.add(id);
+      if(!owners.has(id))owners.set(id,new Set());
+      owners.get(id).add(a.operatorId);
+    }
+    const steps=inputs.steps.map(step=>{
+      const op=step.operation,assigned=scenario?[...(owners.get(op.id)||[])]:[...new Set([...(op.allocatedOperatorIds||[]),op.allocatedOperatorId].filter(Boolean))];
+      const person=assigned.length===1?step.candidates.find(o=>o.id===assigned[0]):null;
+      const issue=!step.resource?"Revisar parâmetros do recurso":Number(op.requiredOperators||1)!==1?"Exige equipe simultânea":assigned.length>1?"Múltiplas alocações a revisar":person?"":assigned.length?"Revisar habilitação ou vínculo":step.candidates.length?"Sem alocação · "+step.candidates.length+" disponíveis":"Sem habilidade avaliada ou vínculo válido";
+      return {...step,person,issue};
+    });
+    const result=productionLimits(steps);
+    return {...result,steps,obsolete:unknown.size,demand:inputs.target.value};
+  }
+  function scenarioResult(scenario){
+    const product=state.products.find(p=>p.id===scenario.productId);
+    const r=evaluateTeam(simulationInputs(product),scenario);
+    return {...r,theoretical:r.capacity,attendance:r.demand&&r.capacity!=null?r.capacity/r.demand*100:null};
   }
 
   function operationalCompanies() { return state.companies.filter(company => isOperationalCompany(company.id)); }
   function recordArchived(record){return Boolean(record?.archivedAt);}
-  function productCatalogRecords(){if(renderCache?.productCatalogRecords)return renderCache.productCatalogRecords;const rows=state.products.filter(product=>isOperationalCompany(product.companyId)&&!product.eapExcluded&&!product.deletedAt&&((product.isManufactured===true&&product.manufacturingEligibility==="Elegível")||product.lifecycleManagedByEap===true));if(renderCache)renderCache.productCatalogRecords=rows;return rows;}
+  function productCatalogRecords(){if(renderCache?.productCatalogRecords)return renderCache.productCatalogRecords;const rows=state.products.filter(product=>isOperationalCompany(product.companyId)&&!product.eapExcluded&&!product.deletedAt&&((product.isManufactured===true&&product.manufacturingEligibility==="Elegível")||product.lifecycleManagedByEap===true||(state.productionLegacy && ["ACABADO","SEMIACABADO"].includes(normalizedKey(product.type)) && (product.routeIds?.length||state.integrations?.nomusRouteReview?.active?.[product.sourceId]))));if(renderCache)renderCache.productCatalogRecords=rows;return rows;}
   function manufacturingProducts() { if(renderCache?.manufacturingProducts)return renderCache.manufacturingProducts;const rows=productCatalogRecords().filter(product=>!recordArchived(product)&&!["INATIVO","INATIVA"].includes(normalizedKey(product.status))&&product.activeInAnalysis!==false);if(renderCache)renderCache.manufacturingProducts=rows;return rows; }
-  function operationalOperators() { if(renderCache?.operationalOperators)return renderCache.operationalOperators;const rows=state.operators.filter(operator => operator.isOperational === true && operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && link.status !== "Inativo"));if(renderCache)renderCache.operationalOperators=rows;return rows; }
-  function activeResource(resource) { return resource && !EXCLUDED_RESOURCE_NAMES.has(normalizedKey(resource.name)) && resource.status !== "Inativo" && resource.status !== "Inativa" && resource.activeInAnalysis !== false; }
+  function operationalOperators() { if(renderCache?.operationalOperators)return renderCache.operationalOperators;const rows=state.operators.filter(operator => !operator.previousCatalog && operator.isOperational === true && operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && link.status !== "Inativo"));if(renderCache)renderCache.operationalOperators=rows;return rows; }
+  function activeResource(resource) { return resource && !resource.previousCatalog && !EXCLUDED_RESOURCE_NAMES.has(normalizedKey(resource.name)) && resource.status !== "Inativo" && resource.status !== "Inativa" && resource.activeInAnalysis !== false; }
   function activeOperation(operation) { return operation && ["Ativa","Ativo"].includes(operation.status) && operation.isCapacityOperation !== false; }
-  function activeWorkCenter(center) { return center && !["Inativo","Inativa","Obsoleto","Obsoleta"].includes(center.status) && center.activeInAnalysis !== false; }
+  function activeWorkCenter(center) { return center && !center.previousCatalog && !["Inativo","Inativa","Obsoleto","Obsoleta"].includes(center.status) && center.activeInAnalysis !== false; }
   function operationSequenceValue(operation) {
     const sequence=Number(operation?.sequence);
     if(Number.isFinite(sequence))return sequence;
@@ -854,6 +921,7 @@
     if(route&&renderCache?.routeValidation.has(route.id))return renderCache.routeValidation.get(route.id);
     const indexes=renderIndexes(),issues=[],product=indexes?.productById.get(route?.productId)||state.products.find(item=>item.id===route?.productId);
     if(!route)return {valid:false,issues:["Roteiro inexistente"],operations:[]};
+    const issue=routeIssue(product,route);if(issue)issues.push(issue);
     if(!["ATIVO","ATIVA"].includes(normalizedKey(route.status))||route.activeInAnalysis===false)issues.push("Roteiro inativo");
     if(!product||!["ATIVO","ATIVA"].includes(normalizedKey(product.status))||product.activeInAnalysis===false)issues.push("Produto inexistente ou inativo");
     const operations=(indexes?(indexes.operationsByRoute.get(route.id)||[]):state.operations||[]).filter(operation=>operation.routeId===route.id&&activeOperation(operation)).sort(compareOperations);
@@ -888,7 +956,7 @@
   function resourceDescriptionStatus(resource){return resourceOfficialDescription(resource)==="Descrição por extenso pendente de validação"?"Pendente de validação":String(resource?.descriptionStatus||"").trim()||"Descrição validada";}
   function resourceReference(resource) { return resource?.source==="Nomus"?("Nomus · ID "+resource.sourceId):(resource?.code||"Cadastro EAP"); }
   function visibleOperators() { return operationalOperators().filter(o => ui.company === "all" || (o.links || []).some(l => l.companyId === ui.company && l.status !== "Inativo")); }
-  function managedOperators() { return state.operators.filter(operator => operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && (ui.company === "all" || link.companyId === ui.company))); }
+  function managedOperators() { return state.operators.filter(operator => !operator.previousCatalog && operator.role === "OPERADOR" && (operator.links || []).some(link => isOperationalCompany(link.companyId) && (ui.company === "all" || link.companyId === ui.company))); }
   function visibleOperations() { const key=ui.company||"all";if(renderCache?.visibleOperations.has(key))return renderCache.visibleOperations.get(key);const productIds=new Set(visibleProducts().map(p=>p.id)),routeIds=new Set(activeRoutesFor().filter(route=>productIds.has(route.productId)).map(route=>route.id)),rows=state.operations.filter(operation=>routeIds.has(operation.routeId)&&activeOperation(operation));if(renderCache)renderCache.visibleOperations.set(key,rows);return rows; }
 
   function capacityScopeOperations() {
@@ -1017,7 +1085,7 @@
     return null;
   }
   function operationalMetricExplanation(label){
-    const key=normalizedKey(label),product=visibleProducts().find(item=>item.id===ui.productId)||visibleProducts()[0],scenario=state.scenarios.find(item=>item.id===ui.scenarioId)||(product&&state.scenarios.find(item=>item.productId===product.id)),result=product?(scenario?scenarioResult(scenario):productCapacity(product)):null,diagnostics=capacityDiagnostics(),alerts=allAlerts();
+    const key=normalizedKey(label),product=visibleProducts().find(item=>item.id===ui.productId)||visibleProducts()[0],scenario=state.scenarios.find(item=>item.id===ui.scenarioId&&item.productId===product?.id),result=product?(scenario?scenarioResult(scenario):productCapacity(product)):null,diagnostics=capacityDiagnostics(),alerts=allAlerts();
     const common={purpose:"Permitir uma decisão operacional com base nas mesmas regras usadas pelo módulo.",conditions:["Respeita a empresa selecionada e apenas registros ativos e válidos.","Dados pendentes permanecem sinalizados e não são inventados."],changes:["Filtros ativos da tela.","Cadastros, roteiros, operações, recursos, metas e alocações vinculados."]};
     if(key.includes("META DIARIA")||key==="DEMANDA")return explanationBase({...common,title:"Meta diária",meaning:"Quantidade desejada para o produto selecionado; é independente do tempo padrão do roteiro.",formula:[product&&Number(product.demandDaily)>0?"Meta cadastrada = "+fmt(product.demandDaily)+" un./dia":"Meta pendente: nenhum valor foi definido para o produto selecionado."],values:product?[{title:product.code,detail:product.name,value:Number(product.demandDaily)>0?fmt(product.demandDaily)+" un./dia":"Pendente"}]:[]});
     if(key.includes("CAPACIDADE SIMULADA")||key==="CAPACIDADE")return product?productCapacityExplanation(product.id):null;
@@ -1086,7 +1154,7 @@
   }
   function productReadiness(product) {
     const routes=activeRoutesFor(product.id),route=routes.find(item=>item.isCapacityRoute)||routes[0],ops=route?orderedRouteOperations(route.id):[],validOps=ops.filter(item=>Number(item.seconds)>0&&item.resourceId&&item.workCenterId),allocations=ops.filter(item=>operationOperatorIds(item).length),qualified=ops.filter(item=>qualifiedOperators(item).length),checks=[
-      ["Roteiro ativo",Boolean(route),route?route.name:"Nenhum roteiro ativo","Cadastre ou ative um roteiro compatível em Cadastros › Operações."],
+      ["Roteiro ativo",Boolean(route),route?route.name:routeIssue(product),"Cadastre ou ative um roteiro compatível em Cadastros › Operações."],
       ["Operações válidas",ops.length>0&&validOps.length===ops.length,ops.length?validOps.length+" de "+ops.length+" completas":"Sem operações","Complete sequência, descrição e vínculos das operações do roteiro."],
       ["Tempos de ciclo",ops.length>0&&ops.every(item=>Number(item.seconds)>0),ops.filter(item=>Number(item.seconds)>0).length+" de "+ops.length+" validados","Informe o tempo padrão de cada operação no cadastro de Operações."],
       ["Recursos e centros",ops.length>0&&ops.every(item=>item.resourceId&&item.workCenterId),ops.filter(item=>item.resourceId&&item.workCenterId).length+" de "+ops.length+" vinculados","Vincule recurso ativo e centro de trabalho a cada operação."],
@@ -1143,7 +1211,7 @@
     $("#breadcrumb").textContent = "GRUPO EAP / " + (consolidatedWorkspace?(consolidatedWorkspace.label+" / "+TITLES[ui.view]).toUpperCase():TITLES[ui.view].toUpperCase());
     const company = companyOf(ui.company); const context = $("#context-bar");
     context.querySelector("strong").textContent = company ? company.code : "Visão consolidada";
-    context.querySelector(".context-company>span:last-child").textContent = planningDemoActive() ? "DADOS DE DEMONSTRAÇÃO · quantidades fictícias isoladas" : company ? "Indicadores e estrutura desta empresa" : "VRA + FAM + ES, sem duplicidade de mão de obra";
+    context.querySelector(".context-company>span:last-child").textContent = ["balance","simulator"].includes(ui.view) ? "Simulação isolada · cadastros do sistema" : planningDemoActive() ? "DADOS DE DEMONSTRAÇÃO · quantidades fictícias isoladas" : company ? "Indicadores e estrutura desta empresa" : "VRA + FAM + ES, sem duplicidade de mão de obra";
     context.querySelector(".company-dot").style.background = company?.color || "var(--teal-500)";
     const alertCount = allAlerts().filter(a => a.level === "Crítico").length;
     const count = $("#nav-alerts"); if (count) count.textContent = alertCount;
@@ -1151,6 +1219,7 @@
     if("setAppBadge" in navigator){alertCount?navigator.setAppBadge(alertCount).catch(()=>{}):navigator.clearAppBadge?.().catch(()=>{});}
     if(window.EapFlow)window.EapFlow.unmount();
     const renderer = RENDERERS[ui.view] || renderDashboard; $("#workspace").innerHTML = renderWorkspaceNavigation()+renderer();
+    if(ui.view==="products")bindProductSearch($("#product-search"));else bindProductSearch=null;
     enhanceTables();
     applyInformationDensity();
     enhanceContextualExplanations();
@@ -1302,6 +1371,10 @@
   }
 
   function renderDashboard() {
+    const waiting=state.productionLegacy&&!activeRoutesFor().length
+    return (waiting?'<section class="card registry-info"><strong>Capacidade pendente</strong><p>A nova estrutura aguarda operações e vínculos válidos. Os valores zerados não representam capacidade medida. O legado fica fora dos cálculos.</p></section>':'')+renderDashboardContent()
+  }
+  function renderDashboardContent() {
     const d=dashboardData(),alerts=allAlerts(),scope=companyOf(ui.company)?.code||"Grupo EAP";
     const views=[["command","▦","Centro de comando"],["trends","⌁","Tendências"]];if(!views.some(view=>view[0]===ui.dashboardTab))ui.dashboardTab="command";const current=views.find(v=>v[0]===ui.dashboardTab)||views[0];
     return dataTrustPanel()+'<div class="gd-app-eap" data-theme="'+ui.glassTheme+'"><canvas id="gd-beams-eap" class="gd-beams-eap" aria-hidden="true"></canvas><div class="gd-surround-eap">'+
@@ -1478,26 +1551,145 @@
     item.lifecycleManagedByEap=true;item.lifecycleUpdatedAt=new Date().toISOString();item.lifecycleUpdatedBy=currentUser.email;closeModal();persist(config.label+" "+({archive:"arquivado",restore:"restaurado",inactivate:"inativado",reactivate:"reativado"}[action])+".",{entityType:type,entityId:id,action,before,after:clone(item)});render();
   }
 
+  let bindProductSearch;
+  function productListPanel(products,selected){
+    const page=products.slice(0,100);
+    return '<section class="card product-catalog-card"><div class="card-head"><div><h3>Portfólio produtivo</h3><p>Consulte e administre os dados essenciais sem abrir cada cadastro.</p></div></div><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Classificação</th><th>Empresa</th><th>Família</th><th>Quantidade planejada</th><th>Roteiro relacionado</th><th>Situação</th><th>Ações</th></tr></thead><tbody>'+page.map(p=>{const routes=renderIndexes()?.routesByProduct.get(p.id)||[],activeRoutes=routes.filter(route=>route.status!=="Inativo"),isSelected=p.id===selected?.id,planned=planningQuantity(p);return '<tr class="lifecycle-'+lifecycleStatus(p)+' '+(isSelected?'is-selected':'')+'"><td><button class="product-row-select" data-product-select="'+p.id+'" aria-label="Selecionar '+esc(p.code)+'"><span class="entity-icon">◈</span><span><strong class="product-code">'+esc(p.code)+'</strong><small class="product-description">'+esc(p.name)+'</small></span></button></td><td>'+statusBadge(p.type)+'</td><td>'+esc(companyOf(p.companyId)?.code||"—")+'</td><td>'+esc(p.family||"Não informada")+'</td><td><div class="product-plan-summary"><strong>'+(planned.planned?fmt(planned.planned)+' '+esc(p.unit||'un.'):'Não informada')+'</strong><small>'+esc(planned.sourceLabel)+'</small></div></td><td><div class="product-route-summary"><strong>'+fmt(activeRoutes.length)+' ativo(s)</strong><small>'+esc(activeRoutes[0]?.name||"Sem roteiro ativo")+'</small></div></td><td>'+statusBadge(lifecycleLabel(p))+'</td><td><div class="record-actions"><button class="btn ghost small" data-detail="product" data-id="'+p.id+'">Detalhes</button><button class="btn secondary small" data-product-tree="'+p.id+'">Árvore resumida</button>'+recordManageButton("product",p.id)+'</div></td></tr>';}).join("")+'</tbody></table></div>'+(page.length?'':'<div class="empty"><strong>Nenhum produto nesta situação.</strong></div>')+'</section>';
+  }
+  function productTreePanel(selected){
+    return '<section class="card product-tree-view"><div class="product-tree-head"><button class="btn ghost" data-product-view="list">← Voltar à listagem</button><div><span>ÁRVORE RESUMIDA INDIVIDUAL</span><h3>'+esc(selected?selected.code+' — '+selected.name:'Nenhum produto selecionado')+'</h3><p>Produto, dependências, roteiro oficial, operações e recursos correspondentes.</p></div><button class="btn secondary" data-detail="product" data-id="'+esc(selected?.id||'')+'" '+(selected?'':'disabled')+'>Abrir cadastro</button></div><div class="tree product-tree-complete">'+productTree(selected)+'</div></section>';
+  }
   function renderProducts() {
-    const query=normalizedKey(ui.productQuery),catalog=productCatalogRecords().filter(scoped),counts={active:catalog.filter(item=>lifecycleStatus(item)==="active").length,inactive:catalog.filter(item=>lifecycleStatus(item)==="inactive").length,archived:catalog.filter(item=>lifecycleStatus(item)==="archived").length},all=ui.productLifecycle==="all"?catalog:catalog.filter(item=>lifecycleStatus(item)===ui.productLifecycle),products=all.filter(product=>!query||normalizedKey(product.code+" "+product.name+" "+product.family).includes(query)),page=products.slice(0,100),selected=manufacturingProducts().find(product=>product.id===ui.productId)||manufacturingProducts()[0];
+    const catalog=productCatalogRecords().filter(scoped),counts={active:catalog.filter(item=>lifecycleStatus(item)==="active").length,inactive:catalog.filter(item=>lifecycleStatus(item)==="inactive").length,archived:catalog.filter(item=>lifecycleStatus(item)==="archived").length},all=ui.productLifecycle==="all"?catalog:catalog.filter(item=>lifecycleStatus(item)===ui.productLifecycle),selected=all.find(product=>product.id===ui.productId)||all[0];
+    const index=all.map(item=>({item,code:normalizedKey(item.code),text:normalizedKey([item.code,item.name,item.family].join(" "))}));
+    const match=value=>{
+      const q=normalizedKey(value);
+      if(!q)return all;
+      const exact=[],prefix=[],other=[];
+      for(const row of index){
+        if(row.code===q)exact.push(row.item);
+        else if(row.code.startsWith(q))prefix.push(row.item);
+        else if(row.text.includes(q))other.push(row.item);
+      }
+      return exact.concat(prefix,other);
+    };
+    const products=match(ui.productQuery);
+    const count=rows=>fmt(rows.length)+" de "+fmt(all.length)+" produtos nesta situação";
+    const options=rows=>rows.length?rows.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.code+' — '+p.name+' · '+(companyOf(p.companyId)?.code||""))+'</option>').join(""):'<option value="">Nenhum produto encontrado</option>';
+    bindProductSearch=(input)=>{
+      const picker=$("#tree-matches"),more=$("#tree-more");
+      let matches=[],shown=0;
+      function nextBatch(){
+        const batch=matches.slice(shown,shown+80);
+        if(batch.length)picker.insertAdjacentHTML("beforeend",options(batch));
+        shown+=batch.length;
+        more.hidden=shown>=matches.length;
+        more.textContent="Ver mais resultados ("+shown+" de "+matches.length+")";
+      }
+      let timer;
+      function select(){
+        const product=all.find(item=>item.id===picker.value);
+        if(!product)return;
+        ui.productId=product.id;
+        const previous=renderCache;renderCache=newRenderCache();
+        try{$("#product-results").hidden=false;$("#product-results").innerHTML=productTreePanel(product);}finally{renderCache=previous;}
+      }
+      function update(){
+        if(!input.isConnected)return;
+        const rows=match(input.value);
+        $("#product-result-count").textContent=count(rows);
+        if(picker){
+          matches=input.value.trim()?rows:[];shown=0;
+          picker.innerHTML=rows.length?"":options([]);
+          nextBatch();
+          $("#product-results").hidden=!!input.value.trim()&&!rows.some(row=>row.id===ui.productId);
+          picker.disabled=!rows.length;
+          if(rows.length&&input.value.trim())picker.selectedIndex=0;
+          picker.hidden=!input.value.trim();
+          if(!input.value.trim())picker.disabled=true;
+        }else{
+          const previous=renderCache;renderCache=newRenderCache();
+          try{$("#product-results").innerHTML=productListPanel(rows,selected);enhanceTables();enhanceContextualExplanations();}finally{renderCache=previous;}
+        }
+      }
+      input.addEventListener("input",event=>{
+        ui.productQuery=input.value;clearTimeout(timer);
+        if(!event.isComposing)timer=setTimeout(update,picker?75:160);
+      });
+      if(!picker)return;
+      more.onclick=nextBatch;
+      if(input.value.trim())update();
+      picker.onchange=select;
+      picker.onclick=()=>{if(ui.productId!==picker.value)select();};
+      picker.onkeydown=e=>{if(e.key==="Enter")select();};
+      input.onkeydown=event=>{
+        if(event.isComposing||!input.value.trim()||!["Enter","ArrowDown"].includes(event.key))return;
+        event.preventDefault();clearTimeout(timer);update();
+        if(event.key==="Enter")select();
+        else if(!picker.disabled){picker.hidden=false;picker.focus();}
+      };
+    };
     const review=state.products.filter(product=>product.manufacturingEligibility==="Revisão").length,lifecycleFilters='<div class="operator-status-filter" role="group" aria-label="Situação dos produtos"><button class="btn '+(ui.productLifecycle==="active"?'teal':'ghost')+' small" data-product-lifecycle="active">Ativos · '+fmt(counts.active)+'</button><button class="btn '+(ui.productLifecycle==="inactive"?'teal':'ghost')+' small" data-product-lifecycle="inactive">Inativos · '+fmt(counts.inactive)+'</button><button class="btn '+(ui.productLifecycle==="archived"?'teal':'ghost')+' small" data-product-lifecycle="archived">Arquivados · '+fmt(counts.archived)+'</button><button class="btn '+(ui.productLifecycle==="all"?'teal':'ghost')+' small" data-product-lifecycle="all">Todos · '+fmt(catalog.length)+'</button></div>';
     const viewTabs='<nav class="product-view-tabs" aria-label="Visualização de produtos"><button class="'+(ui.productView==="list"?'active':'')+'" data-product-view="list">Todos os produtos</button><button class="'+(ui.productView==="tree"?'active':'')+'" data-product-view="tree" '+(selected?'':'disabled')+'>Árvore resumida</button></nav>';
-    const toolbar=lifecycleFilters+'<div class="filters operation-filters"><label><span>Pesquisar produto</span><input id="product-search" value="'+esc(ui.productQuery)+'" placeholder="Código, descrição ou família"></label><span>'+fmt(products.length)+' de '+fmt(all.length)+' produtos nesta situação</span></div>';
-    const list='<section class="card product-catalog-card"><div class="card-head"><div><h3>Portfólio produtivo</h3><p>Consulte e administre os dados essenciais sem abrir cada cadastro.</p></div></div><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Classificação</th><th>Empresa</th><th>Família</th><th>Quantidade planejada</th><th>Roteiro relacionado</th><th>Situação</th><th>Ações</th></tr></thead><tbody>'+page.map(p=>{const routes=(state.routes||[]).filter(route=>route.productId===p.id),activeRoutes=routes.filter(route=>route.status!=="Inativo"),isSelected=p.id===selected?.id,planned=planningQuantity(p);return '<tr class="lifecycle-'+lifecycleStatus(p)+' '+(isSelected?'is-selected':'')+'"><td><button class="product-row-select" data-product-select="'+p.id+'" aria-label="Selecionar '+esc(p.code)+'"><span class="entity-icon">◈</span><span><strong class="product-code">'+esc(p.code)+'</strong><small class="product-description">'+esc(p.name)+'</small></span></button></td><td>'+statusBadge(p.type)+'</td><td>'+esc(companyOf(p.companyId)?.code||"—")+'</td><td>'+esc(p.family||"Não informada")+'</td><td><div class="product-plan-summary"><strong>'+(planned.planned?fmt(planned.planned)+' '+esc(p.unit||'un.'):'Não informada')+'</strong><small>'+esc(planned.sourceLabel)+'</small></div></td><td><div class="product-route-summary"><strong>'+fmt(activeRoutes.length)+' ativo(s)</strong><small>'+esc(activeRoutes[0]?.name||"Sem roteiro ativo")+'</small></div></td><td>'+statusBadge(lifecycleLabel(p))+'</td><td><div class="record-actions"><button class="btn ghost small" data-detail="product" data-id="'+p.id+'">Detalhes</button><button class="btn secondary small" data-product-tree="'+p.id+'">Árvore resumida</button>'+recordManageButton("product",p.id)+'</div></td></tr>';}).join("")+'</tbody></table></div>'+(page.length?'':'<div class="empty"><strong>Nenhum produto nesta situação.</strong></div>')+'</section>';
-    const tree='<section class="card product-tree-view"><div class="product-tree-head"><button class="btn ghost" data-product-view="list">← Voltar à listagem</button><div><span>ÁRVORE RESUMIDA INDIVIDUAL</span><h3>'+esc(selected?selected.code+' — '+selected.name:'Nenhum produto selecionado')+'</h3><p>Produto, dependências, roteiro oficial, operações e recursos correspondentes.</p></div><button class="btn secondary" data-detail="product" data-id="'+esc(selected?.id||'')+'" '+(selected?'':'disabled')+'>Abrir cadastro</button></div><div class="tree product-tree-complete">'+productTree(selected)+'</div></section>';
-    return intro("Produtos acabados e semiacabados", "Consulte o portfólio completo e abra a árvore apenas do produto selecionado.", '<button class="btn secondary" data-action="review-products">Revisar '+fmt(review)+' pendência(s)</button><button class="btn teal" data-add="product">＋ Novo produto</button>')+companyFilters()+'<div class="callout"><span>✓</span><div><strong>Critério produtivo aplicado em todo o EAP</strong><p>'+fmt(manufacturingProducts().length)+' produtos elegíveis. Matérias-primas, insumos e itens sem processo próprio permanecem preservados no banco, mas fora das análises.</p></div></div>'+viewTabs+toolbar+(ui.productView==="tree"?tree:list);
+    const toolbar=lifecycleFilters+'<div class="filters operation-filters"><label><span>Pesquisar produto</span><input id="product-search" value="'+esc(ui.productQuery)+'" placeholder="Código, descrição ou família"></label><span id="product-result-count" aria-live="polite">'+count(products)+'</span></div>'+(ui.productView==="tree"?'<select id="tree-matches" aria-label="Resultados da pesquisa de produtos" size="4" '+(ui.productQuery.trim()?'':'hidden')+' ></select><button type="button" class="btn secondary small" id="tree-more" hidden>Ver mais resultados</button>':'');
+
+
+    return intro("Produtos acabados e semiacabados", "Consulte o portfólio completo e abra a árvore apenas do produto selecionado.", '<button class="btn secondary" data-action="review-products">Revisar '+fmt(review)+' pendência(s)</button><button class="btn teal" data-add="product">＋ Novo produto</button>')+companyFilters()+'<div class="callout"><span>✓</span><div><strong>Critério produtivo aplicado em todo o EAP</strong><p>'+fmt(manufacturingProducts().length)+' produtos elegíveis. Matérias-primas, insumos e itens sem processo próprio permanecem preservados no banco, mas fora das análises.</p></div></div>'+viewTabs+toolbar+'<div id="product-results">'+(ui.productView==="tree"?productTreePanel(selected):productListPanel(products,selected))+'</div>';
   }
 
   function productTree(product) {
     if(!product)return '<div class="empty"><strong>Selecione um produto para visualizar sua árvore.</strong></div>';
+    const resources=renderIndexes()?.resourceById,components=new Map(manufacturingProducts().map(p=>[p.id,p]));
     const route=activeRoutesFor(product.id).find(item=>item.isCapacityRoute)||activeRoutesFor(product.id)[0],operations=capacityOperations(product.id).sort((a,b)=>a.sequence-b.sequence),planned=planningQuantity(product);
-    let html='<div class="tree-row level-0"><span class="entity-icon">◈</span><span><strong>'+esc(product.code+' — '+product.name)+'</strong><small>'+esc(product.type)+' · '+esc(route?.name||"Sem roteiro ativo")+' · planejado: '+(planned.planned?fmt(planned.planned)+' '+esc(product.unit||'un.'):'não informado')+'</small></span></div>';
-    (product.semiFinishedIds||[]).forEach(id=>{const semi=manufacturingProducts().find(p=>p.id===id);if(!semi)return;html+='<div class="tree-row level-1 tree-dependency"><span class="branch"></span><span><strong>'+esc(semi.code+' — '+semi.name)+'</strong><small>Componente / semiacabado relacionado</small></span></div>';capacityOperations(semi.id).sort((a,b)=>a.sequence-b.sequence).forEach(o=>{const r=state.resources.find(x=>x.id===o.resourceId);html+='<div class="tree-row level-2"><span class="branch"></span><span><strong>'+esc(simulatorOperationName(o))+'</strong><small>Etapa '+fmt(o.sequence)+' · '+fmt(o.seconds,1)+' s/un. · '+esc(r?r.name+' — '+resourceOfficialDescription(r):"Recurso pendente")+'</small></span></div>';});});
-    operations.forEach(o=>{const r=state.resources.find(x=>x.id===o.resourceId);html+='<div class="tree-row level-1"><span class="branch"></span><span><strong>'+esc(simulatorOperationName(o))+'</strong><small>Etapa '+fmt(o.sequence)+' · '+fmt(o.seconds,1)+' s/un. · '+esc(r?r.name+' — '+resourceOfficialDescription(r):"Recurso pendente")+'</small></span></div>';});
+    let html='<div class="tree-row level-0"><span class="entity-icon">◈</span><span><strong>'+esc(product.code+' — '+product.name)+'</strong><small>'+esc(product.type)+' · '+esc(route?.name||routeIssue(product))+' · planejado: '+(planned.planned?fmt(planned.planned)+' '+esc(product.unit||'un.'):'não informado')+'</small></span></div>';
+    (product.semiFinishedIds||[]).forEach(id=>{const semi=components.get(id);if(!semi)return;html+='<div class="tree-row level-1 tree-dependency"><span class="branch"></span><span><strong>'+esc(semi.code+' — '+semi.name)+'</strong><small>Componente / semiacabado relacionado · '+esc(activeRoutesFor(semi.id)[0]?.name||routeIssue(semi))+'</small></span></div>';capacityOperations(semi.id).sort((a,b)=>a.sequence-b.sequence).forEach(o=>{const r=resources?.get(o.resourceId)||state.resources.find(x=>x.id===o.resourceId);html+='<div class="tree-row level-2"><span class="branch"></span><span><strong>'+esc(simulatorOperationName(o))+'</strong><small>Etapa '+fmt(o.sequence)+' · '+fmt(o.seconds,1)+' s/un. · '+esc(r?r.name+' — '+resourceOfficialDescription(r):"Recurso pendente")+'</small></span></div>';});});
+    operations.forEach(o=>{const r=resources?.get(o.resourceId)||state.resources.find(x=>x.id===o.resourceId);html+='<div class="tree-row level-1"><span class="branch"></span><span><strong>'+esc(simulatorOperationName(o))+'</strong><small>Etapa '+fmt(o.sequence)+' · '+fmt(o.seconds,1)+' s/un. · '+esc(r?r.name+' — '+resourceOfficialDescription(r):"Recurso pendente")+'</small></span></div>';});
     return html+(operations.length?'':'<div class="empty"><strong>Nenhuma operação válida no roteiro ativo.</strong></div>');
   }
 
-  function renderResources() {
+  function routeIssue(product,route){
+  const review=state.integrations?.nomusRouteReview
+  const ids=review?.active?.[product?.sourceId]||[]
+  if(!review)return 'Aguardando consulta dos roteiros do Nomus'
+  if(!ids.length)return 'Nenhum roteiro com Ativo = Sim no Nomus'
+  if(ids.length>1)return ids.length+' roteiros com Ativo = Sim no Nomus. Revise o cadastro antes de calcular.'
+  if(route&&String(route.sourceId)!==String(ids[0]))return 'Roteiro sem confirmação de ativo no Nomus'
+  return route?'':'Roteiro '+ids[0]+' confirmado no Nomus. Operações e vínculos pendentes.'
+}
+function catalogArchive(){
+  const legacy=state.productionLegacy
+  const view=ui.catalogView||'resources'
+  const old=view==='legacy'
+  const tabs=[['resources','Recursos',state.resources.length],['centers','Centros de trabalho',state.workCenters.length],['legacy','Legado',legacy.resources.length+legacy.workCenters.length]]
+  const nav='<nav class="registry-tabs" aria-label="Cadastros de produção">'+tabs.map(([id,label,n])=>'<button class="btn '+(view===id?'teal':'secondary')+'" data-catalog-view="'+id+'" aria-pressed="'+(view===id)+'">'+label+' · '+n+'</button>').join('')+'</nav>'
+  const centers=old?legacy.workCenters:state.workCenters
+  const index=new Map(centers.map(c=>[c.id,c]))
+  function rows(list,title,isResource){
+    return '<section class="card registry-list"><h3>'+title+' · '+list.length+'</h3>'+list.map(item=>{
+      const link=isResource?index.get(item.workCenterId)?.name||item.workCenter:old?legacy.resources.filter(r=>r.workCenterId===item.id).map(r=>r.name).join(', '):null
+      const company=(item.companyIds||[item.companyId]).map(id=>companyOf(id)?.code||id).filter(Boolean).join(' · ')
+      const label=[item.code!==item.name?item.code:null,item.name].filter(Boolean).join(' · ')
+      return '<details><summary><strong>'+esc(label)+'</strong> <small>'+esc(company)+'</small><span>'+esc(item.description||item.officialDescription||item.specialty||'')+'</span><small>'+esc(link||(old?'Sem vínculo registrado':'Sem vínculo'))+'</small></summary><p>'+esc((item.processes||[]).join(' · ')||'Processos não informados')+'</p>'+(old?'<pre>'+esc(JSON.stringify(item,null,2))+'</pre>':isResource?recordManageButton("resource",item.id):'')+'</details>'
+    }).join('')+'</section>'
+  }
+  return intro('Recursos produtivos','Consulte os recursos, os centros de trabalho e a estrutura anterior.',view==='resources'&&can('manage_operations')?'<button class="btn teal" data-add="resource">＋ Novo recurso</button>':'')+nav+'<div class="registry '+(old?'registry-old':'')+'"><div class="card registry-info"><strong>'+(old?'Legado · Somente leitura':'Estrutura atual')+'</strong><p>'+(old?'O arquivo preserva os vínculos anteriores. Estes registros ficam fora das simulações e dos indicadores.':'Os processos refletem as planilhas. Os vínculos com operações aguardam definição.')+'</p><input id="registry-search" type="search" placeholder="Buscar por nome, código ou descrição" aria-label="Buscar no cadastro"><small aria-live="polite" id="registry-count"></small></div>'+(view!=='centers'?rows(old?legacy.resources:state.resources,'Recursos',true):'')+(view!=='resources'?rows(centers,'Centros de trabalho',false):'')+'</div>'
+}
+function setupCatalog(){
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('[data-catalog-view]')
+    if(button){ui.catalogView=button.dataset.catalogView;render()}
+  })
+  document.addEventListener('input',event=>{
+    if(event.target.id!=='registry-search')return
+    const query=normalizedKey(event.target.value)
+    let n=0
+    document.querySelectorAll('.registry-list details').forEach(row=>{row.hidden=!normalizedKey(row.textContent).includes(query);if(!row.hidden)n++})
+    document.getElementById('registry-count').textContent=n+' resultado(s)'
+  })
+}
+ setupCatalog();
+ function renderResources() {
+    if(state.productionLegacy)return catalogArchive();
     const resources=visibleResources(),pending=resources.filter(resource=>resourceDescriptionStatus(resource)==="Pendente de validação").length;
     return intro("Recursos produtivos", "Nomes, descrições e vínculos produtivos consolidados para consulta operacional.", '<button class="btn teal" data-add="resource">＋ Novo recurso</button>')+companyFilters()+'<div class="kpi-grid">'+[['Recursos ativos',resources.filter(r=>r.status==='Ativo').length,'operacionais',''],['A validar',pending,'sem operação ou descrição confirmada',pending?'warning':''],['Eficiência média',pct(resources.reduce((s,r)=>s+r.efficiency,0)/(resources.length||1)),'capacidade real','blue'],['Equipamentos',resources.reduce((s,r)=>s+Number(r.quantity),0),'unidades cadastradas','']].map(k=>'<div class="kpi '+k[3]+'"><span class="label">'+k[0]+'</span><strong>'+k[1]+'</strong><small>'+k[2]+'</small></div>').join('')+'</div><div class="card"><div class="table-wrap"><table><thead><tr><th>Recurso oficial e descrição</th><th>Empresa</th><th>Centro de trabalho</th><th>Operações vinculadas</th><th>Tipo</th><th>Disponível</th><th>Eficiência</th><th>Status</th><th>Ações</th></tr></thead><tbody>'+resources.map(r=>'<tr><td><div class="entity resource-identity"><span class="entity-icon">▣</span><span><strong>'+esc(r.name||"Recurso sem nome")+'</strong><small class="resource-description">'+esc(resourceOfficialDescription(r))+'</small></span></div></td><td>'+esc(companyOf(r.companyId)?.code)+'</td><td><strong>'+esc(resourceCenterName(r))+'</strong><br><small>'+esc(r.line||"Produção")+'</small></td><td><span class="resource-use">'+esc(resourceOperationalUse(r))+'</span></td><td>'+esc(r.type)+'</td><td>'+r.availableMinutes+' min/dia</td><td>'+utilization(r.efficiency)+'</td><td>'+statusBadge(r.status)+'</td><td><div class="record-actions"><button class="btn ghost small" data-detail="resource" data-id="'+r.id+'">Abrir</button>'+recordManageButton("resource",r.id)+'</div></td></tr>').join('')+'</tbody></table></div></div>';
   }
@@ -1510,7 +1702,8 @@
     const statusFilters='<div class="operator-status-filter" role="group" aria-label="Situação dos operadores"><button class="btn '+(ui.operatorStatus==="active"?'teal':'ghost')+' small" data-operator-filter="active">Ativos · '+fmt(active.length)+'</button><button class="btn '+(ui.operatorStatus==="inactive"?'teal':'ghost')+' small" data-operator-filter="inactive">Inativos · '+fmt(inactive.length)+'</button><button class="btn '+(ui.operatorStatus==="all"?'teal':'ghost')+' small" data-operator-filter="all">Todos · '+fmt(all.length)+'</button></div>';
     const permissionButton=(action,permission,label,tone='secondary')=>'<button class="btn '+tone+' small" data-action="operator-bulk-'+action+'" '+(can(permission)?'':'disabled title="Permissão não liberada para este usuário"')+'>'+label+'</button>';
     const bulkToolbar='<div class="operator-bulk-toolbar '+(selected.size?'has-selection':'')+'" id="operator-bulk-toolbar"><div><strong><span class="operator-bulk-count">'+fmt(selected.size)+'</span> operador(es) selecionado(s)</strong><small>As ações respeitam permissões, vínculos e histórico.</small></div><div class="actions">'+permissionButton('inactivate','inactivate_records','Inativar')+permissionButton('reactivate','reactivate_records','Reativar','teal')+permissionButton('delete','delete_records','Excluir','danger')+'<button class="btn ghost small" data-action="operator-bulk-clear" '+(selected.size?'':'disabled')+'>Limpar seleção</button></div></div>';
-    return intro("Operadores", "Base operacional padronizada exclusivamente para ES, VRA e FAM.", '<button class="btn teal" data-add="operator">＋ Novo operador</button>')+companyFilters()+'<div class="callout"><span>◎</span><div><strong>Inativação reversível e histórico preservado</strong><p>'+fmt(policy.activeOperators||active.length)+' operadores ativos. Inativar retira o colaborador de alocações futuras, sem apagar habilidades, registros ou vínculos históricos.</p></div></div>'+statusFilters+bulkToolbar+'<div class="card operator-list-card"><div class="table-wrap"><table><thead><tr><th class="operator-select-column"><label class="operator-select-all"><input id="operator-select-all" type="checkbox" '+(allVisibleSelected?'checked':'')+' aria-label="Selecionar todos os operadores exibidos"><span>Todos</span></label></th><th>Operador</th><th>Classificação</th><th>Empresas vinculadas</th><th>Distribuição diária</th><th>Habilidades</th><th>Status</th><th>Ações</th></tr></thead><tbody>'+operators.map(o=>{const isActive=o.isOperational===true,operatorName=String(o.name||"Operador sem nome").trim(),registration=String(o.code||"—").trim(),links=(o.links||[]).filter(l=>["es","vra","fam"].includes(String(l.companyId||"").toLowerCase())),activeLinks=links.filter(l=>l.operational!==false&&l.status!=="Inativo"),total=activeLinks.reduce((s,l)=>s+Number(l.minutes||0),0),over=total>state.settings.defaultMinutes,isSelected=selected.has(o.id);return '<tr class="'+(isActive?'':'is-inactive')+' '+(isSelected?'is-selected':'')+'"><td class="operator-select-cell"><input type="checkbox" data-operator-select="'+o.id+'" '+(isSelected?'checked':'')+' aria-label="Selecionar '+esc(operatorName)+'"></td><td><div class="entity operator-identity"><span class="entity-icon operator-registration" title="Número '+esc(registration)+'">'+esc(registration)+'</span><span><strong class="operator-name">'+esc(operatorName)+'</strong></span></div></td><td><strong>OPERADOR</strong><br><small>'+esc(o.shift)+'</small></td><td>'+links.map(l=>'<span class="badge info">'+esc(companyOf(l.companyId)?.code)+'</span>').join(' ')+'</td><td><strong class="'+(over?'text-red':'')+'">'+(isActive?total+' / '+state.settings.defaultMinutes+' min':'Fora da escala ativa')+'</strong>'+(isActive?'<div class="progress '+(over?'bad':'')+'"><span style="width:'+Math.min(total/state.settings.defaultMinutes*100,100)+'%"></span></div>':'')+'</td><td>'+state.skills.filter(s=>s.operatorId===o.id&&s.level>=2).length+' operações</td><td>'+statusBadge(isActive?(o.status||"Ativo"):"Inativo")+'</td><td><button class="btn ghost small" data-detail="operator" data-id="'+o.id+'">Perfil</button> <button class="btn secondary small" data-edit="operator" data-id="'+o.id+'">Editar</button> <button class="btn '+(isActive?'danger':'teal')+' small" data-operator-toggle="'+o.id+'">'+(isActive?'Inativar':'Reativar')+'</button></td></tr>';}).join('')+'</tbody></table></div>'+(operators.length?'':'<div class="empty"><strong>Nenhum operador nesta situação.</strong></div>')+'</div>';
+    const pendingRoster=state.operators.filter(o=>o.productionCatalog&&!o.previousCatalog&&!(o.links||[]).length);
+    return (pendingRoster.length&&ui.company==="all"?'<section class="card registry-info"><strong>'+state.operators.filter(o=>o.productionCatalog&&!o.previousCatalog).length+' operadores cadastrados</strong><p>Sem vínculo produtivo · '+pendingRoster.map(o=>esc(o.name)).join(', ')+'. Aguardando definição para entrar na escala.</p></section>':'')+intro("Operadores", "Base operacional padronizada exclusivamente para ES, VRA e FAM.", '<button class="btn teal" data-add="operator">＋ Novo operador</button>')+companyFilters()+'<div class="callout"><span>◎</span><div><strong>Inativação reversível e histórico preservado</strong><p>'+fmt(policy.activeOperators||active.length)+' operadores ativos. Inativar retira o colaborador de alocações futuras, sem apagar habilidades, registros ou vínculos históricos.</p></div></div>'+statusFilters+bulkToolbar+'<div class="card operator-list-card"><div class="table-wrap"><table><thead><tr><th class="operator-select-column"><label class="operator-select-all"><input id="operator-select-all" type="checkbox" '+(allVisibleSelected?'checked':'')+' aria-label="Selecionar todos os operadores exibidos"><span>Todos</span></label></th><th>Operador</th><th>Classificação</th><th>Empresas vinculadas</th><th>Distribuição diária</th><th>Habilidades</th><th>Status</th><th>Ações</th></tr></thead><tbody>'+operators.map(o=>{const isActive=o.isOperational===true,operatorName=String(o.name||"Operador sem nome").trim(),registration=String(o.code||"—").trim(),links=(o.links||[]).filter(l=>["es","vra","fam"].includes(String(l.companyId||"").toLowerCase())),activeLinks=links.filter(l=>l.operational!==false&&l.status!=="Inativo"),total=activeLinks.reduce((s,l)=>s+Number(l.minutes||0),0),over=total>state.settings.defaultMinutes,isSelected=selected.has(o.id);return '<tr class="'+(isActive?'':'is-inactive')+' '+(isSelected?'is-selected':'')+'"><td class="operator-select-cell"><input type="checkbox" data-operator-select="'+o.id+'" '+(isSelected?'checked':'')+' aria-label="Selecionar '+esc(operatorName)+'"></td><td><div class="entity operator-identity"><span class="entity-icon operator-registration" title="Número '+esc(registration)+'">'+esc(registration)+'</span><span><strong class="operator-name">'+esc(operatorName)+'</strong></span></div></td><td><strong>OPERADOR</strong><br><small>'+esc(o.shift)+'</small></td><td>'+links.map(l=>'<span class="badge info">'+esc(companyOf(l.companyId)?.code)+'</span>').join(' ')+'</td><td><strong class="'+(over?'text-red':'')+'">'+(isActive?total+' / '+state.settings.defaultMinutes+' min':'Fora da escala ativa')+'</strong>'+(isActive?'<div class="progress '+(over?'bad':'')+'"><span style="width:'+Math.min(total/state.settings.defaultMinutes*100,100)+'%"></span></div>':'')+'</td><td>'+state.skills.filter(s=>s.operatorId===o.id&&s.level>=2).length+' operações</td><td>'+statusBadge(isActive?(o.status||"Ativo"):"Inativo")+'</td><td><button class="btn ghost small" data-detail="operator" data-id="'+o.id+'">Perfil</button> <button class="btn secondary small" data-edit="operator" data-id="'+o.id+'">Editar</button> <button class="btn '+(isActive?'danger':'teal')+' small" data-operator-toggle="'+o.id+'">'+(isActive?'Inativar':'Reativar')+'</button></td></tr>';}).join('')+'</tbody></table></div>'+(operators.length?'':'<div class="empty"><strong>Nenhum operador nesta situação.</strong></div>')+'</div>';
   }
 
   function syncOperatorSelectionUi(){
@@ -1554,7 +1747,7 @@
     let body="";
     if(ui.studyTab==="route") {const routes=[...readiness.routes].sort((a,b)=>Number(Boolean(b.isCapacityRoute))-Number(Boolean(a.isCapacityRoute))||String(a.name||"").localeCompare(String(b.name||""),"pt-BR",{numeric:true,sensitivity:"base"}));body='<section class="study-route-intro card"><div><span class="eyebrow">ORDEM OFICIAL DO SISTEMA</span><h3>Roteiros e sequência produtiva</h3><p>O roteiro operacional aparece primeiro e aberto. As etapas seguem rigorosamente a sequência cadastrada no sistema; roteiros alternativos ficam disponíveis para conferência.</p></div><div><strong>'+fmt(routes.length)+'</strong><span>roteiro(s) ativo(s)</span></div></section><div class="study-route-stack">'+(routes.map(route=>{const operations=orderedRouteOperations(route.id);return '<details class="study-route-card card '+(route.isCapacityRoute?'official':'alternative')+'" '+(route.isCapacityRoute?'open':'')+'><summary><div><span>'+(route.isCapacityRoute?'ROTEIRO OPERACIONAL OFICIAL':'ROTEIRO ALTERNATIVO')+'</span><strong>'+esc(route.name)+'</strong><small>'+fmt(operations.length)+' etapa(s) em ordem de execução</small></div><div>'+statusBadge(route.status)+'<b aria-hidden="true">⌄</b></div></summary><div class="table-wrap study-route-table" data-no-tools><table><thead><tr><th>Etapa</th><th>Operação do roteiro</th><th>Ciclo</th><th>Recurso</th><th>Centro de trabalho</th><th>Operadores</th><th>Situação</th></tr></thead><tbody>'+operations.map(operation=>{const resource=state.resources.find(item=>item.id===operation.resourceId),center=(state.workCenters||[]).find(item=>item.id===operation.workCenterId),valid=Number(operation.seconds)>0&&resource&&center;return '<tr><td><span class="study-step">'+String(operationSequenceValue(operation)).padStart(2,"0")+'</span></td><td><strong class="operation-primary">'+esc(String(operation.name||"Operação sem nome").trim())+'</strong></td><td>'+(operation.seconds?duration(operation.seconds):unknownValue())+'</td><td>'+esc(resource?.name||"Não vinculado")+'</td><td>'+esc(center?.name||"Não vinculado")+'</td><td>'+operationOperatorIds(operation).length+'</td><td>'+statusBadge(valid?"Ativo":"Tempo a validar")+'</td></tr>';}).join("")+'</tbody></table></div></details>';}).join("")||'<div class="empty card"><strong>Nenhum roteiro ativo encontrado.</strong></div>')+'</div>';}
     else if(ui.studyTab==="capacity") body='<div class="study-cards"><article class="card study-card"><span>CAPACIDADE TEÓRICA</span><strong>'+fmt(capacity.theoretical)+'</strong><small>unidades por dia</small></article><article class="card study-card"><span>DEMANDA DIÁRIA</span><strong>'+(capacity.demand?fmt(capacity.demand):"—")+'</strong><small>'+(capacity.demand?"unidades planejadas":"não informada")+'</small></article><article class="card study-card"><span>ATENDIMENTO</span><strong>'+(capacity.demand?pct(capacity.attendance):"—")+'</strong><small>'+(capacity.demand?"capacidade ÷ demanda":"não calculado")+'</small></article></div><section class="card" style="margin-top:12px"><div class="card-head"><div><h3>Memória técnica</h3><p>Resultado calculado somente com operações, recursos e vínculos válidos.</p></div><button class="btn secondary small" data-detail="capacity" data-id="'+product.id+'">Abrir fórmula</button></div><div class="card-body"><div class="mini-stat"><span>Restrição principal</span><strong>'+esc(capacity.bottleneck?.name||"Dados insuficientes")+'</strong></div><div class="mini-stat"><span>Eficiência aplicada</span><strong>'+pct(capacity.efficiency)+'</strong></div><div class="mini-stat"><span>Operações incompletas</span><strong>'+fmt(capacity.incomplete.length)+'</strong></div><div class="mini-stat"><span>Saldo</span><strong>'+(capacity.demand?(capacity.difference>=0?"+":"")+fmt(capacity.difference)+" un.":"Não calculado")+'</strong></div></div></section>';
-    else if(ui.studyTab==="scenarios") {const scenarios=state.scenarios.filter(item=>item.productId===product.id);body='<section class="card"><div class="card-head"><div><h3>Cenários vinculados ao produto</h3><p>Hipóteses isoladas, sem alteração do roteiro oficial.</p></div><button class="btn teal small" data-action="new-scenario">Novo cenário</button></div><div class="scenario-board">'+(scenarios.map(scenario=>{const result=scenarioResult(scenario);return '<button class="scenario" data-select-scenario="'+scenario.id+'" data-view="simulator"><div class="scenario-head"><strong>'+esc(scenario.name)+'</strong>'+statusBadge(scenario.status)+'</div><div class="scenario-body"><div class="mini-stat"><span>Capacidade</span><strong>'+fmt(result.theoretical)+'</strong></div><div class="mini-stat"><span>Atendimento</span><strong>'+(result.demand?pct(result.attendance):"N/I")+'</strong></div></div></button>';}).join("")||'<div class="empty">Nenhum cenário criado.</div>')+'</div></section>';}
+    else if(ui.studyTab==="scenarios") {const scenarios=state.scenarios.filter(item=>item.productId===product.id);body='<section class="card"><div class="card-head"><div><h3>Cenários vinculados ao produto</h3><p>Hipóteses isoladas, sem alteração do roteiro oficial.</p></div><button class="btn teal small" data-action="new-scenario">Novo cenário</button></div><div class="scenario-board">'+(scenarios.map(scenario=>{const result=scenarioResult(scenario);return '<button class="scenario" data-select-scenario="'+scenario.id+'" data-view="simulator"><div class="scenario-head"><strong>'+esc(scenario.name)+'</strong>'+statusBadge(scenario.status)+'</div><div class="scenario-body"><div class="mini-stat"><span>Capacidade</span><strong>'+(result.capacity==null?'Pendente':fmt(result.capacity))+'</strong></div><div class="mini-stat"><span>Atendimento</span><strong>'+(result.attendance==null?'N/I':pct(result.attendance))+'</strong></div></div></button>';}).join("")||'<div class="empty">Nenhum cenário criado.</div>')+'</div></section>';}
     else if(ui.studyTab==="history") {const rows=(audit||[]).filter(item=>item.entity_id===product.id||studies.some(study=>study.id===item.entity_id)).slice(0,30);body='<section class="card"><div class="card-head"><div><h3>Rastreabilidade do estudo</h3><p>Alterações relacionadas ao produto e aos casos salvos.</p></div></div><div class="timeline">'+(rows.map(item=>'<div class="timeline-item"><time>'+new Date(item.created_at).toLocaleString("pt-BR")+'</time><span class="timeline-dot"></span><div class="timeline-content"><strong>'+esc(item.summary)+'</strong><p>'+esc(item.actor_email||"Sistema")+'</p></div></div>').join("")||'<div class="empty">Nenhum evento específico registrado.</div>')+'</div></section>';}
     else body='<div class="readiness-grid">'+readiness.checks.map(check=>'<article class="readiness-check '+(check[1]?"":"warn")+'"><i>'+(check[1]?"✓":"!")+'</i><div><strong>'+esc(check[0])+'</strong><small>'+esc(check[2])+'</small>'+(!check[1]&&check[3]?'<em>'+esc(check[3])+'</em>':'')+'</div></article>').join("")+'</div><section class="card" style="margin-top:14px"><div class="card-head"><div><h3>Casos salvos</h3><p>Separe objetivos, demandas e decisões sem misturar análises.</p></div><button class="btn teal small" data-action="new-study">＋ Novo estudo</button></div><div class="table-wrap"><table><thead><tr><th>Estudo</th><th>Objetivo</th><th>Período</th><th>Demanda</th><th>Status</th><th>Atualização</th></tr></thead><tbody>'+(studies.map(study=>'<tr><td><button class="btn ghost small" data-study-select="'+study.id+'"><strong>'+esc(study.name)+'</strong></button></td><td>'+esc(study.objective||"Não informado")+'</td><td>'+esc(study.period||"Diário")+'</td><td>'+(Number(study.demand)>0?fmt(study.demand):unknownValue("Pendente"))+'</td><td>'+statusBadge(study.status||"Rascunho")+'</td><td>'+new Date(study.updatedAt||study.createdAt).toLocaleString("pt-BR")+'</td></tr>').join("")||'<tr><td colspan="6"><div class="empty">Nenhum caso salvo para este produto.</div></td></tr>')+'</tbody></table></div></section>';
     return intro("Estudos de capacidade","Workspace para preparar, comparar e documentar análises por produto.",'<button class="btn secondary" data-view="simulator">Abrir simulador</button><button class="btn teal" data-action="new-study">＋ Novo estudo</button>')+dataTrustPanel()+'<div class="study-layout"><aside class="card study-catalog"><div class="study-catalog-head"><h3>Produtos fabricados</h3><span>'+fmt(products.length)+' disponível(is)</span><input id="study-search" value="'+esc(ui.studyQuery)+'" placeholder="Código ou nome"></div><div class="study-product-list">'+products.map(item=>{const r=productReadiness(item);return '<button class="study-product '+(item.id===product.id?"active":"")+'" data-study-product="'+item.id+'"><strong>'+esc(item.code)+'</strong><span class="readiness-dot '+r.tone+'"></span><small>'+esc(item.name)+'</small></button>';}).join("")+'</div></aside><main class="study-main"><section class="card study-hero"><div><span class="eyebrow">'+esc(companyOf(product.companyId)?.code||"EAP")+' · '+esc(product.type)+'</span><h2>'+esc(product.code+' · '+product.name)+'</h2><p>'+(selected?'Estudo ativo: '+esc(selected.name):'Selecione ou crie um caso para registrar premissas e decisões.')+'</p></div><div class="readiness-score"><strong>'+readiness.score+'%</strong><span>'+esc(readiness.status)+'</span></div></section><nav class="study-tabs" aria-label="Seções do estudo">'+tabs.map(tab=>'<button class="'+(ui.studyTab===tab[0]?"active":"")+'" data-study-tab="'+tab[0]+'">'+tab[1]+'</button>').join("")+'</nav>'+body+'</main></div>';
@@ -1577,24 +1770,49 @@
     return intro("Capacidade produtiva","Motor de cálculo transparente por intervalo: roteiro operacional, dias úteis, restrições de recurso e arredondamento para baixo.",'<button class="btn secondary" data-action="planning-demo-toggle">'+(demo?'Sair da demonstração':'Testar cenário isolado')+'</button><button class="btn secondary" data-view="studies">Abrir estudos</button><button class="btn teal" data-action="export-capacity">↓ Exportar análise</button>')+(demo?planningDemoBanner():dataTrustPanel()+planningDemoBanner())+companyFilters()+search+table;
   }
 
-  function renderBalanceLegacy() {
-    const product=state.products.find(p=>p.id===ui.productId)||visibleProducts()[0], scenario=state.scenarios.find(s=>s.productId===product.id&&s.status==='Oficial')||state.scenarios.find(s=>s.productId===product.id), result=scenario?scenarioResult(scenario):productCapacity(product);
-    const loads=result.operatorPosts, max=Math.max(...loads.map(x=>x.seconds),1), min=Math.min(...loads.map(x=>x.seconds),0), takt=product.demandDaily?state.settings.defaultMinutes*60/product.demandDaily:0;
-    return intro("Balanceamento de linha", "Compare cargas individuais, takt e gargalo. Sugestões são simuladas e nunca aplicadas automaticamente.", '<select class="btn secondary" id="balance-product">'+visibleProducts().map(p=>'<option value="'+p.id+'" '+(p.id===product.id?'selected':'')+'>'+esc(p.code+' — '+p.name)+'</option>').join('')+'</select><button class="btn teal" data-action="suggest-balance">✦ Sugerir redistribuição</button>')+'<div class="kpi-grid"><div class="kpi blue"><span class="label">Tempo takt</span><strong>'+fmt(takt,2)+' s</strong><small>' +fmt(state.settings.defaultMinutes*60)+' s ÷ '+fmt(product.demandDaily)+'</small></div><div class="kpi danger"><span class="label">Maior carga</span><strong>'+fmt(max,1)+' s</strong><small>gargalo individual</small></div><div class="kpi"><span class="label">Menor carga</span><strong>'+fmt(min,1)+' s</strong><small>posto mais leve</small></div><div class="kpi warning"><span class="label">Amplitude</span><strong>'+fmt(max-min,1)+' s</strong><small>diferença entre cargas</small></div><div class="kpi"><span class="label">Capacidade</span><strong>'+fmt(result.theoretical)+'</strong><small>unidades/dia</small></div></div><div class="card"><div class="card-head"><div><h3>Carga por operador</h3><p>Soma dos tempos das operações sequenciais atribuídas à mesma pessoa</p></div></div><div class="card-body"><div class="balance-grid">'+loads.map(x=>{const util=x.available?x.seconds*product.demandDaily/x.available*100:0;return '<div class="workload '+(util>100?'over':'')+'"><strong>'+esc(x.name)+'</strong><p>'+x.operations.map(o=>o.name).join(' + ')+'</p><div class="meter"><span style="height:'+Math.min(x.seconds/max*100,100)+'%"></span></div><div class="mini-stat"><span>Carga/un.</span><strong>'+fmt(x.seconds,1)+' s</strong></div><div class="mini-stat"><span>Utilização</span><strong>'+pct(util)+'</strong></div></div>';}).join('')+'</div></div></div>';
-  }
-
-  function renderBalance() {
-    const balanceProducts=visibleProducts().filter(item=>capacityOperations(item.id).length>0),product=balanceProducts.find(item=>item.id===ui.productId)||balanceProducts[0];
-    if(!product)return intro("Balanceamento de linha","Simulação de distribuição de operações entre operadores.")+'<div class="empty card"><strong>Nenhum produto com roteiro válido.</strong></div>';
+  const simulationDrafts=new Map();
+  const liveTeam="__current__";
+  function simulationProduct(){return visibleProducts().find(p=>p.id===ui.productId);}
+  function renderBalance(){
+    const products=visibleProducts(),product=simulationProduct()||products[0];
+    if(!product)return '<div class="empty card">Nenhum produto elegível nesta empresa.</div>';
     ui.productId=product.id;
-    const scenarios=state.scenarios.filter(item=>item.productId===product.id),scenario=scenarios.find(item=>item.id===ui.scenarioId)||scenarios.find(item=>item.status==="Oficial")||scenarios[0],editable=Boolean(scenario&&scenario.status!=="Oficial"),operations=capacityOperations(product.id),assignmentMap=new Map();
-    if(scenario)(scenario.assignments||[]).forEach(assignment=>(assignment.operationIds||[]).forEach(operationId=>assignmentMap.set(operationId,assignment.operatorId)));
-    const plannedQuantity=planningQuantity(product).planned,result=scenario?scenarioResult(scenario):productCapacity(product),takt=plannedQuantity>0?Number(state.settings.defaultMinutes||484)*60/plannedQuantity:0;
-    const operationsWithoutQualified=operations.filter(operation=>qualifiedOperators(operation).length===0),coverageNotice=operationsWithoutQualified.length?'<div class="callout warn balance-readiness"><span>!</span><div><strong>'+fmt(operationsWithoutQualified.length)+' operação(ões) ainda sem operador habilitado</strong><p>A simulação não inventa aptidões. Avalie Produto → Operação → Operador na Matriz de Habilidades para liberar alocações reais.</p></div><button class="btn secondary small" data-view="skills">Abrir Matriz de Habilidades</button></div>':'';
-    const operationRows=operations.map(operation=>{const assignedId=assignmentMap.get(operation.id)||operation.allocatedOperatorId||"",assigned=state.operators.find(item=>item.id===assignedId),qualified=qualifiedOperators(operation),qualifiedNames=qualified.map(operator=>displayPersonName(operator.name)),resource=state.resources.find(item=>item.id===operation.resourceId),individualCapacity=assignedId&&Number(operation.seconds)>0?Math.floor(operatorMinutes(assignedId,product.companyId)*60/Number(operation.seconds)):0,candidateCopy=qualifiedNames.length?(qualifiedNames.length===1?"Habilitado: ":"Habilitados: ")+qualifiedNames.join(" · "):"Nenhum operador habilitado";return '<tr><td><span class="operation-sequence">'+String(operationSequenceValue(operation)).padStart(2,"0")+'</span></td><td><strong>'+esc(simulatorOperationName(operation))+'</strong><small>'+esc(resource?.name||"Sem recurso")+' · '+fmt(operation.seconds,1)+' s/un.</small></td><td><select class="balance-assign" data-operation="'+operation.id+'" '+(editable?'':'disabled')+' aria-label="Operador do cenário para '+esc(simulatorOperationName(operation))+'"><option value="">Sem operador alocado</option>'+qualified.map(operator=>'<option value="'+operator.id+'" '+(operator.id===assignedId?'selected':'')+'>'+esc(displayPersonName(operator.name))+'</option>').join('')+'</select><small class="balance-qualified-names" title="'+esc(candidateCopy)+'">'+esc(candidateCopy)+'</small></td><td><strong>'+fmt(individualCapacity)+' un./dia</strong><small>'+(assigned?esc(displayPersonName(assigned.name)):"Alocação pendente")+'</small></td></tr>';}).join('');
-    const loadCards=result.operatorPosts.map(post=>{const use=post.available?post.seconds*plannedQuantity/post.available*100:0,operator=state.operators.find(item=>item.id===post.operatorId),registration=String(operator?.code||"—").trim();return '<article class="balance-operator-card '+(use>100?'danger':use>85?'warning':'')+'"><header><span class="operator-registration" title="Número '+esc(registration)+'">'+esc(registration)+'</span><div><strong>'+esc(displayPersonName(post.name))+'</strong><small>'+fmt(post.operations.length)+' operação(ões)</small></div></header><div class="balance-load-track"><i style="width:'+Math.min(100,use)+'%"></i></div><div><span>Carga por unidade<b>'+fmt(post.seconds,1)+' s</b></span><span>Capacidade<b>'+fmt(post.capacity)+' un./dia</b></span><span>Utilização<b>'+(plannedQuantity?pct(use):"Quantidade planejada pendente")+'</b></span></div></article>';}).join('');
-    const scenarioOptions=scenarios.map(item=>'<option value="'+item.id+'" '+(item.id===scenario?.id?'selected':'')+'>'+esc(item.name)+' · '+esc(item.status)+'</option>').join('');
-    return intro("Balanceamento de linha","Simule quem executa cada operação e veja o impacto real sobre carga, capacidade e gargalo.",'<select class="btn secondary" id="balance-product">'+balanceProducts.map(item=>'<option value="'+item.id+'" '+(item.id===product.id?'selected':'')+'>'+esc(item.code+' — '+item.name)+'</option>').join('')+'</select><button class="btn secondary" data-action="new-scenario">＋ Nova simulação</button>'+(editable?'<button class="btn teal" data-action="save-scenario">Salvar cenário</button>':''))+'<section class="balance-guide card"><div><span>1</span><strong>Escolha o produto</strong><small>O roteiro oficial define as operações.</small></div><div><span>2</span><strong>Distribua os operadores</strong><small>Somente pessoas habilitadas aparecem.</small></div><div><span>3</span><strong>Compare o resultado</strong><small>O gargalo limita a produção possível.</small></div></section>'+coverageNotice+'<section class="balance-scenario-bar card"><label><span>Cenário analisado</span><select id="balance-scenario">'+scenarioOptions+'</select></label><div><span>'+esc(scenario?.status||"Sem cenário")+'</span><strong>'+esc(scenario?.name||"Crie uma simulação")+'</strong><small>'+(editable?'Alterações ficam neste cenário até salvar.':scenario?'O cenário oficial é somente leitura; crie uma simulação para testar mudanças.':'A capacidade oficial aparece abaixo. Crie uma simulação para redistribuir os operadores.')+'</small></div></section><div class="kpi-grid balance-kpis"><div class="kpi blue"><span class="label">Quantidade planejada</span><strong>'+(plannedQuantity?fmt(plannedQuantity):"—")+'</strong><small>'+(plannedQuantity?"unidades planejadas":"pendente de definição")+'</small></div><div class="kpi"><span class="label">Capacidade simulada</span><strong>'+fmt(result.theoretical)+'</strong><small>unidades por dia</small></div><div class="kpi"><span class="label">Takt necessário</span><strong>'+(takt?fmt(takt,1)+" s":"—")+'</strong><small>ritmo para atender a quantidade planejada</small></div><div class="kpi warning"><span class="label">Gargalo</span><strong>'+esc(result.bottleneck?.name||"Pendente")+'</strong><small>'+fmt(result.bottleneck?.capacity||0)+' un./dia</small></div></div><section class="card balance-operations"><div class="card-head"><div><h3>Distribuição das operações</h3><p>Operação, recurso, operador habilitado e capacidade individual.</p></div>'+statusBadge(scenario?.status||"Pendente")+'</div><div class="table-wrap"><table><thead><tr><th>Etapa</th><th>Operação / recurso</th><th>Operador do cenário</th><th>Capacidade individual</th></tr></thead><tbody>'+operationRows+'</tbody></table></div></section><section class="balance-team-section"><header><div><h3>Carga por operador</h3><p>Leitura direta da distribuição selecionada.</p></div><span>'+fmt(result.operatorPosts.length)+' operador(es)</span></header><div class="balance-operator-grid">'+(loadCards||'<div class="empty card"><strong>Nenhum operador alocado neste cenário.</strong></div>')+'</div></section>';
+    const inputs=simulationInputs(product),{route,target,pending}=inputs;
+    const saved=state.scenarios.filter(s=>s.productId===product.id);
+    const draft=simulationDrafts.get(product.id);
+    const options=[{id:liveTeam,name:"Equipe do roteiro atual"},...saved,...(draft?[draft]:[])];
+    const selected=options.find(s=>s.id===ui.scenarioId)||options[0];
+    ui.scenarioId=selected.id;
+    const active=selected.id===liveTeam?null:selected,editable=can("manage_operations")&&selected===draft;
+    const r=evaluateTeam(inputs,active),base=evaluateTeam(inputs,null);
+    const unit=value=>value==null?"Pendente":fmt(value)+" un./dia";
+    const difference=(a,b)=>a==null||b==null?"—":(a>b?"+":"")+fmt(a-b);
+    const heading=intro("Simulações produtivas","Compare equipes para o mesmo roteiro e identifique onde a linha perde capacidade.");
+    const filters='<div class="pcp-filters card"><label>Produto<select id="balance-product">'+products.map(p=>'<option value="'+esc(p.id)+'" '+(product===p?'selected':'')+'>'+esc(p.code+' — '+p.name)+'</option>').join("")+'</select></label><label>Distribuição de trabalho<select id="balance-scenario">'+options.map(o=>'<option value="'+esc(o.id)+'" '+(o===selected?'selected':'')+'>'+esc(o.name)+'</option>').join("")+'</select></label>'+
+      (route&&can("manage_operations")?(editable?'<button class="btn secondary" data-action="discard-scenario">Descartar</button><button class="btn teal" data-action="save-scenario">Salvar versão</button>':'<button class="btn teal" data-action="duplicate-scenario">'+(draft?'Retomar rascunho':'Testar outra equipe')+'</button>'):"")+'</div>';
+    if(!route)return heading+filters+'<div class="empty card"><strong>'+esc(routeIssue(product))+'</strong><p>Confira as operações, os tempos e os recursos ativos deste produto.</p><button class="btn secondary" data-view="trees">Ver roteiros</button></div>';
+    const meta=target.value||null;
+    const stat=(label,value,hint)=>'<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><span>'+esc(hint)+'</span></div>';
+    const stats='<div class="pcp-stats card">'+stat("Meta do dia",meta?fmt(meta):"N/I",target.source)+
+      stat("Limite dos recursos",unit(r.steps.every(s=>s.resource)?r.machine?.capacity:null),r.steps.every(s=>s.resource)?r.machine?.name||"":"Parâmetros incompletos")+
+      stat("Com esta equipe",unit(r.capacity),r.issues.length?r.issues.length+" etapas a revisar":"Limite em "+(r.bottleneck?.name||"—"))+
+      stat("Saldo frente à meta",difference(r.capacity,meta),r.capacity==null?"Revise a distribuição":!meta?"Informe a demanda":r.capacity<meta?"Abaixo do plano":"Plano coberto em regime contínuo")+'</div>';
+    const scope='<p class="pcp-source">'+esc([route.code,route.name,route.source].filter(Boolean).join(" · "))+' · Atualização da integração '+esc(assistantTimestamp())+' · Sem metas demonstrativas</p>';
+    const warnings=[pending?pending+" etapas aguardam tempo validado e não entram na estimativa.":"",r.obsolete?r.obsolete+" vínculos fora do roteiro atual foram desconsiderados.":"",r.issues.length?"A capacidade da equipe depende de alocações e tempos válidos em todas as etapas calculadas.":"",editable?"Rascunho local. Salvar cria uma versão separada da escala oficial.":""].filter(Boolean);
+    const notice=warnings.length?'<div class="callout warn"><div>'+esc(warnings.join(" "))+'</div></div>':"";
+    const details='<details class="card pcp-method"><summary>Como interpretar a simulação</summary><p>Para cada recurso, somamos os segundos das operações que o utilizam. Dividimos os minutos disponíveis × 60 × quantidade × eficiência pelo total de segundos. Para cada pessoa, dividimos a jornada em segundos pela soma dos tempos atribuídos. O menor resultado inteiro limita a linha.</p><p>Estimativa diária para um produto com recursos dedicados, sem descontar filas, falta de componentes, outras ordens ou tempo de partida. Operações que exigem mais de uma pessoa simultânea ficam pendentes. O Gêmeo Digital permite acompanhar o fluxo no tempo.</p></details>';
+    const comparison=ui.view==="simulator"?'<section class="card"><div class="card-head"><h3>Comparação por equipe</h3></div><div class="table-wrap" data-no-tools><table><thead><tr><th>Equipe</th><th>Capacidade diária</th><th>Diferença para a atual</th><th>Restrição</th></tr></thead><tbody>'+options.map(o=>{
+      const row=o.id===liveTeam?base:evaluateTeam(inputs,o);
+      return '<tr><td><button class="btn secondary small" data-select-scenario="'+esc(o.id)+'">'+esc(o.name)+'</button></td><td>'+unit(row.capacity)+'</td><td>'+difference(row.capacity,base.capacity)+'</td><td>'+esc(row.bottleneck?.name||row.issues.length+" etapas a revisar")+'</td></tr>';
+    }).join("")+'</tbody></table></div></section>':"";
+    const rows=r.steps.map(s=>{
+      const op=s.operation;
+      const picker=editable?'<select class="balance-assign" data-operation="'+esc(op.id)+'" aria-label="Operador de '+esc(op.name)+'"><option value="">Sem operador</option>'+s.candidates.map(o=>'<option value="'+esc(o.id)+'" '+(s.person===o?'selected':'')+'>'+esc(o.name)+'</option>').join("")+'</select>':esc(s.person?.name||"—");
+      return '<tr><td><strong>'+esc(simulatorOperationName(op))+'</strong><small>'+esc(s.raw?.name||s.raw?.code||"—")+' · '+fmt(s.seconds,2)+' s/un.</small></td><td>'+picker+'<small class="balance-qualified-names">'+esc(s.issue||(s.candidates.length===1?"Habilitado: "+s.candidates[0].name:s.candidates.length+" habilitados"))+'</small></td><td>'+unit(r.resources.get(s.resource?.id)?.capacity)+'</td></tr>';
+    }).join("");
+    const loads=r.loads.map(l=>'<tr><td class="operator-registration">'+esc(l.name)+'</td><td>'+l.operations.length+'</td><td>'+fmt(l.seconds,2)+' s</td><td>'+fmt(l.available/60)+' min</td><td>'+unit(l.capacity)+'</td><td>'+(meta&&l.available?pct(meta*l.seconds/l.available*100):"—")+'</td></tr>').join("");
+    return heading+filters+scope+stats+notice+comparison+'<section class="card"><div class="card-head"><h3>Distribuição das operações</h3><button class="btn secondary small" data-view="skills">Matriz de habilidades</button></div><div class="table-wrap" data-no-tools><table><thead><tr><th>Operação e recurso</th><th>Operador</th><th>Limite do recurso compartilhado</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+
+      (loads?'<section class="card"><div class="card-head"><h3>Carga por operador</h3></div><div class="table-wrap" data-no-tools><table><thead><tr><th>Operador</th><th>Etapas</th><th>Tempo por unidade</th><th>Jornada</th><th>Limite diário</th><th>Carga da meta</th></tr></thead><tbody>'+loads+'</tbody></table></div></section>':"")+details;
   }
 
   function renderPlanning() {
@@ -1611,11 +1829,7 @@
     return descriptive||("Operação "+String(operation?.sequence||"").padStart(2,"0"));
   }
 
-  function renderSimulator() {
-    const product=visibleProducts().find(p=>p.id===ui.productId)||visibleProducts()[0];if(!product)return '<div class="empty card"><strong>Nenhum produto fabricado elegível para simulação.</strong></div>'; const scenarios=state.scenarios.filter(s=>s.productId===product.id); let selected=scenarios.find(s=>s.id===ui.scenarioId)||scenarios[0]; if(selected)ui.scenarioId=selected.id;
-    return intro("Simulador de cenários", "Teste distribuições, contratações e treinamentos sem alterar a estrutura produtiva oficial.", '<select class="btn secondary" id="sim-product">'+visibleProducts().map(p=>'<option value="'+p.id+'" '+(p.id===product.id?'selected':'')+'>'+esc(p.code+' — '+p.name)+'</option>').join('')+'</select><button class="btn secondary" data-action="simulate-hire">＋ Simular contratação</button><button class="btn teal" data-action="new-scenario">⌁ Novo cenário</button>')+'<div class="callout"><span>⌁</span><div><strong>Ambiente seguro de simulação</strong><p>Cenários salvos não alteram operações, recursos nem alocações oficiais até uma confirmação explícita.</p></div></div><div class="scenario-board">'+scenarios.map(s=>{const r=scenarioResult(s);return '<button class="scenario '+(s.id===ui.scenarioId?'selected':'')+'" data-select-scenario="'+s.id+'"><div class="scenario-head"><strong>'+esc(s.name)+'</strong>'+statusBadge(s.status)+'</div><div class="scenario-body"><div class="mini-stat"><span>Capacidade</span><strong>'+fmt(r.theoretical)+' un./dia</strong></div><div class="mini-stat"><span>Atendimento</span><strong>'+pct(r.attendance)+'</strong></div><div class="mini-stat"><span>Gargalo</span><strong>'+esc(r.bottleneck?.name||'—')+'</strong></div></div></button>';}).join('')+'</div>'+(selected?'<div class="card" style="margin-top:16px"><div class="card-head"><div><h3>'+esc(selected.name)+'</h3><p>Escolha qualquer operador ativo disponível; a habilidade permanece identificada para apoiar a decisão.</p></div><div class="actions"><button class="btn secondary small" data-action="duplicate-scenario">Duplicar</button><button class="btn teal small" data-action="save-scenario">Salvar versão</button></div></div><div class="table-wrap"><table><thead><tr><th>Operação</th><th>Tempo</th><th>Operador do cenário</th><th>Habilidade</th></tr></thead><tbody>'+state.operations.filter(o=>o.productId===product.id&&o.seconds>0&&activeOperation(o)).map(o=>{const assignment=selected.assignments.find(a=>a.operationIds.includes(o.id)),operatorId=assignment?.operatorId||'',candidates=operationalOperators(),operationSkills=state.skills.filter(s=>s.operationId===o.id),qualified=operationSkills.filter(s=>s.level>=2).map(s=>s.operatorId);return '<tr><td><strong>'+esc(simulatorOperationName(o))+'</strong></td><td>'+fmt(o.seconds,1)+' s</td><td><select class="scenario-assign" data-operation="'+o.id+'"><option value="">Sem alocação</option>'+candidates.map(op=>{const skill=operationSkills.find(item=>item.operatorId===op.id),skillLabel=skill?.level?'Nível '+skill.level+' · '+LEVELS[skill.level]:'Sem habilidade avaliada';return '<option value="'+op.id+'" '+(op.id===operatorId?'selected':'')+'>'+esc(op.name+' · '+skillLabel)+'</option>';}).join('')+'</select></td><td>'+qualified.length+' habilitados · '+candidates.length+' disponíveis</td></tr>';}).join('')+'</tbody></table></div></div>':'<div class="empty">Nenhum cenário para este produto.</div>');
-  }
-
+  function renderSimulator(){return renderBalance();}
   function twinDependencyIds(product){return [...new Set([...(product?.semiFinishedIds||[]),...(product?.manufacturingDependencies||[]).map(item=>item.productId)].filter(Boolean))];}
   function renderDigitalTwin(){return ""}
   function syncDigitalTwin(active){
@@ -1980,7 +2194,7 @@
       '<section class="tree-filterbar card"><label><span>Roteiro</span><select id="tree-route-filter"><option value="all">Todos os roteiros</option>'+routes.map(route=>'<option value="'+route.id+'" '+(ui.treeRoute===route.id?'selected':'')+'>'+esc(route.name)+'</option>').join('')+'</select></label><label><span>Recurso</span><select id="tree-resource-filter"><option value="all">Todos os recursos</option>'+relevantResources.map(resource=>'<option value="'+resource.id+'" '+(ui.treeResource===resource.id?'selected':'')+'>'+esc(resource.name)+'</option>').join('')+'</select></label><label><span>Operador</span><select id="tree-operator-filter"><option value="all">Todos os operadores</option>'+relevantOperators.map(operator=>'<option value="'+operator.id+'" '+(ui.treeOperator===operator.id?'selected':'')+'>'+esc(operator.name)+'</option>').join('')+'</select></label><button class="btn secondary" data-action="toggle-tree-mode">'+(ui.treeMode==="detail"?'Recolher detalhes':'Expandir detalhes')+'</button></section>'+
       (main?'<section class="scenario-comparison card"><header><div><span>COMPARATIVO AUTOMÁTICO</span><h3>Capacidade humana + recursos</h3></div><small>Atualizado com roteiro, tempos, habilidades, disponibilidade e alocações atuais</small></header><div class="table-wrap"><table><thead><tr><th>Indicador</th><th>Sem reforço</th><th>Com reforço</th></tr></thead><tbody><tr><td>Capacidade produtiva</td><td>'+fmt(main.currentCapacity)+' un./dia</td><td><strong>'+fmt(main.simulatedCapacity)+' un./dia</strong></td></tr><tr><td>Necessidade de produção</td><td>'+fmt(demand)+' un./dia</td><td>'+fmt(demand)+' un./dia</td></tr><tr><td>Saldo de capacidade</td><td>'+fmt(main.currentBalance)+'</td><td><strong>'+fmt(main.simulatedBalance)+'</strong></td></tr><tr><td>Gargalos</td><td>'+fmt(main.currentBottlenecks)+'</td><td>'+fmt(main.simulatedBottlenecks)+'</td></tr><tr><td>Operadores atuais / redistribuídos</td><td>'+fmt(main.assignedOperators)+'</td><td>'+fmt(main.suggestions.length)+' redistribuído(s)</td></tr></tbody></table></div></section>':'')+
       (bottleneck?'<div class="callout '+((main?.currentBalance||0)<0?'bad':'')+'"><span>△</span><div><strong>Operação limitante: '+esc(bottleneck.operation.name)+'</strong><p>Capacidade alcançável de '+fmt(bottleneck.achievable)+' unidades/dia. Fator limitante: '+esc(bottleneck.limitingFactor)+'.</p></div></div>':'<div class="callout warn"><span>i</span><div><strong>Capacidade ainda não calculável</strong><p>Faltam tempos, recursos, operadores alocados ou habilidades validadas para calcular o fluxo.</p></div></div>')+
-      (routeCards||'<div class="empty card"><strong>Produto sem roteiro ativo vinculado.</strong><p>O cadastro foi preservado e sinalizado para tratamento do PCP.</p></div>')+'</main></div>';
+      (routeCards||'<div class="empty card"><strong>'+esc(routeIssue(product))+'</strong><p>Consulte o cadastro no Nomus. A consulta de 29/12/2026 não confirma edições após 13/11/2026 nem exclusões.</p></div>')+'</main></div>';
   }
 
   function renderOperationsGrouped() {
@@ -2210,7 +2424,9 @@
     if(/COMPAR/.test(query)&&/SIMUL|CENARIO/.test(query)){
       const candidates=(state.scenarios||[]).filter(item=>!product||item.productId===product.id).slice(-2);
       if(candidates.length<2)return '<strong>Comparação de simulações</strong><p>São necessários ao menos dois cenários'+(product?' para '+esc(product.code):'')+'. Crie ou selecione outro cenário antes de comparar.</p>';
+      if(!product)return "<p>Para comparar equipes, informe o código de um produto.</p>";
       const rows=candidates.map(item=>({item,result:scenarioResult(item)}));
+      if(rows.some(row=>row.result.capacity==null))return "<p>A comparação depende de alocações válidas em todas as etapas. Confira as pendências em Simulações produtivas.</p>";
       return '<strong>Comparação de simulações</strong><div class="assistant-kpis">'+rows.map(row=>'<span><small>'+esc(row.item.name)+'</small><b>'+fmt(row.result.theoretical)+' un./dia</b></span>').join('')+'</div><p>Melhor capacidade: <b>'+esc(rows.sort((a,b)=>b.result.theoretical-a.result.theoretical)[0].item.name)+'</b>. Abra o Simulador para comparar distribuição por operação.</p>';
     }
     if(query.includes("EFICIENCIA")){
@@ -2738,7 +2954,7 @@
       if(t.matches("[data-operator-select]")){const selected=new Set(ui.operatorSelectedIds||[]),id=t.dataset.operatorSelect;t.checked?selected.add(id):selected.delete(id);ui.operatorSelectedIds=[...selected];syncOperatorSelectionUi();return;}
       if(t.matches("[data-appearance-key]")){updateAppearanceControl(t);return;}
       if(t.id==="dashboard-product-select"){ui.dashboardProductId=t.value;try{localStorage.setItem("eap-dashboard-product:"+(currentUser.email||"user")+":"+(ui.company||"all"),t.value);}catch(_error){}render();return;}
-      if(t.id==="map-product"||t.id==="balance-product"||t.id==="sim-product"||t.id==="skill-product"){ui.productId=t.value;if(t.id==="skill-product")ui.skillOperationId=null;if(t.id==="sim-product")ui.scenarioId=(state.scenarios.find(s=>s.productId===t.value)||{}).id;render();return;}
+      if(t.id==="map-product"||t.id==="balance-product"||t.id==="sim-product"||t.id==="skill-product"){ui.productId=t.value;if(t.id==="skill-product")ui.skillOperationId=null;if(t.id==="balance-product"||t.id==="sim-product")ui.scenarioId=liveTeam;render();return;}
       if(t.id==="balance-scenario"){ui.scenarioId=t.value;render();return;}
       if(t.id==="tree-route-filter"){ui.treeRoute=t.value;render();return;}
       if(t.id==="tree-resource-filter"){ui.treeResource=t.value;render();return;}
@@ -2760,7 +2976,7 @@
       const t=e.target;if(t.matches("[data-appearance-key]")){updateAppearanceControl(t);return;}
       if(t.id==="dashboard-chart-search"){ui.dashboardChartQuery=t.value;const cursor=t.selectionStart||t.value.length;clearTimeout(filterTimer);filterTimer=setTimeout(()=>{render();setTimeout(()=>{const input=$("#dashboard-chart-search");if(input){input.focus();input.setSelectionRange(cursor,cursor);}},0);},120);return;}
       if(t.id==="tree-demand"){ui.treeDemand=t.value===""?0:Math.max(0,Number(t.value)||0);return;}
-      const controls={"tree-search":["treeQuery",false],"operation-search":["operationQuery",false],"product-search":["productQuery",false],"capacity-search":["capacityQuery",false],"planning-search":["planningQuery",false],"study-search":["studyQuery",false],"pop-search":["popQuery",false],"ticket-search":["ticketQuery",false],"audit-search":["auditQuery",false]};
+      const controls={"tree-search":["treeQuery",false],"operation-search":["operationQuery",false],"capacity-search":["capacityQuery",false],"planning-search":["planningQuery",false],"study-search":["studyQuery",false],"pop-search":["popQuery",false],"ticket-search":["ticketQuery",false],"audit-search":["auditQuery",false]};
       if(!controls[t.id])return;const [key,numeric]=controls[t.id];ui[key]=numeric?Number(t.value||0):t.value;if(t.id==="operation-search")ui.operationPage=1;if(t.id==="capacity-search")ui.capacityPage=1;
       if(t.id==="planning-search")ui.planningPage=1;
       clearTimeout(filterTimer);filterTimer=setTimeout(render,180);
@@ -2786,15 +3002,16 @@
     if(["operator-bulk-inactivate","operator-bulk-reactivate","operator-bulk-delete"].includes(action)){operatorBulkActionModal(action.replace("operator-bulk-",""));return;}
     if(action==="audit-export"){exportAudit();return;}
     if(["print-report","export-dashboard","export-planning","export-capacity","export-skills"].includes(action)){printProfessionalReport(action);return;}
-    if(action==="new-scenario"){newScenario();return;} if(action==="duplicate-scenario"){duplicateScenario();return;}
+    if(action==="new-scenario"){newScenario();return;} if(action==="duplicate-scenario"){newScenario();return;}
     if(action==="new-study"){studyModal();return;}
     if(action==="new-ticket"){newTicketModal();return;}
     if(action==="new-ticket-category"){if(!canManageTickets())return toast("Seu perfil não pode gerenciar classificações.","error");ticketClassificationModal();return;}
     if(action==="add-ticket-classification"){if(!canManageTickets())return toast("Seu perfil não pode criar classificações.","error");ticketClassificationEditModal(trigger?.dataset.classificationType||"category");return;}
     if(action==="edit-ticket-classification"){if(!canManageTickets())return toast("Seu perfil não pode editar classificações.","error");ticketClassificationEditModal(trigger?.dataset.classificationType,trigger?.dataset.classificationId);return;}
     if(action==="toggle-ticket-classification"){if(!canManageTickets())return toast("Seu perfil não pode inativar classificações.","error");toggleTicketClassification(trigger?.dataset.classificationType,trigger?.dataset.classificationId);return;}
-    if(action==="save-scenario"){persist("Cenário de capacidade salvo como nova versão.",{entityType:"scenario",entityId:ui.scenarioId,action:"version"});return;}
-    if(action==="simulate-hire"){simulateHire();return;} if(action==="training-simulator"||action==="suggest-balance"||action==="improvement-assistant"){showSuggestion(action);return;}
+    if(action==="save-scenario"){return saveSimulation();}
+    if(action==="discard-scenario"){simulationDrafts.delete(ui.productId);ui.scenarioId=liveTeam;render();return;}
+    if(action==="training-simulator"||action==="suggest-balance"||action==="improvement-assistant"){showSuggestion(action);return;}
     if(action==="save-settings"){saveSettings();return;} if(action==="restore-backup"){$("#backup-file").click();return;}
     if(action==="save-appearance"){saveAppearance(true);return;}
     if(action==="table-density"){toggleTableDensity(trigger?.dataset.tableId);return;}
@@ -2937,9 +3154,49 @@
   function skillArchivedModal(){const archived=managedOperators().filter(operator=>operator.skillMatrixArchived===true).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));openModal('<h2>Operadores arquivados</h2><div class="callout"><span>i</span><div><strong>Arquivamento exclusivo da Matriz de Habilidades</strong><p>Nenhum cadastro ou histórico foi excluído. Ao reativar, todas as habilidades anteriores voltam a aparecer.</p></div></div><div class="skill-archived-list">'+(archived.map(operator=>'<article><div><strong>'+esc(operator.name)+'</strong><small>'+esc(operator.code||"Sem matrícula")+' · '+fmt(state.skills.filter(skill=>skill.operatorId===operator.id).length)+' habilidade(s)</small></div><button class="btn teal small" data-action="skill-reactivate" data-operator-id="'+operator.id+'">Reativar na matriz</button></article>').join('')||'<div class="empty"><strong>Nenhum operador arquivado.</strong></div>')+'</div><div class="modal-actions"><button class="btn secondary" data-close-modal>Fechar</button></div>');}
   function setSkillMatrixArchived(operatorId,archived){const operator=state.operators.find(item=>item.id===operatorId);if(!operator)return;const before=clone(operator);operator.skillMatrixArchived=Boolean(archived);operator.skillMatrixArchivedAt=archived?new Date().toISOString():null;operator.skillMatrixArchivedBy=archived?(currentUser.email||currentUser.name||"Usuário EAP"):null;closeModal();persist((archived?"Operador arquivado na matriz: ":"Operador reativado na matriz: ")+operator.name,{entityType:"operator",entityId:operator.id,action:archived?"skill_matrix_archive":"skill_matrix_reactivate",before,after:operator,reason:"Controle reversível de exibição na Matriz de Habilidades; cadastro e competências preservados."});render();}
   function moveOperation(id,direction){const op=state.operations.find(o=>o.id===id),siblings=state.operations.filter(o=>op.routeId?o.routeId===op.routeId:o.productId===op.productId).sort((a,b)=>a.sequence-b.sequence),i=siblings.findIndex(o=>o.id===id),j=direction==='up'?i-1:i+1;if(j<0||j>=siblings.length)return;const other=siblings[j],before=[clone(op),clone(other)];[op.sequence,other.sequence]=[other.sequence,op.sequence];persist('Sequência do roteiro alterada.',{entityType:'operation',entityId:id,before,after:[op,other]});render();}
-  function assignScenarioOperation(operationId,operatorId){const s=state.scenarios.find(x=>x.id===ui.scenarioId);s.assignments.forEach(a=>a.operationIds=a.operationIds.filter(id=>id!==operationId));s.assignments=s.assignments.filter(a=>a.operationIds.length);if(operatorId){let a=s.assignments.find(x=>x.operatorId===operatorId);if(!a){a={operatorId,operationIds:[]};s.assignments.push(a);}a.operationIds.push(operationId);}render();setSaveState('saving','Cenário alterado · salvar versão');}
-  function newScenario(){const base=state.scenarios.find(s=>s.productId===ui.productId&&s.status==='Oficial')||state.scenarios.find(s=>s.productId===ui.productId);const s={id:uid('scenario'),name:'Cenário personalizado '+(state.scenarios.filter(x=>x.productId===ui.productId).length+1),productId:ui.productId,status:'Simulação',assignments:clone(base?.assignments||[])};state.scenarios.push(s);ui.scenarioId=s.id;persist('Novo cenário criado: '+s.name,{entityType:'scenario',entityId:s.id,action:'create',after:s});render();}
-  function duplicateScenario(){const source=state.scenarios.find(s=>s.id===ui.scenarioId);if(!source)return;const copy=clone(source);copy.id=uid('scenario');copy.name=source.name+' · cópia';copy.status='Simulação';state.scenarios.push(copy);ui.scenarioId=copy.id;persist('Cenário duplicado: '+copy.name,{entityType:'scenario',entityId:copy.id,action:'create',after:copy});render();}
+  function assignScenarioOperation(operationId,operatorId){
+    const product=simulationProduct(),draft=simulationDrafts.get(product?.id);
+    if(!product||!draft||draft.id!==ui.scenarioId||!can("manage_operations"))return;
+    const step=simulationInputs(product).steps.find(s=>s.operation.id===operationId);
+    if(!step||operatorId&&!step.candidates.some(c=>c.id===operatorId))return;
+    for(const a of draft.assignments)a.operationIds=a.operationIds.filter(id=>id!==operationId);
+    draft.assignments=draft.assignments.filter(a=>a.operationIds.length);
+    if(operatorId){
+      let a=draft.assignments.find(x=>x.operatorId===operatorId);
+      if(!a){a={operatorId,operationIds:[]};draft.assignments.push(a);}
+      a.operationIds.push(operationId);
+    }
+    render();
+  }
+  function newScenario(){
+    const product=simulationProduct();
+    if(!product||!can("manage_operations"))return;
+    if(!simulationDrafts.has(product.id)){
+      const source=state.scenarios.find(s=>s.id===ui.scenarioId&&s.productId===product.id);
+      const inputs=simulationInputs(product),team=evaluateTeam(inputs,source),assignments=[];
+      if(!inputs.route)return toast("Valide o roteiro antes de simular.","error");
+      for(const {operation,person} of team.steps)if(person){
+        let a=assignments.find(a=>a.operatorId===person.id);
+        if(!a){a={operatorId:person.id,operationIds:[]};assignments.push(a);}
+        a.operationIds.push(operation.id);
+      }
+      simulationDrafts.set(product.id,{id:uid("scenario"),name:"Rascunho · "+product.code,productId:product.id,status:"Simulação",assignments});
+    }
+    ui.scenarioId=simulationDrafts.get(product.id).id;
+    ui.view="balance";render();
+  }
+  async function saveSimulation(){
+    const product=simulationProduct(),draft=simulationDrafts.get(product?.id);
+    if(!product||!draft||draft.id!==ui.scenarioId||!can("manage_operations")||persistInFlight)return;
+    const r=evaluateTeam(simulationInputs(product),draft);
+    if(!r.steps.length||r.obsolete||r.steps.some(s=>s.issue.startsWith("Revisar habilitação")))return toast("O roteiro ou as habilitações mudaram. Revise o rascunho.","error");
+    const saved={...clone(draft),name:"Equipe "+product.code+" · "+new Date().toLocaleString("pt-BR")};
+    state.scenarios.push(saved);
+    await persist("Versão de simulação salva.",{entityType:"scenario",entityId:saved.id,action:"create",after:saved});
+    if(state.scenarios.includes(saved))simulationDrafts.delete(product.id);
+    render();
+  }
+
   function productReviewModal(){
     const review=state.products.filter(product=>product.manufacturingEligibility==="Revisão"),excluded=state.products.filter(product=>product.manufacturingEligibility==="Não elegível"),reasons=excluded.reduce((map,product)=>(map[product.manufacturingEligibilityReason]=(map[product.manufacturingEligibilityReason]||0)+1,map),{});
     openModal('<h2>Conferência de elegibilidade produtiva</h2><div class="callout warn"><span>i</span><div><strong>'+fmt(review.length)+' produto(s) aguardando conferência</strong><p>Estes registros possuem roteiro, mas nenhuma operação ativa. Permanecem preservados e fora das análises até a estrutura ser completada.</p></div></div>'+(review.length?'<div class="alert-list">'+review.map(product=>'<div class="alert warn"><span class="alert-icon">?</span><div><strong>'+esc(product.code+' · '+product.name)+'</strong><p>'+esc(product.manufacturingEligibilityReason)+' · '+fmt(product.manufacturingRouteCount)+' roteiro(s)</p></div><span class="badge warn">Revisão</span></div>').join('')+'</div>':'<div class="empty"><strong>Nenhuma pendência de classificação.</strong></div>')+'<div class="detail-section"><h3>Registros preservados fora das análises</h3>'+Object.entries(reasons).map(([reason,count])=>'<div class="mini-stat"><span>'+esc(reason)+'</span><strong>'+fmt(count)+'</strong></div>').join('')+'</div><div class="modal-actions"><button class="btn" data-close-modal>Fechar</button></div>');
@@ -2991,7 +3248,6 @@
     const update=()=>{const requested=Math.max(0,Number(input.value||0)),used=Math.min(requested,reserve),remaining=reserve-used;result.textContent='Reserva disponível: '+fmt(reserve)+' un./dia\nUso simulado: '+fmt(used)+' un./dia\nReserva remanescente: '+fmt(remaining)+' un./dia'+(requested>reserve?'\nA solicitação excede a reserva em '+fmt(requested-reserve)+' un./dia.':'');};
     input.addEventListener("input",update);update();
   }
-  function simulateHire(){const product=state.products.find(p=>p.id===ui.productId),r=productCapacity(product),impact=r.bottleneck?Math.floor(r.bottleneck.available/Math.max(r.bottleneck.seconds/2,1))-r.theoretical:0;openModal('<h2>Simulador de contratação</h2><div class="callout"><span>＋</span><div><strong>Novo operador multifuncional</strong><p>Simulação isolada; nenhum cadastro será criado.</p></div></div><div class="field"><label>Produto analisado</label><input value="'+esc(product.code+' — '+product.name)+'" disabled></div><div class="field"><label>Operação de reforço</label><input value="'+esc(r.bottleneck?.operations?.map(o=>o.name).join(' + ')||'Gargalo atual')+'" disabled></div><div class="kpi-grid" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><span class="label">Capacidade atual</span><strong>'+fmt(r.theoretical)+'</strong></div><div class="kpi blue"><span class="label">Ganho potencial</span><strong>+'+fmt(impact)+'</strong></div></div><div class="modal-actions"><button class="btn" data-close-modal>Fechar simulação</button></div>');}
   function showSuggestion(action){const labels={"training-simulator":"Plano de treinamento","suggest-balance":"Redistribuição sugerida","improvement-assistant":"Assistente de melhoria produtiva"};openModal('<h2>'+labels[action]+'</h2><div class="callout"><span>✦</span><div><strong>Sugestão não aplicada automaticamente</strong><p>Impacto estimado a partir de habilidades, cargas, recursos e disponibilidade cadastrados.</p></div></div><div class="alert-list"><div class="alert warn"><span class="alert-icon">1</span><div><strong>Treinar substituto para operações com cobertura única</strong><p>Reduz dependência operacional e melhora a flexibilidade da mão de obra.</p></div><span class="badge info">Impacto alto</span></div><div class="alert"><span class="alert-icon">2</span><div><strong>Redistribuir parte da carga do gargalo</strong><p>Transferir apenas operações compatíveis com habilidade e recurso disponível.</p></div><span class="badge info">Simular</span></div><div class="alert good"><span class="alert-icon">3</span><div><strong>Validar tempos iguais a zero</strong><p>Três operações permanecem fora do cálculo e reduzem a confiabilidade do fluxo.</p></div><span class="badge warn">Prioridade</span></div></div><div class="modal-actions"><button class="btn" data-close-modal>Entendido</button></div>');}
   function productionModal(){openModal('<h2>Registrar produção realizada</h2><form id="production-form"><div class="field-grid"><div class="field"><label>Produto</label><select name="productId">'+visibleProducts().map(p=>'<option value="'+p.id+'">'+esc(p.code+' — '+p.name)+'</option>').join('')+'</select></div><div class="field"><label>Data</label><input type="date" name="date" value="'+new Date().toISOString().slice(0,10)+'"></div><div class="field"><label>Quantidade planejada</label><input type="number" name="planned" required></div><div class="field"><label>Quantidade realizada</label><input type="number" name="realized" required></div></div><div class="modal-actions"><button type="button" class="btn ghost" data-close-modal>Cancelar</button><button class="btn teal">Registrar</button></div></form>');$("#production-form").addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.target),p=state.products.find(x=>x.id===d.get('productId')),row={date:d.get('date'),companyId:p.companyId,productId:p.id,planned:Number(d.get('planned')),realized:Number(d.get('realized'))};state.production.push(row);closeModal();persist('Produção realizada registrada para '+p.code,{entityType:'production',entityId:p.id,action:'create',after:row});render();});}
   function accessGroupModal(groupId){
