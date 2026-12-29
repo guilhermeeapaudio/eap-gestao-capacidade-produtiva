@@ -3,7 +3,12 @@ import {productionBuffer} from './buffers.js'
 const $=id=>scope.getElementById(id)
 const pct=(n,g)=>g?(n/g).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:2}):'—'
 const note='Buffer real = produção acima da meta. O saldo para amanhã é o saldo inicial mais a produção, menos o consumo. Percentuais sobre a meta de cada produto. Os controles QC ainda não têm tempo medido.'
-function snapshot(sim,day,summary){
+export const closingHead=['Posto de origem\ne equipe','Posto de\ndestino','Meta\ndiária','Saldo às\n08:00','Produção\nda origem','Consumo\ndo destino','Saldo para\namanhã','Reserva\nnecessária','Produção\nextra','Saldo menos\nreserva']
+export const closingCells=r=>[
+  [r.origin,r.team].filter(Boolean).join('\n'),[r.to,r.via].filter(Boolean).join('\n'),r.goal,r.before,r.made,r.used,
+  r.balance+'\n'+pct(r.balance,r.goal),r.ideal??'—',r.real+'\n'+pct(r.real,r.goal),r.delta==null?'—':r.delta>0?'+'+r.delta:r.delta
+ ]
+export function snapshot(sim,day,summary){
  const line=Object.values(summary.opening).reduce((a,b)=>a+b,0)
  const title='Fechamento do dia '+day
  const context='P400-8   /   Gêmeo Digital   /   08:00 a 17:54   /   '+sim.total/60+' min úteis   /   '+(sim.policy?.protectionMinutes==null?'Simulação':'Proteção '+sim.policy.protectionMinutes+' min')
@@ -16,16 +21,13 @@ function snapshot(sim,day,summary){
 }
 async function pdf(data){
  const {closingPdf:reportPdf}=await twinHost.loadFeature('reports')
- const styles={0:{cellWidth:49,fontStyle:'bold'},1:{cellWidth:34}}
- for(let i=2;i<10;i++)styles[i]={halign:'right',cellWidth:[16,18,23,20,27,26,26,32][i-2]}
+ const styles=[43,31,19,23,25,25,27,25,25,28].map(cellWidth=>({cellWidth}))
+ styles[0].fontStyle='bold'
  styles[6].fontStyle='bold'
  styles[6].textColor='#166452'
- const section={title:'Saldos por operação',styles,note,
- head:['Origem e equipe','Destino','Meta','Inicial','Produção','Usadas','Transferir','Ideal','Real','Saldo vs. ideal'],
- rows:data.records.map(r=>[
-  [r.origin,r.team].filter(Boolean).join('\n'),[r.to,r.via].filter(Boolean).join('\n'),r.goal,r.before,r.made,r.used,
-  r.balance+'\n'+pct(r.balance,r.goal),r.ideal??'—',r.real+'\n'+pct(r.real,r.goal),r.delta==null?'—':r.delta>0?'+'+r.delta:r.delta
- ])}
+ const section={title:'Transferência entre postos · quantidades em peças',styles,
+ note:'Saldo para amanhã = saldo inicial + produção - consumo. Produção extra é o volume acima da meta diária. Percentuais sobre a meta. QC sem tempo medido.',
+ head:closingHead,rows:data.records.map(closingCells)}
  return reportPdf({...data,sections:[section]}).output('blob')
 }
 async function excel(data){
@@ -64,8 +66,7 @@ async function excel(data){
  band(8+data.records.length,note,'EFF4F7','40536A',40,10)
  return new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
 }
-export function bindExports(sim,day,summary){
- const data=snapshot(sim,day,summary)
+export function bindExports(data){
  $('exportStatus').textContent=''
  for(const [id,render,ext] of [['closingPdf',pdf,'pdf'],['closingExcel',excel,'xlsx']]){
   const btn=$(id)

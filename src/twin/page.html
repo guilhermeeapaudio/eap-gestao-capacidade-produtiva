@@ -89,7 +89,7 @@
 <dialog id="closing" aria-labelledby="closeDayTitle" aria-describedby="closingQuestion">
 <div><h2 id="closeDayTitle"></h2><strong id="closingTotals"></strong></div>
 <div id="closeScroll" tabindex="0" aria-label="Saldos para o próximo dia">
-<table><thead><tr><th>Origem e equipe</th><th>Destino</th><th>Às 08:00</th><th>Produzidas</th><th>Usadas</th><th>Transferir</th><th>Buffer ideal</th><th>Buffer real</th><th>Saldo acima do ideal</th></tr></thead><tbody id="closingRows"></tbody></table>
+<table><thead><tr id="closingHead"></tr></thead><tbody id="closingRows"></tbody></table>
 <p>Buffer real = produção acima da meta. O ideal usa o ciclo do destino. Informe os minutos de proteção para reservar peças completas no destino. A última peça iniciada pode depender de reposição. Zero desativa a reserva. Em branco, a proteção cobre a primeira entrega. Parte do buffer real pode ter sido usada nas etapas seguintes. Saldo a transferir = saldo inicial + peças recebidas − peças usadas. O percentual compara esse saldo com a meta do produto. A equipe indicada trabalhou na origem hoje. Sobras anteriores permanecem no destino.</p>
 <p>Os controles QC ainda não têm tempo medido. Tampas em processo ficam na fila da segunda etapa. Produtos finalizados não entram na transferência entre postos.</p></div>
 <div><strong id="closingQuestion"></strong><p>A meta e a equipe inicial serão mantidas. O início do novo turno será salvo em Versões.</p>

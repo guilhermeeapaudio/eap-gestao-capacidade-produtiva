@@ -1,12 +1,10 @@
 import {twinHost,scope} from './dom.js'
-import {bindExports} from './closing-export.js'
-import {productionBuffer} from './buffers.js'
+import {bindExports,snapshot,closingHead,closingCells} from './closing-export.js'
 import {rows,route} from './line.js'
 import {people} from './team.js'
 import {supportClose,tasks} from './support.js'
 
 const $=id=>scope.getElementById(id)
-const percent=(n,base)=>base>0?(n/base).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:2}):'—'
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0)
 
 // Uma única fotografia do turno para a conferência e a transferência.
@@ -40,17 +38,27 @@ export function showClosing(sim,day,summary){
  const dialog=$('closing')
  $('closeDayTitle').textContent='Fechamento do dia '+day+' · 17:54'
  $('closingTotals').textContent=sim.forecast.finished+' de '+sim.goal+' drivers prontos  ·  '+sum(summary.opening)+' peças na linha  ·  '+summary.support.pending+(summary.support.pending===1?' tampa em processo':' tampas em processo')+(sim.policy?.protectionMinutes!=null?' · Proteção '+sim.policy.protectionMinutes+' min':'')
+ const data=snapshot(sim,day,summary)
+ // A meta diária já aparece no resumo da tela. No PDF ela também tem uma coluna.
+ const onScreen=values=>values.filter((_,index)=>index!==2)
+ const header=$('closingHead')
+ header.replaceChildren(...onScreen(closingHead).map(label=>{
+  const th=document.createElement('th')
+  th.scope='col'
+  th.textContent=label
+  return th
+ }))
  const body=$('closingRows')
  body.replaceChildren()
- for(const r of summary.transfers){
+ for(const r of data.records){
   const tr=document.createElement('tr')
   tr.dataset.to=r.to
-  const {real}=productionBuffer(r.made,r.goal,r.ideal)
-  const values=[r.origin,r.to,r.before,r.made,r.used,r.balance,r.ideal??'—',real,r.ideal==null?'—':Math.max(0,r.balance-r.ideal)]
-  values.forEach((value,i)=>{
+  onScreen(closingCells(r)).forEach((value,i)=>{
    const cell=document.createElement('td')
-   cell.textContent=value
-   const detail=i===0?r.team:i===1?r.via:i===5?percent(r.balance,r.goal):i===7?percent(real,r.goal):i===6&&r.ideal!=null&&r.balance<r.ideal?'Faltam '+(r.ideal-r.balance):''
+   const [main,...details]=String(value).split('\n')
+   cell.textContent=main
+   const detail=details.join(' ')
+   if(i===8&&r.delta<0)cell.className='reserveShortfall'
    if(detail){
     const small=document.createElement('small')
     small.textContent=detail
@@ -62,7 +70,7 @@ export function showClosing(sim,day,summary){
  }
  $('closingQuestion').textContent='Transferir '+summary.total+' peças e abrir o dia '+(day+1)+' às 08:00?'
  $('acceptDay').textContent='Sim, abrir dia '+(day+1)
- bindExports(sim,day,summary)
+ bindExports(data)
  dialog.showModal()
  $('closeScroll').scrollTop=0
  $('closeScroll').scrollLeft=0

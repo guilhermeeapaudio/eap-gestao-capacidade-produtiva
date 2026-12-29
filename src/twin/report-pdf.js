@@ -47,7 +47,7 @@ export function reportPdf({title,context,sections,metrics},logo=__EAP_REPORT_IMA
       startY:y,margin:{left:m,right:m,top:29,bottom:17},theme:'striped',
       head:[section.head.map(clean)],body:section.rows.length?section.rows.map(row=>row.map(clean)):
         [[{content:'Nenhum registro para os filtros aplicados.',colSpan:section.head.length}]],
-      styles:{font:'helvetica',fontSize:9.3,textColor:ink,cellPadding:{top:1.02,bottom:1.02,left:1.8,right:1.8},overflow:'linebreak',valign:'middle'},
+      styles:{font:'helvetica',fontSize:9.3,textColor:ink,cellPadding:{top:.82,bottom:.82,left:1.8,right:1.8},overflow:'linebreak',valign:'middle',halign:'center'},
       willDrawPage:({cursor})=>{top=cursor.y;},
       willDrawCell:({section:area,cell})=>{
         if(area!=='head'||Math.abs(cell.x-m)>.01)return;
