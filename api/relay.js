@@ -1,3 +1,4 @@
+import nomusRoutes from '../src/nomus-active-routes.json' with {type:'json'};
 import dashboardBom from '../src/dashboard-bom.json' with {type:'json'};
 // Keep production state in the existing EAP Worker. Only relay EAP's own session.
 const upstream='https://eap-gestao-capacidade-produtiva.jessica940563.chatgpt.site';
@@ -36,7 +37,7 @@ export default async function handler(req,res){
     if(req.method==='GET'&&url.pathname==='/api/bootstrap'&&response.status===200){
       const data=await response.json();
       res.removeHeader('etag');
-      return res.status(200).json(data.state?{...data,dashboardBom}:data);
+      return res.status(200).json(data.state?{...data,dashboardBom,nomusRoutes}:data);
     }
     res.status(response.status).end(Buffer.from(await response.arrayBuffer()));
   } catch {
