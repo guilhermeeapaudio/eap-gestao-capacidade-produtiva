@@ -41,6 +41,7 @@ const worker = template
   .replace("__EAP_RELEASE__", () => JSON.stringify(release))
   .replace("__EAP_HTML__", () => JSON.stringify(html))
   .replace("__EAP_CSS__", () => JSON.stringify(css))
+  .replace("__TWIN_LOGO__", () => JSON.stringify(readFileSync(path.join(root,"src/gemeo-digital.jpg")).toString("base64")))
   .replace("__EAP_JS__", () => JSON.stringify(js))
   .replace("__EAP_MANIFEST__", () => JSON.stringify(manifest))
   .replace("__EAP_SERVICE_WORKER__", () => JSON.stringify(serviceWorker))

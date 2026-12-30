@@ -92,3 +92,15 @@
 .registry-list pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
 .registry-old .registry-info{border-inline-start:4px solid #b78338;background:#bc893814}
 .registry-old .registry-list{border-inline-start:3px solid #b7833866}
+
+/* Identidade oficial do Gêmeo */
+
+.twin-official,.twin-heading{object-fit:contain!important;aspect-ratio:16/9;display:block;flex:none;filter:none!important}
+.nav-item[data-view="digitalTwin"] .nav-icon{width:48px!important;min-width:48px!important;height:27px!important;background:none!important;border:none!important}
+.twin-official{width:48px!important;height:27px!important}
+.global-search-option[data-global-view="digitalTwin"]{grid-template-columns:48px minmax(0,1fr) auto!important}
+.global-search-option[data-global-view="digitalTwin"] i{width:48px!important}
+.top-left .twin-heading{width:112px!important;height:63px!important;margin-right:8px}
+@media(max-width:1350px){.top-left .twin-heading{width:80px!important;height:45px!important}}
+@media(max-width:820px){.top-left .twin-heading{width:64px!important;height:36px!important;margin-right:0}.top-left:has(.twin-heading) #breadcrumb{display:none!important}}
+@media(max-width:520px){.top-left:has(.twin-heading) #page-title{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)}}

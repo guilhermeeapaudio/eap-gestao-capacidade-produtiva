@@ -1097,3 +1097,5 @@ aside #crew{font-size:12px}
 #schedule{overflow-y:auto;scrollbar-width:thin}
 #schedule #times{min-height:76px}
 #schedule .scheduleInfo{flex-shrink:0}
+
+#feedback:empty{display:none}.personTag{pointer-events:none!important;cursor:default}

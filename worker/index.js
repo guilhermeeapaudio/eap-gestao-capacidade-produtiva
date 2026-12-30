@@ -1827,6 +1827,7 @@ export default {
       const immutableAsset = url.searchParams.get("v") === RELEASE;
       const assetCache = immutableAsset ? "public, max-age=31536000, immutable" : "no-cache, must-revalidate";
       if (url.pathname === "/app.css") return new Response(CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
+      if (url.pathname === "/gemeo-digital.jpg") return new Response(Uint8Array.from(atob(__TWIN_LOGO__),c=>c.charCodeAt(0)),{headers:{"content-type":"image/jpeg","cache-control":"public, max-age=3600"}});
       if (url.pathname === "/app.js") return new Response(CLIENT_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/twin.js") return new Response(TWIN_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });
       if (url.pathname === "/flow.js") return new Response(FLOW_JS, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": assetCache, "x-eap-release": RELEASE } });

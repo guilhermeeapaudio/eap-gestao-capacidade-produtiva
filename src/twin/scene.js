@@ -5,7 +5,7 @@ import {crew,share} from './team.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-export function setup(root,select,pick,lowPower=false){
+export function setup(root,select,lowPower=false){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-12,12,8,-8,.1,150)
  const renderer=new T.WebGLRenderer({antialias:!lowPower,alpha:true})
  renderer.setPixelRatio(Math.min(lowPower?1:2,devicePixelRatio));root.append(renderer.domElement)
@@ -173,7 +173,6 @@ export function setup(root,select,pick,lowPower=false){
   ring.rotation.x=-Math.PI/2;ring.position.y=.04;m.add(ring)
   const tag=document.createElement('button')
   tag.hidden=true;tag.className='personTag'
-  tag.onpointerdown=e=>pick(m.userData.id,e,m.userData.station)
   tag.onclick=e=>{if(!e.detail)select(m.userData.station)}
   const leader=document.createElement('i')
   leader.hidden=true;leader.className='nameLeader'
@@ -208,10 +207,7 @@ export function setup(root,select,pick,lowPower=false){
   if(tour.active)return
   highlight(null)
   start=[e.clientX,e.clientY]
-  const obj=hit(...start,[...figures.filter(m=>m.visible),...machines])
-  if(obj?.userData.id!=null&&e.button===0){
-   e.stopImmediatePropagation();start=null;pick(obj.userData.id,e,obj.userData.station)
-  }
+
  },true)
  canvas.onpointerup=e=>{
   if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
